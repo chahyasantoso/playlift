@@ -1,266 +1,146 @@
 import 'package:flutter/widgets.dart';
+import 'package:gerak/moves.dart';
 import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:provider/provider.dart';
 
-import '../../look/look.dart';
+import '../../domain/moko_stage.dart';
 import '../../motion/moko_motion.dart';
 import '../../motion/motion_stage.dart';
+import '../../state/moko_growth.dart';
+import '../moko/moko_3d.dart';
+import '../moko/moko_art.dart';
+import '../moko/moko_flat.dart';
 
-/// Moko lifting its bar: the body, the two arms on their rigs, the bar and the hands, each on its
-/// own node (see `moko_motion.dart`). A placeholder of flat shapes until the real 3D Moko.
-class MokoView extends StatelessWidget {
-  const MokoView({super.key});
+/// Where Moko's feet meet the floor in the Moko box, as an alignment: each form grows from there.
+const mokoFloor = Alignment(0, 63 / (mokoHeight / 2));
+
+/// How long Moko takes to fade out of one form and into another, when the form it shows changes.
+const mokoSwapOutMs = 140.0;
+const mokoSwapInMs = 200.0;
+
+/// Moko lifting its bar, in the form its level has reached (or [stage]), each part on its own rig
+/// node (see `moko_motion.dart`). Drawn in real-time 3D where the phone can, else in 2.5D from the
+/// same nodes, so the screens never know which.
+///
+/// When the form changes, Moko fades out on its `moko form` node, the new form is swapped in
+/// while it is unseen, and it fades back in: the forms differ in size, so a swap in sight would
+/// jump.
+class MokoView extends StatefulWidget {
+  /// The form to draw, when not Moko's own: Done shows the old one until it evolves.
+  final MokoStage? stage;
+
+  /// How far Moko has turned about its upright axis, in turns (3D only; 2.5D turns with frames).
+  final double turn;
+
+  const MokoView({super.key, this.stage, this.turn = 0});
 
   @override
-  Widget build(BuildContext context) {
-    final stage = context.read<MotionStage>();
-    final look = Look.of(context);
-    Widget at(
-      String name,
-      Size size,
-      Widget child, {
-      Alignment alignment = Alignment.center,
-    }) => Positioned(
-      left: mokoWidth / 2 - size.width / 2,
-      top: mokoHeight / 2 - size.height / 2,
-      width: size.width,
-      height: size.height,
-      child: Moved(node: stage.node(name), alignment: alignment, child: child),
-    );
+  State<MokoView> createState() => _MokoViewState();
+}
 
-    Widget bone(String name) =>
-        at(name, const Size(boneLength * 2, 13), _Bone(look: look));
+class _MokoViewState extends State<MokoView> {
+  late final MotionStage _motion = context.read<MotionStage>();
+  // Each Moko fades on a node of its own, so a Moko built afresh (as the one that flies between
+  // screens) is never taken for one that changed its form in sight.
+  final GerakNode _formNode = GerakNode(name: 'moko form');
+  late final GerakElement<GerakNode> _fade = _motion.engine.element(
+    _formNode,
+    const {'opacity': 1},
+  );
+  MokoStage? _shown;
+  MokoStage? _next;
 
-    return Semantics(
-      label: 'Moko lifting',
-      child: SizedBox(
-        width: mokoWidth,
-        height: mokoHeight,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            at(
-              'moko body',
-              const Size(_bodyWidth, _bodyHeight),
-              _Body(look: look, eyes: stage.node('moko eyes')),
-              alignment: Alignment.bottomCenter,
+  MokoStage _wanted() =>
+      widget.stage ??
+      MokoStage.at(Provider.of<MokoGrowth?>(context)?.level ?? 1);
+
+  @override
+  void initState() {
+    super.initState();
+    // The fade's element holds Moko in sight from the start, so the node is always gerak's.
+    _fade;
+    _formNode.addListener(_onFade);
+  }
+
+  @override
+  void dispose() {
+    _formNode.removeListener(_onFade);
+    // The node is left to go with this Moko: the engine and the check may still read it this frame.
+    _fade.remove(now: true);
+    super.dispose();
+  }
+
+  /// Once Moko has faded out, the waiting form takes its place.
+  void _onFade() {
+    final next = _next;
+    if (next == null || (_formNode.pose['opacity'] ?? 1) > 0.02) return;
+    setState(() {
+      _shown = next;
+      _next = null;
+    });
+  }
+
+  void _swapTo(MokoStage form) {
+    _next = form;
+    MokoArt.load(form);
+    _fade
+      ..cut()
+      ..run(
+        keyframes,
+        KeyframesParams(
+          stops: [
+            const Keyframe(at: 0, to: {'opacity': 1}),
+            Keyframe(
+              at: mokoSwapOutMs,
+              to: const {'opacity': 0},
+              ease: Eases.cubicIn,
             ),
-            for (final side in ['L', 'R']) ...[
-              bone('moko upper $side'),
-              bone('moko lower $side'),
-            ],
-            at('moko bar', const Size(150, 34), _Bar(look: look)),
-            for (final side in ['L', 'R'])
-              at('moko hand $side', const Size(17, 17), _Hand(look: look)),
+            Keyframe(
+              at: mokoSwapOutMs + mokoSwapInMs,
+              to: const {'opacity': 1},
+              ease: Eases.cubicOut,
+            ),
           ],
         ),
-      ),
-    );
+      );
   }
-}
-
-const _bodyWidth = 118.0;
-const _bodyHeight = 126.0;
-
-/// Moko's body: a round blob with a belly, two ears, a face and two stubby legs. Its middle is the
-/// body node's origin, a little below the blob's middle; it squashes from its feet.
-class _Body extends StatelessWidget {
-  final Look look;
-  final GerakNode eyes;
-
-  const _Body({required this.look, required this.eyes});
 
   @override
   Widget build(BuildContext context) {
-    final outline = Border.all(color: look.mokoInk, width: 2.5);
-    Widget leg() => Container(
-      width: 24,
-      height: 26,
-      decoration: BoxDecoration(
-        color: look.mokoBody,
-        border: outline,
-        borderRadius: const BorderRadius.vertical(
-          bottom: Radius.circular(10),
-          top: Radius.circular(4),
+    final wanted = _wanted();
+    final shown = _shown ??= wanted;
+    if (wanted != shown && wanted != _next) _swapTo(wanted);
+    if (wanted == shown) _next = null;
+    return Semantics(
+      label: 'Moko lifting',
+      child: Moved(
+        node: _formNode,
+        child: ValueListenableBuilder<int>(
+          valueListenable: MokoArt.ready,
+          builder: (context, _, _) {
+            final art = MokoArt.of(shown);
+            if (art == null) {
+              MokoArt.load(shown);
+              return const SizedBox(width: mokoWidth, height: mokoHeight);
+            }
+            GerakNode node(String part) => _motion.node('moko $part');
+            final flat = MokoFlat(art: art, node: node);
+            return Transform.scale(
+              scale: shown.scale,
+              alignment: mokoFloor,
+              child: Moko3d.on
+                  ? Moko3dBody(
+                      stage: shown,
+                      art: art,
+                      node: node,
+                      turn: widget.turn,
+                      fallback: flat,
+                    )
+                  : flat,
+            );
+          },
         ),
       ),
-    );
-    Widget ear(double turn) => Transform.rotate(
-      angle: turn,
-      child: Container(
-        width: 26,
-        height: 30,
-        decoration: BoxDecoration(
-          color: look.mokoBody,
-          border: outline,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(14),
-            bottom: Radius.circular(6),
-          ),
-        ),
-      ),
-    );
-    Widget eye() => Container(
-      width: 13,
-      height: 17,
-      decoration: BoxDecoration(
-        color: look.mokoInk,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      alignment: const Alignment(0.4, -0.5),
-      child: Container(
-        width: 4,
-        height: 4,
-        decoration: const BoxDecoration(
-          color: Color(0xFFFFFFFF),
-          shape: BoxShape.circle,
-        ),
-      ),
-    );
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Positioned(left: 26, bottom: 0, child: leg()),
-        Positioned(right: 26, bottom: 0, child: leg()),
-        Positioned(left: 14, top: -4, child: ear(-0.35)),
-        Positioned(right: 14, top: -4, child: ear(0.35)),
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 8,
-          height: 104,
-          child: Container(
-            decoration: BoxDecoration(
-              color: look.mokoBody,
-              border: outline,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(56),
-                bottom: Radius.circular(44),
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          left: 28,
-          right: 28,
-          top: 52,
-          height: 54,
-          child: Container(
-            decoration: BoxDecoration(
-              color: look.mokoBelly,
-              borderRadius: BorderRadius.circular(30),
-            ),
-          ),
-        ),
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 28,
-          child: Moved(
-            node: eyes,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [eye(), const SizedBox(width: 22), eye()],
-            ),
-          ),
-        ),
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 50,
-          child: Center(
-            child: Container(
-              width: 14,
-              height: 7,
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(color: look.mokoInk, width: 2.5),
-                ),
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(7),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// One bone of an arm: drawn from the joint's start to its end, which is the node's origin (the
-/// box's middle), so only the box's left half is filled.
-class _Bone extends StatelessWidget {
-  final Look look;
-
-  const _Bone({required this.look});
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: Container(
-          decoration: BoxDecoration(
-            color: look.mokoBody,
-            border: Border.all(color: look.mokoInk, width: 2.5),
-            borderRadius: BorderRadius.circular(7),
-          ),
-        ),
-      ),
-      const Spacer(),
-    ],
-  );
-}
-
-class _Hand extends StatelessWidget {
-  final Look look;
-
-  const _Hand({required this.look});
-
-  @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      color: look.mokoBody,
-      shape: BoxShape.circle,
-      border: Border.all(color: look.mokoInk, width: 2.5),
-    ),
-  );
-}
-
-/// The bar: a rod with a weight on each end.
-class _Bar extends StatelessWidget {
-  final Look look;
-
-  const _Bar({required this.look});
-
-  @override
-  Widget build(BuildContext context) {
-    Widget weight() => Container(
-      width: 14,
-      decoration: BoxDecoration(
-        color: look.mokoBar,
-        border: Border.all(color: look.mokoInk, width: 2),
-        borderRadius: BorderRadius.circular(4),
-      ),
-    );
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        weight(),
-        Expanded(
-          child: Center(
-            child: Container(
-              height: 6,
-              decoration: BoxDecoration(
-                color: look.mokoBar,
-                border: Border.all(color: look.mokoInk, width: 1.5),
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-          ),
-        ),
-        weight(),
-      ],
     );
   }
 }

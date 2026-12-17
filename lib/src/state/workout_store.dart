@@ -16,17 +16,20 @@ abstract interface class WorkoutSaver {
   Future<void> write(String json);
 }
 
-/// Keeps the workouts on the phone, in its shared preferences.
+/// Keeps one JSON string on the phone, in its shared preferences, under [key]: the workouts by
+/// default, Moko's growth under `playlift.moko`.
 final class PrefsSaver implements WorkoutSaver {
-  static const _key = 'playlift.workouts';
+  final String key;
+
+  PrefsSaver([this.key = 'playlift.workouts']);
 
   @override
   Future<String?> read() async =>
-      (await SharedPreferences.getInstance()).getString(_key);
+      (await SharedPreferences.getInstance()).getString(key);
 
   @override
   Future<void> write(String json) async =>
-      (await SharedPreferences.getInstance()).setString(_key, json);
+      (await SharedPreferences.getInstance()).setString(key, json);
 }
 
 /// Keeps the workouts in memory only: for tests, and a run that starts afresh each time.

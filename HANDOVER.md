@@ -36,6 +36,15 @@ Read this first, then PLAN.md. Update this file at the end of every milestone.
   `editorOverlap` lets the opaque editor page and the clipped rows rest over hidden text. The scene
   check is clean on the regular phone in both looks and calm; the reel renders the same twice.
   Every test passes, analyze clean, reel 27 s. The user said yes on Dec 17 ("Push it"); committed and pushed.
+- Milestone 6, Moko: built Dec 17 on the user's "Start milestone 6" (PLAN.md, "Moko in 3D").
+  The ember cub in four stages (`assets/moko/`, made by `tool/moko/*.py` in headless Blender),
+  drawn in real time 3D with flutter_scene where the phone can (`lib/src/ui/moko/moko_3d.dart`)
+  and as 2.5D cut-outs everywhere else (`moko_flat.dart`), both posed by the same rig through
+  `moko_pose.dart`. The 3D body can't be checked in the cloud (no Flutter GPU): the tests, reels
+  and sheets all show the 2.5D body. Growth is saved (`MokoGrowth.load`, key `playlift.moko`) and
+  starts at level 4. Done plays the evolution (`done_motion.dart`, `moko_evolve.dart`). The
+  evolve layers joined `playOverlap`, `libraryOverlap` and `doneOverlap`. 64 tests pass, analyze
+  clean, Done reel 40 s. The user said yes on Dec 17 ("push proceed next"); committed and pushed.
 - Each stage stops its own FrameClock in dispose before closing its writer, or a popped route's
   still-moving Moko writes after dispose. The hidden live covers sit 4000 px off screen so their
   text never lies under moving letters (the scene check counts it).

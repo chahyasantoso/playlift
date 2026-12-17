@@ -27,8 +27,24 @@ double statCountAt(int i) => statAt + i * statGap + 140;
 /// When a new level is reached: the moment the bar fills.
 const levelAt = barAt + barFillMs;
 
+/// When the new level is a new form, Moko evolves after the level pops: a flash swells over it,
+/// the new form is swapped in at its peak and turns round once into place as the flash clears,
+/// and the form's name drops in above it. Back to Library waits for it.
+const evolveAt = levelAt + 260;
+const flashUpMs = 240.0;
+const flashDownMs = 560.0;
+const evolveTurnMs = 1100.0;
+
+/// The moment the new form takes the old one's place, under the flash.
+const swapAt = evolveAt + flashUpMs;
+
+/// When the form's name drops in, and when Back to Library comes after an evolution.
+const evolveNameAt = swapAt + 200;
+const evolveBackAt = swapAt + evolveTurnMs + 200;
+
 /// The Done screen's moves on [scene]'s engine. One input, `show`, plays it all: Moko's bar
-/// filling from [from] to [to], in levels (0.7 to 1.02 crosses into the next level).
+/// filling from `from` to `to`, in levels (0.7 to 1.02 crosses into the next level), and with
+/// `evolve` 1 Moko evolving into its next form.
 MotionInputs doneWith<N>(MotionScene<N> scene, {bool calm = false}) {
   final engine = scene.engine;
   final parts = engine.element(scene.node('play parts'), const {
@@ -59,12 +75,34 @@ MotionInputs doneWith<N>(MotionScene<N> scene, {bool calm = false}) {
     'y': 16,
     'opacity': 0,
   });
+  final evolve = engine.element(scene.node('moko evolve'), _evolveRest);
+  final layers = [
+    for (final (name, rest) in _layers)
+      engine.element(scene.node(name), {'opacity': rest}),
+  ];
+  final name = engine.element(scene.node('evolve name'), const {
+    'y': -24,
+    'opacity': 0,
+  });
 
   return {
-    'show': (num from, num to) {
+    'show': (num from, num to, [num evolves = 0]) {
       final start = from.toDouble();
       final end = to.toDouble();
+      final evolving = evolves > 0;
       if (calm) {
+        if (evolving) {
+          evolve.run(_fade, (
+            to: const <String, double>{'form': 1, 'turn': 1},
+            at: 0.0,
+            ms: 1.0,
+          ));
+          name.run(_fade, (
+            to: const <String, double>{'y': 0, 'opacity': 1},
+            at: 0.0,
+            ms: calmMs,
+          ));
+        }
         parts.run(_fade, (
           to: const <String, double>{'opacity': 0},
           at: 0.0,
@@ -151,9 +189,24 @@ MotionInputs doneWith<N>(MotionScene<N> scene, {bool calm = false}) {
           glow.run(keyframes, _glowAt(levelAt));
         }
       }
+      if (evolving) {
+        evolve.run(keyframes, _evolving);
+        for (final (i, layer) in layers.indexed) {
+          layer.run(keyframes, _layerStops[i]);
+        }
+        name.run(_rise, (
+          to: const <String, double>{'y': 0, 'opacity': 1},
+          at: evolveNameAt,
+          ms: 520.0,
+        ));
+      }
       back.run(_rise, (
         to: const <String, double>{'y': 0, 'opacity': 1},
-        at: up ? levelAt + barRestMs : backAt,
+        at: evolving
+            ? evolveBackAt
+            : up
+            ? levelAt + barRestMs
+            : backAt,
         ms: 360.0,
       ));
     },
@@ -161,6 +214,78 @@ MotionInputs doneWith<N>(MotionScene<N> scene, {bool calm = false}) {
 }
 
 const _glowRest = <String, double>{'opacity': 0, 'scale': 0.6};
+
+/// Moko before it evolves: the old form, facing front. `form` goes from 0 to 1 when the new form
+/// takes its place, and `turn` runs from 0 to 1 as it turns once into place.
+const _evolveRest = <String, double>{'form': 0, 'turn': 0};
+
+/// The evolution: the form swaps at the flash's peak, then turns round once, slowing into place.
+final _evolving = KeyframesParams(
+  stops: [
+    const Keyframe(at: 0, to: _evolveRest),
+    const Keyframe(at: swapAt - 1, to: _evolveRest),
+    const Keyframe(at: swapAt, to: <String, double>{'form': 1, 'turn': 0}),
+    Keyframe(
+      at: swapAt + evolveTurnMs,
+      to: const <String, double>{'form': 1, 'turn': 1},
+      ease: Eases.cubicOut,
+    ),
+  ],
+);
+
+/// How long the 2.5D Moko's turn frames and its rigged parts cross over, once it faces front.
+const _crossMs = 160.0;
+
+/// The evolution's three layers and their opacity at rest: the flash over Moko, Moko's rigged
+/// parts (faded out under the flash, so the old form never jumps into the new one in sight), and
+/// the 2.5D Moko's turn frames (shown while it turns, then crossing back to the rigged parts).
+const _layers = [
+  ('evolve flash', 0.0),
+  ('evolve rig', 1.0),
+  ('evolve turn', 0.0),
+];
+
+/// Each layer's opacity through the evolution, in [_layers]' order.
+final _layerStops = [
+  KeyframesParams(
+    stops: [
+      const Keyframe(at: 0, to: {'opacity': 0}),
+      const Keyframe(at: evolveAt, to: {'opacity': 0}),
+      Keyframe(at: swapAt, to: const {'opacity': 1}, ease: Eases.cubicIn),
+      Keyframe(
+        at: swapAt + flashDownMs,
+        to: const {'opacity': 0},
+        ease: Eases.sineOut,
+      ),
+    ],
+  ),
+  KeyframesParams(
+    stops: [
+      const Keyframe(at: 0, to: {'opacity': 1}),
+      const Keyframe(at: evolveAt, to: {'opacity': 1}),
+      Keyframe(at: swapAt, to: const {'opacity': 0}, ease: Eases.cubicIn),
+      const Keyframe(at: swapAt + evolveTurnMs, to: {'opacity': 0}),
+      Keyframe(
+        at: swapAt + evolveTurnMs + _crossMs,
+        to: const {'opacity': 1},
+        ease: Eases.sineInOut,
+      ),
+    ],
+  ),
+  KeyframesParams(
+    stops: [
+      const Keyframe(at: 0, to: {'opacity': 0}),
+      const Keyframe(at: swapAt - 1, to: {'opacity': 0}),
+      const Keyframe(at: swapAt, to: {'opacity': 1}),
+      const Keyframe(at: swapAt + evolveTurnMs, to: {'opacity': 1}),
+      Keyframe(
+        at: swapAt + evolveTurnMs + _crossMs,
+        to: const {'opacity': 0},
+        ease: Eases.sineInOut,
+      ),
+    ],
+  ),
+];
 
 /// A glow ring at [at]: it swells out and fades.
 KeyframesParams _glowAt(double at) => KeyframesParams(

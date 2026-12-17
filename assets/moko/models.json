@@ -1,0 +1,155 @@
+{
+ "1": {
+  "bar": {
+   "depth": 0.36,
+   "restDeg": 0.0
+  },
+  "body": {
+   "depth": -0.0,
+   "restDeg": 0.0
+  },
+  "eyes": {
+   "depth": 0.3496,
+   "restDeg": 0.0
+  },
+  "hand L": {
+   "depth": 0.38,
+   "restDeg": 0.0
+  },
+  "hand R": {
+   "depth": 0.38,
+   "restDeg": 0.0
+  },
+  "lower L": {
+   "depth": 0.24,
+   "restDeg": 49.311
+  },
+  "lower R": {
+   "depth": 0.24,
+   "restDeg": 130.689
+  },
+  "upper L": {
+   "depth": 0.24,
+   "restDeg": 113.197
+  },
+  "upper R": {
+   "depth": 0.24,
+   "restDeg": 66.803
+  }
+ },
+ "2": {
+  "bar": {
+   "depth": 0.36,
+   "restDeg": 0.0
+  },
+  "body": {
+   "depth": -0.0,
+   "restDeg": 0.0
+  },
+  "eyes": {
+   "depth": 0.3487,
+   "restDeg": 0.0
+  },
+  "hand L": {
+   "depth": 0.38,
+   "restDeg": 0.0
+  },
+  "hand R": {
+   "depth": 0.38,
+   "restDeg": 0.0
+  },
+  "lower L": {
+   "depth": 0.24,
+   "restDeg": 49.311
+  },
+  "lower R": {
+   "depth": 0.24,
+   "restDeg": 130.689
+  },
+  "upper L": {
+   "depth": 0.24,
+   "restDeg": 113.197
+  },
+  "upper R": {
+   "depth": 0.24,
+   "restDeg": 66.803
+  }
+ },
+ "3": {
+  "bar": {
+   "depth": 0.36,
+   "restDeg": 0.0
+  },
+  "body": {
+   "depth": -0.0,
+   "restDeg": 0.0
+  },
+  "eyes": {
+   "depth": 0.3476,
+   "restDeg": 0.0
+  },
+  "hand L": {
+   "depth": 0.38,
+   "restDeg": 0.0
+  },
+  "hand R": {
+   "depth": 0.38,
+   "restDeg": 0.0
+  },
+  "lower L": {
+   "depth": 0.24,
+   "restDeg": 49.311
+  },
+  "lower R": {
+   "depth": 0.24,
+   "restDeg": 130.689
+  },
+  "upper L": {
+   "depth": 0.24,
+   "restDeg": 113.197
+  },
+  "upper R": {
+   "depth": 0.24,
+   "restDeg": 66.803
+  }
+ },
+ "4": {
+  "bar": {
+   "depth": 0.36,
+   "restDeg": 0.0
+  },
+  "body": {
+   "depth": -0.0,
+   "restDeg": 0.0
+  },
+  "eyes": {
+   "depth": 0.3466,
+   "restDeg": 0.0
+  },
+  "hand L": {
+   "depth": 0.38,
+   "restDeg": 0.0
+  },
+  "hand R": {
+   "depth": 0.38,
+   "restDeg": 0.0
+  },
+  "lower L": {
+   "depth": 0.24,
+   "restDeg": 49.311
+  },
+  "lower R": {
+   "depth": 0.24,
+   "restDeg": 130.689
+  },
+  "upper L": {
+   "depth": 0.24,
+   "restDeg": 113.197
+  },
+  "upper R": {
+   "depth": 0.24,
+   "restDeg": 66.803
+  }
+ },
+ "unitPx": 100
+}

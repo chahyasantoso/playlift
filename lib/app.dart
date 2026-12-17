@@ -44,6 +44,9 @@ class PlayliftApp extends StatefulWidget {
   /// The workouts, kept between runs; null starts afresh from the made-up library each time.
   final WorkoutStore? store;
 
+  /// How far Moko has grown, kept between runs; null starts it afresh each time.
+  final MokoGrowth? growth;
+
   const PlayliftApp({
     super.key,
     this.clock,
@@ -51,6 +54,7 @@ class PlayliftApp extends StatefulWidget {
     this.look,
     this.open,
     this.store,
+    this.growth,
   });
 
   @override
@@ -61,6 +65,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
   FrameClock? get clock => widget.clock;
   bool? get reduced => widget.reduced;
   late final WorkoutStore _store = widget.store ?? WorkoutStore();
+  late final MokoGrowth _growth = widget.growth ?? MokoGrowth();
 
   /// The trip between the Library and Now playing; made with the first build, where the phone's
   /// reduced motion setting can be read.
@@ -84,7 +89,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
       ChangeNotifierProvider<LookChoice>(
         create: (_) => LookChoice(looks, initial: widget.look),
       ),
-      ChangeNotifierProvider<MokoGrowth>(create: (_) => MokoGrowth()),
+      ChangeNotifierProvider<MokoGrowth>.value(value: _growth),
       ChangeNotifierProvider<WorkoutStore>.value(value: _store),
     ],
     child: Builder(

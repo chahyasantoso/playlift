@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gerak_flutter/testing.dart';
+import 'package:playlift/src/domain/moko_stage.dart';
+import 'package:playlift/src/ui/moko/moko_art.dart';
 
 /// Phones to check on, in logical px, with the status bar's and the home bar's room.
 const phones = [
@@ -152,6 +154,11 @@ const playOverlap = {
   'queue card 2',
   'queue card 3',
   'moko body',
+  'moko eyes',
+  'moko form',
+  'evolve rig',
+  'evolve turn',
+  'evolve flash',
   'moko bar',
   'moko hand L',
   'moko hand R',
@@ -176,7 +183,7 @@ const playOverlap = {
 
 var _antonLoaded = false;
 
-/// Loads the app's own Anton, so sheets and reels show the Player look's real letters; the
+/// Loads the app's own Anton and Moko's pictures, so sheets and reels show the Player look's real letters; the
 /// checks load Roboto themselves.
 Future<void> loadAppFonts(WidgetTester tester) async {
   if (_antonLoaded) return;
@@ -190,6 +197,13 @@ Future<void> loadAppFonts(WidgetTester tester) async {
         ),
       );
     await loader.load();
+    // Moko's pictures, from the files on disk, decoded before any frame needs them.
+    Future<ByteData> bytes(String path) async =>
+        ByteData.sublistView(File(path).readAsBytesSync());
+    await MokoArt.loadAll(bytes: bytes);
+    for (final stage in MokoStage.values) {
+      await MokoArt.loadTurn(stage, bytes: bytes);
+    }
   });
   _antonLoaded = true;
 }

@@ -4,14 +4,16 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../domain/moko_stage.dart';
 import '../domain/session.dart';
 import '../look/look.dart';
 import '../motion/moko_motion.dart';
 import '../motion/player_stage.dart';
+import '../state/moko_growth.dart';
 import '../state/player_controller.dart';
 import '../motion/trip_stage.dart';
 import 'done_panel.dart';
-import 'parts/moko_view.dart';
+import 'moko/moko_evolve.dart';
 import 'parts/plate.dart';
 import 'parts/rolling_count.dart';
 import 'parts/set_controls.dart';
@@ -173,6 +175,9 @@ class _Stage extends StatelessWidget {
     final finished = context.select<PlayerController, bool>(
       (player) => player.session.phase == Phase.finished,
     );
+    // A workout that takes Moko to a new form plays its evolution on Done.
+    final gain = finished ? context.read<PlayerController>().gain : null;
+    final evolves = gain != null && gain.evolves;
     return Stack(
       alignment: Alignment.topCenter,
       children: [
@@ -190,7 +195,12 @@ class _Stage extends StatelessWidget {
             child: TripHidden(
               trip: context.read<TripStage>(),
               boxKey: context.read<TripStage>().playerMoko,
-              child: const MokoView(),
+              child: evolves
+                  ? EvolvingMoko(
+                      from: MokoStage.at(gain.fromLevel),
+                      to: MokoStage.at(gain.toLevel),
+                    )
+                  : const EvolvingMoko(),
             ),
           ),
         ),
@@ -253,12 +263,34 @@ class _Exercise extends StatelessWidget {
               style: look.body.copyWith(color: look.dim),
             ),
             const SizedBox(height: 2),
-            Text(' ', style: look.body.copyWith(fontSize: 12)),
+            // Under the title, so the new form's name sits clear of the plate and Moko.
+            if (_evolvedTo(context) case final to?)
+              EvolveName(to: to, height: _lineHeight(context, look))
+            else
+              Text(' ', style: look.body.copyWith(fontSize: 12)),
           ],
         ],
       ),
     );
   }
+}
+
+/// The form Moko grew into on this Done, or null when it kept its form.
+MokoStage? _evolvedTo(BuildContext context) {
+  final gain = context.read<PlayerController>().gain;
+  return gain != null && gain.evolves ? MokoStage.at(gain.toLevel) : null;
+}
+
+/// How tall the blank line under Done's subtitle is, so the name in its place moves nothing.
+double _lineHeight(BuildContext context, Look look) {
+  final painter = TextPainter(
+    text: TextSpan(text: ' ', style: look.body.copyWith(fontSize: 12)),
+    textDirection: TextDirection.ltr,
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout();
+  final h = painter.height;
+  painter.dispose();
+  return h;
 }
 
 /// The workout so far: its reps, rolling up as each set is logged, and how many exercises are

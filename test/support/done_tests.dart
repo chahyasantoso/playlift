@@ -6,7 +6,7 @@ import 'player_tests.dart';
 /// the plate. Two sets of Squat: Play, Done, the rest skipped, the next set playing by itself and
 /// logged. The leg press is busy, so it goes to the end of the queue and Walking lunge is picked;
 /// a set done already is logged, the rest skipped and the next set logged with Done. End workout
-/// plays Done: the stats roll in over confetti and Moko reaches a new level. Back to Library flies
+/// plays Done: the stats roll in over confetti and Moko reaches a new level and evolves. Back to Library flies
 /// the cover home, where Leg day is now the newest album, first on the shelf.
 final doneWalk = SceneScript.parse('''{"steps": [
   {"wait": 1500},
@@ -49,7 +49,11 @@ final doneWalk = SceneScript.parse('''{"steps": [
   {"frame": "stats rolling in"},
   {"wait": 1400},
   {"frame": "level up"},
-  {"wait": 2000},
+  {"wait": 800},
+  {"frame": "evolving"},
+  {"wait": 700},
+  {"frame": "new form turning"},
+  {"wait": 1500},
   {"frame": "done"},
   {"tap": {"key": "done back"}},
   {"wait": 400},
@@ -101,7 +105,7 @@ final doneReel = SceneScript.parse('''{"steps": [
 /// and the Done panel takes the controls' place as they fade.
 /// Done's panel, the faded controls and the set clock all rest over the Library's text, which
 /// stays laid out (unseen) under Now playing, as the player page does in the trip.
-const doneOverlap = {
+final doneOverlap = {
   'confetti',
   'moko glow',
   'done panel',
@@ -117,4 +121,10 @@ const doneOverlap = {
   'level glow',
   'done back',
   'roll in',
+  'evolve name',
+  'evolve flash',
+  'evolve rig',
+  'evolve turn',
+  'moko form',
+  for (var i = 0; i < 24; i++) 'evolve letter $i',
 };

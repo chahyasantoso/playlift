@@ -1,6 +1,7 @@
 {
   "bursts": [
-    [{"call": "show", "args": [0.7, 1.02]}]
+    [{"call": "show", "args": [0.7, 1.02]}],
+    [{"call": "show", "args": [0.7, 1.02, 1]}]
   ],
   "settle": 6000
 }

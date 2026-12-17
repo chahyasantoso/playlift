@@ -55,7 +55,8 @@ The look is one swappable module, so it can change without touching the screens 
   per exercise). Example: Arm day has Bicep curl 3x12, Hammer curl 3x12, Cable pushdown 3x12,
   Dips 3x8, each with 30 seconds of rest.
 - **Creature:** "Moko", a level and the sessions finished. It grows with finished sessions only
-  (no feeding). Kept in memory for the prototype, starting at level 3.
+  (no feeding). Saved on the phone (Milestone 6), starting at level 4 so the demo's first
+  workout grows it into its next form.
 
 ## The queue (workouts are not linear)
 
@@ -225,10 +226,10 @@ the drawing, not the moves.
 - Feeding, food, coins, shop, battles, tournaments, PvP, cards
 - Accounts, sign-in, sync, a server, social posting
 - Health data (Google Fit, Apple Health), camera rep counting
-- Saving the creature or history between app runs (only workouts are saved, from milestone 5)
-- Deleting a whole workout; real artwork for covers; typing in your own exercise names
-- The real 3D creature model (see above)
-- Sound and haptics
+- Real artwork for covers; typing in your own exercise names
+- Weights: a set is reps only, so a best set means the most reps (milestone 7)
+(Saving Moko and history, deleting a workout, a 3D Moko, sound and haptics moved into milestones
+6 to 8 on Dec 17.)
 - Web, tablet, desktop and landscape layouts
 
 ## Milestones
@@ -249,6 +250,145 @@ the reel and contact sheet go to you, and the next milestone starts only after y
    exercises, saving into the drum, editing an existing workout from a held cover, and saving on
    the phone. Added on Dec 17 at the user's ask, after milestone 4 was pushed. Checks run on the
    regular phone only (390x844), at the user's ask.
+
+6. **Moko in 3D, growing for real:** see "Refinements" below.
+7. **History and remembered rest:** see "Refinements" below.
+8. **Polish:** haptics and the plate's click, deleting a workout, a first-run guide. See
+   "Refinements" below.
+
+## Refinements (milestones 6 to 8)
+
+Planned Dec 17 at the user's ask ("plan all 5", plus a 3D Moko that is "more sophisticated not
+kindof cute" and visibly grows). Same way of working: one milestone at a time, a reel, their yes.
+
+### Moko in 3D (milestone 6)
+
+**Look.** Grown-up and a little intimidating, not a mascot: an adult proportion, a small head, no
+big eyes, real materials under studio light. Three directions are rendered as stills first, and
+the user picks one before any full model is built:
+
+1. **Ember golem:** dark faceted stone with molten orange seams, which fits the Player look's
+   black and orange. Growing adds plates, and the seams spread and burn brighter.
+2. **Obsidian stag:** a lean, low-poly beast with antlers that branch further at each stage, a
+   shape that reads as growth at any size.
+3. **Carbon panther:** sleek matte-black biomech with orange accent lines. Growing lengthens the
+   limbs and adds armour.
+4. **Ember cub (the user's ask, Dec 17):** starts cute and grows into something cool. Stage 1 is a
+   round cub with big eyes, stubby legs and an ember on its tail tip. By stage 4 it's a tall, lean
+   beast with swept-back horns, a mane of orange crystal spikes and narrow glowing eyes. An
+   original design: it borrows only the general cute-to-fierce idea, no existing creature.
+
+**Chosen (the user's pick, Dec 17): the ember cub.** All four stages are one body plan set somewhere
+between the round cub and the grown beast (`tool/moko/model.py`), so they read as one creature
+growing up:
+
+1. **Hatchling:** a round cub, big glossy eyes, soft ears, an ember on its tail tip.
+2. **Young:** taller and leaner, smaller glossy eyes, horn buds and the first crystals at the
+   shoulders.
+3. **Adult:** a long, lean body, burning eyes, short horns, a crystal mane on the neck and a crystal
+   tail tip.
+4. **Ascended:** large and deep-chested, long swept-back horns, a full mane down the back and three
+   crystals on the tail.
+
+Stills: `/mnt/project-files/playlift/milestone-6/moko_stages.png`.
+
+**Four stages.** Each stage is a new form, not just a bigger one, so the growth shows at a glance:
+
+| Stage | Levels | Roughly after |
+| --- | --- | --- |
+| 1. Hatchling | 1 to 4 | the first workouts |
+| 2. Young | 5 to 9 | about 3 workouts |
+| 3. Adult | 10 to 19 | about 7 workouts |
+| 4. Ascended | 20 and up | about 14 workouts |
+
+(One point per rep and 100 points a level stay as now; Arm day gives about 140 points. The
+boundaries live in one table in the code, so they're easy to tune.)
+
+**Evolving.** When a workout crosses a stage, Done plays an evolution after the level bar fills:
+the old form glows and breaks into light, the new form turns in on a turntable, and its stage name
+drops in with `splitText`.
+
+**After stage 4 (the user's lean, not settled, Dec 17).** Ascend and start again: at the top, Moko
+becomes a figure on the Library shelf, and a new one hatches carrying one trait from the last (a
+colour, the horn shape or the tail). The other idea was Moko keeping marks of training after stage
+4 (plating after 100 curl sets, a scar for the longest streak). Neither is built in milestone 6;
+this waits for the user to settle it.
+
+**Saved.** Moko's level, points and finished workouts are saved on the phone with the workouts
+(`shared_preferences`, key `playlift.moko`), so growth survives a restart. The demo start (level 4,
+70 points) is only for a first run; it is one level short of Young, so the first workout evolves Moko.
+
+**Evolving, as built.** When a workout takes Moko into a new form, Done plays it after the level pop:
+a warm flash grows over Moko, the new form appears at the flash's peak and turns once on the spot
+(in 2.5D through its 12 turn frames, in 3D as the model's own turn), then cheers. "Moko evolved:
+Young" drops in letter by letter on the blank line under the Done subtitle, and Back to Library
+waits until the turn ends. Moko changes form anywhere else (the Library) with a short fade. Reduced
+motion shows the new form and the name at once.
+
+**Drawn in real time (the user's choice, Dec 17).** Each stage is a `.glb` drawn with
+flutter_scene through gerak_scene's `SceneWriter`. The camera can orbit on a hold in the Library.
+
+**How Moko is built (decided while building, Dec 17).** Moko sits up facing you and curls the bar
+with its front paws, so today's rig (a front view, elbows out) poses it unchanged. Its limbs are
+separate rigid parts joined by round caps, not one skinned mesh: body (with legs, tail and head),
+eyes, upper and lower arm each side, the paws and the bar. The parts carry today's node names.
+
+- **One set of moves, two bodies.** The rig nodes move exactly as today. The 2.5D body draws each
+  part's picture at its node's pose, and the 3D body copies each node's pose onto the part of the
+  same name in the `.glb` (one unit is 100 logical px, a turn of θ on screen is -θ about the model's
+  z). Both follow the same numbers every frame, so they can't drift apart. A test checks each
+  part's angle against its node.
+- **Falling back.** The 3D body needs Flutter GPU (Flutter 3.47 or newer, the GPU flag in the
+  Android manifest). If flutter_scene can't start on a phone, Moko is drawn in 2.5D instead.
+- **What can't be checked here.** Flutter GPU can't draw in the cloud, so the scene checks, reels
+  and sheets show the 2.5D Moko. The 3D body is first seen on a phone.
+- **What 2.5D can't do.** The Library orbit becomes a short turn made of 12 rendered angles of the
+  resting pose. The light is baked, so a paw's highlight turns with the paw.
+- **Size per stage.** Each stage is drawn a little bigger (about 0.82, 0.92, 1.04 and 1.16 of
+  today's Moko), and the bar's plates grow with it.
+- **Cost.** 10 parts and 12 turn frames per stage, about 4 MB of pictures, plus four `.glb` files
+  of about 25,000 faces each.
+
+**Asset pipeline.** Blender runs headless in the cloud (installed as the `bpy` Python module, 5.3;
+Cycles renders on the CPU, EEVEE can't run here). Everything is made from Python scripts kept in
+`tool/moko/`, so any asset can be remade or tweaked:
+
+- `looks.py` and `model.py` rendered the directions and the standing stills for the pick.
+- `seated.py` builds each stage sitting up, as the rigid parts, posed at the bottom of a rep.
+- `front.py` holds the lights and the front camera, and renders proof stills.
+- `parts.py` renders each stage's 2.5D parts, the floor shadow and the 12 turn frames, and writes
+  `assets/moko/parts.json` (sizes, pivots, where each part sits, its rest angle).
+- `compose.py` puts the parts back together from the rig numbers, as a proof without the app.
+- `export.py` writes `assets/moko/stage<n>.glb` and `models.json` (each part's depth).
+
+Either way the screens don't change: Moko sits behind one `MokoView`, so the 2.5D and 3D bodies
+swap without touching a screen.
+
+### History and remembered rest (milestone 7)
+
+- **Recently played:** under the Library drum, a shelf of past sessions as small cards (workout
+  cover, date, time taken, sets done). Tapping one opens its details: each exercise's sets with
+  their reps and times. A finished workout slides onto the shelf's front as the cover flies home.
+- **Best set:** each exercise keeps its best set (most reps in one set, ties to the faster set).
+  Now playing shows it under the exercise name ("Best 14"), and beating it flashes a small badge on
+  Done.
+- **Remembered rest:** a rest you change with − or + during a workout is kept for that exercise,
+  and becomes its rest next time, in every workout that has it. The editor shows that rest too.
+- All of it is saved on the phone with the workouts.
+
+### Polish (milestone 8)
+
+- **Haptics:** a light tap on Play, a firm one on Done, a double pulse when rest ends and the next
+  set autoplays, and a tick on each − and +. Reduced motion keeps them.
+- **The plate's click:** a soft click as the plate spins up on Play, and as it settles on Done, made
+  as a short sound file in `tool/` (no downloaded sound). It follows the phone's silent switch, and
+  a toggle in the menu turns it off.
+- **Delete a workout:** holding a cover shows Delete beside Edit. It asks once, then the cover drops
+  out of the drum and the others close the gap, with Undo for a few seconds. History of a deleted
+  workout stays.
+- **First-run guide:** the first time Now playing opens, a short guide shows the flow once: a ghost
+  finger taps Play (Moko lifts), then Done (the set logs), then the rest ring fills and autoplays.
+  Tapping anywhere skips it. It never shows again (saved), and the menu can replay it.
 
 ## Proof for every milestone
 

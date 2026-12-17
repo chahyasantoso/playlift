@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart';
 
 import '../domain/session.dart';
 import '../domain/workout.dart';
+import '../domain/moko_stage.dart';
 import '../motion/player_stage.dart';
+import '../ui/moko/moko_art.dart';
 import 'moko_growth.dart';
 
 /// Now playing's state: the session, and what the plate shows on each of its sides. Each tap goes
@@ -102,7 +104,10 @@ class PlayerController extends ChangeNotifier {
             toPoints: growth.points,
           );
     gain = won;
-    stage.showDone(won.fromFill, won.toFill);
+    final evolves = won.evolves;
+    // The new form's turn is needed a couple of seconds from now.
+    if (evolves) MokoArt.loadTurn(MokoStage.at(won.toLevel));
+    stage.showDone(won.fromFill, won.toFill, evolves: evolves);
   }
 
   /// Opens or closes the queue's sheet; closing it scrolls it back to the playing exercise.

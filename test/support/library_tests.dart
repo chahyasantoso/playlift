@@ -75,6 +75,11 @@ final libraryReel = SceneScript.parse('''{"steps": [
 /// What may rest over the Library's text: Moko stands on its stage, its parts over each other.
 const libraryOverlap = {
   'moko body',
+  'moko eyes',
+  'moko form',
+  'evolve rig',
+  'evolve turn',
+  'evolve flash',
   'moko bar',
   'moko hand L',
   'moko hand R',

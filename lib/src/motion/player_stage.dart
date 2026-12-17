@@ -153,10 +153,16 @@ final class PlayerStage implements MotionStage {
 
   /// The workout is over: the Done screen plays, Moko's bar filling from [from] to [to] (in
   /// levels), and Moko cheers once its last set is down, and again on a new level.
-  void showDone(double from, double to) {
-    _done['show']!(from, to);
+  /// Plays Done: Moko's bar fills from [from] to [to] in levels, and with [evolves] Moko turns
+  /// into its next form; it cheers once the new level, or the new form, is in place.
+  void showDone(double from, double to, {bool evolves = false}) {
+    _done['show']!(from, to, evolves ? 1 : 0);
     _whenSetDone(() => _moko['cheer']!());
-    if (to.floor() > from.floor()) _moko['cheer']!(levelAt);
+    if (evolves) {
+      _moko['cheer']!(swapAt + evolveTurnMs);
+    } else if (to.floor() > from.floor()) {
+      _moko['cheer']!(levelAt);
+    }
   }
 
   /// Puts each queue card at its place round the playing exercise, less [browse] cards.

@@ -16,11 +16,15 @@ class SplitTitle extends StatefulWidget {
   final TextStyle style;
   final TextAlign textAlign;
 
+  /// What each letter's node is called, with its place after it.
+  final String name;
+
   const SplitTitle(
     this.text, {
     super.key,
     required this.style,
     this.textAlign = TextAlign.center,
+    this.name = 'title letter',
   });
 
   @override
@@ -47,7 +51,7 @@ class _SplitTitleState extends State<SplitTitle> {
       : letterOutMs * 0.6 + length * letterStaggerMs * 0.5 * 0.4;
 
   _Shown _enter(String text, {double after = 0}) {
-    final split = splitText(text, name: 'title letter');
+    final split = splitText(text, name: widget.name);
     final calm = _stage.reduced;
     final elements = [
       for (final (i, piece) in split.pieces.indexed)
