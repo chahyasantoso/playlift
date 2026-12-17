@@ -1,11 +1,14 @@
 import 'package:flutter/foundation.dart';
 
+import '../domain/history.dart';
 import '../domain/session.dart';
 import '../domain/workout.dart';
 import '../domain/moko_stage.dart';
 import '../motion/player_stage.dart';
 import '../ui/moko/moko_art.dart';
+import 'history_store.dart';
 import 'moko_growth.dart';
+import 'workout_store.dart';
 
 /// Now playing's state: the session, and what the plate shows on each of its sides. Each tap goes
 /// through the session's rules (`step`), and the stage plays what changed.
@@ -30,10 +33,21 @@ class PlayerController extends ChangeNotifier {
   /// What the finished workout gave Moko; null until it is finished.
   Gain? gain;
 
+  /// The finished sessions and each exercise's best set; a finished workout is kept here.
+  final HistoryStore? history;
+
+  /// The workouts: a rest changed during the workout is kept for its exercise in each of them.
+  final WorkoutStore? store;
+
+  /// The exercises whose best set the finished workout beat; empty until it is finished.
+  List<NewBest> beaten = const [];
+
   PlayerController({
     required this.stage,
     required Workout workout,
     MokoGrowth? growth,
+    this.history,
+    this.store,
   }) : _session = Session.start(workout),
        growth = growth ?? MokoGrowth(),
        faces = [workout.exercises.first.id] {
@@ -43,6 +57,9 @@ class PlayerController extends ChangeNotifier {
   }
 
   Session get session => _session;
+
+  /// Exercise [id]'s best set before this workout, or null when it has none.
+  Best? bestOf(String id) => history?.bestOf(id);
 
   /// Hands [event] to the session's rules, and the stage plays what changed.
   void send(SessionEvent event) {
@@ -104,10 +121,19 @@ class PlayerController extends ChangeNotifier {
             toPoints: growth.points,
           );
     gain = won;
+    if (totals.sets > 0) {
+      beaten = history?.record(_session, ms: workoutMs) ?? const [];
+      store?.rememberRests(_session.rests);
+    }
     final evolves = won.evolves;
     // The new form's turn is needed a couple of seconds from now.
     if (evolves) MokoArt.loadTurn(MokoStage.at(won.toLevel));
-    stage.showDone(won.fromFill, won.toFill, evolves: evolves);
+    stage.showDone(
+      won.fromFill,
+      won.toFill,
+      evolves: evolves,
+      best: beaten.isNotEmpty,
+    );
   }
 
   /// Opens or closes the queue's sheet; closing it scrolls it back to the playing exercise.

@@ -45,6 +45,12 @@ Read this first, then PLAN.md. Update this file at the end of every milestone.
   starts at level 4. Done plays the evolution (`done_motion.dart`, `moko_evolve.dart`). The
   evolve layers joined `playOverlap`, `libraryOverlap` and `doneOverlap`. 64 tests pass, analyze
   clean, Done reel 40 s. The user said yes on Dec 17 ("push proceed next"); committed and pushed.
+- Milestone 7, history and remembered rest: built Dec 17 after "push proceed next" (PLAN.md,
+  "As built" under milestone 7). `recentOverlap` (scrim and sheet) joined the library, done and
+  editor overlap sets, and `done button` joined `tripOverlap`. A card that changes place with
+  reduced motion fades out on its own `fade` lane on both its nodes, moves while unseen, then
+  fades back in: the scene check reads each node's own opacity, not its parent's. 77 tests pass,
+  analyze clean, Done reel 40 s, Library reel 26 s. The user said yes on Dec 17 ("Push it"); committed and pushed.
 - Each stage stops its own FrameClock in dispose before closing its writer, or a popped route's
   still-moving Moko writes after dispose. The hidden live covers sit 4000 px off screen so their
   text never lies under moving letters (the scene check counts it).

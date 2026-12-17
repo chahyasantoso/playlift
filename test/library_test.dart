@@ -4,6 +4,7 @@ import 'package:gerak_flutter/testing.dart';
 import 'package:playlift/app.dart';
 import 'package:playlift/src/look/looks.dart';
 
+import 'support/history_tests.dart';
 import 'support/library_tests.dart';
 import 'support/player_tests.dart';
 
@@ -16,11 +17,16 @@ void main() {
       await loadAppFonts(tester);
       final report = await checkScene(
         tester,
-        () => PlayliftApp(look: look, reduced: false),
+        () => PlayliftApp(look: look, reduced: false, history: seededHistory()),
         libraryWalk,
         size: phone.size,
         padding: padding,
-        allowOverlap: {...libraryOverlap, ...playOverlap, ...tripOverlap},
+        allowOverlap: {
+          ...libraryOverlap,
+          ...playOverlap,
+          ...tripOverlap,
+          ...recentOverlap,
+        },
         sheet: sheetPath('library_${look.name.toLowerCase()}_${phone.name}'),
       );
       expect(report.errors, isEmpty, reason: '$report');
@@ -32,11 +38,16 @@ void main() {
     await loadAppFonts(tester);
     final report = await checkScene(
       tester,
-      () => const PlayliftApp(reduced: true),
+      () => PlayliftApp(reduced: true, history: seededHistory()),
       libraryWalk,
       size: phone.size,
       padding: padding,
-      allowOverlap: {...libraryOverlap, ...playOverlap, ...tripOverlap},
+      allowOverlap: {
+        ...libraryOverlap,
+        ...playOverlap,
+        ...tripOverlap,
+        ...recentOverlap,
+      },
       sheet: sheetPath('library_calm'),
     );
     expect(report.errors, isEmpty, reason: '$report');
@@ -49,7 +60,7 @@ void main() {
     try {
       final report = await renderReel(
         tester,
-        () => const PlayliftApp(reduced: false),
+        () => PlayliftApp(reduced: false, history: seededHistory()),
         script: libraryReel,
         fps: reelAsked ? 30 : 10,
         out: paths.out,

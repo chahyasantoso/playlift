@@ -120,7 +120,11 @@ class EditorController extends ChangeNotifier {
 
   /// [exercise] leaves the add panel and drops in at the end of the list.
   void add(Exercise exercise) {
-    final next = _draft.add(exercise);
+    // A rest changed during a workout carries over to a new track of the same exercise.
+    final rest = store.restOf(exercise.id);
+    final next = _draft.add(
+      rest == null ? exercise : exercise.copyWith(restSeconds: rest),
+    );
     final made = next.exercises.last;
     stage.row(made.id, place: next.exercises.length - 1, dropping: true);
     _added++;

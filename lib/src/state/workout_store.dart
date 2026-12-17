@@ -54,15 +54,20 @@ class WorkoutStore extends ChangeNotifier {
   final List<Workout> _workouts;
   List<String> _order;
 
+  /// Each exercise's rest, in seconds, as it was last changed during a workout.
+  final Map<String, int> _rests;
+
   /// A store of [workouts] in [order] (their own order when null). Starts with the made-up
   /// library.
   WorkoutStore({
     WorkoutSaver? saver,
     List<Workout> workouts = library,
     List<String>? order,
+    Map<String, int> rests = const {},
   }) : saver = saver ?? MemorySaver(),
        _workouts = [...workouts],
-       _order = order ?? [for (final w in workouts) w.id];
+       _order = order ?? [for (final w in workouts) w.id],
+       _rests = {...rests};
 
   /// The store [saver] wrote last, or the made-up library on a first run or when what was written
   /// cannot be read.
@@ -91,7 +96,16 @@ class WorkoutStore extends ChangeNotifier {
       ];
       // A workout the order lost still shows, at the end.
       final shown = [...kept, ...ids.where((id) => !kept.contains(id))];
-      return WorkoutStore(saver: saver, workouts: all, order: shown);
+      return WorkoutStore(
+        saver: saver,
+        workouts: all,
+        order: shown,
+        rests: {
+          if (raw['rests'] case final Map<String, Object?> rests)
+            for (final MapEntry(:key, :value) in rests.entries)
+              if (value is int) key: value,
+        },
+      );
     }
     throw FormatException('not a Playlift library: $json');
   }
@@ -140,11 +154,44 @@ class WorkoutStore extends ChangeNotifier {
     _changed();
   }
 
+  /// The rest exercise [id] was last given during a workout, in seconds, or null.
+  int? restOf(String id) => _rests[id];
+
+  /// The rests changed during a workout, by exercise id, are kept: every workout with that
+  /// exercise rests that long from now on, and a new track of it in the editor starts with it.
+  void rememberRests(Map<String, int> rests) {
+    var changed = false;
+    for (final MapEntry(key: id, value: seconds) in rests.entries) {
+      if (_rests[id] != seconds) {
+        _rests[id] = seconds;
+        changed = true;
+      }
+      for (var i = 0; i < _workouts.length; i++) {
+        final w = _workouts[i];
+        if (!w.exercises.any((e) => e.id == id && e.restSeconds != seconds)) {
+          continue;
+        }
+        _workouts[i] = Workout(
+          id: w.id,
+          title: w.title,
+          cover: w.cover,
+          exercises: [
+            for (final e in w.exercises)
+              e.id == id ? e.copyWith(restSeconds: seconds) : e,
+          ],
+        );
+        changed = true;
+      }
+    }
+    if (changed) _changed();
+  }
+
   /// The store as JSON, as [decode] reads it.
   String encode() => jsonEncode({
     'version': 1,
     'workouts': [for (final w in _workouts) w.toJson()],
     'order': _order,
+    'rests': _rests,
   });
 
   void _changed() {

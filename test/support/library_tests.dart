@@ -39,6 +39,12 @@ final libraryWalk = SceneScript.parse('''{"steps": [
   {"frame": "flying back"},
   {"wait": 900},
   {"frame": "back in the library"},
+  {"tap": {"key": "recent 2"}},
+  {"wait": 800},
+  {"frame": "a past session's details"},
+  {"tap": {"key": "recent close"}},
+  {"wait": 800},
+  {"frame": "details put away"},
   {"tap": {"key": "menu"}},
   {"wait": 500},
   {"tap": {"key": "menu look"}},
@@ -69,7 +75,12 @@ final libraryReel = SceneScript.parse('''{"steps": [
   {"drag": {"key": "edge swipe"}, "by": [110, 0], "ms": 600},
   {"wait": 1300},
   {"drag": {"key": "edge swipe"}, "by": [260, 0], "ms": 380},
-  {"wait": 1800}
+  {"wait": 1800},
+  {"wait": 600},
+  {"tap": {"key": "recent 3"}},
+  {"wait": 2200},
+  {"tap": {"key": "recent close"}},
+  {"wait": 1400}
 ]}''');
 
 /// What may rest over the Library's text: Moko stands on its stage, its parts over each other.
@@ -91,4 +102,10 @@ const libraryOverlap = {
 
 /// What may rest over the Library's text once Now playing is open: Now playing's whole page lies
 /// over the Library, which stays behind it, hidden, with its text.
-const tripOverlap = {'player page', 'plate', 'plate spin', 'play parts'};
+const tripOverlap = {
+  'player page',
+  'plate',
+  'plate spin',
+  'play parts',
+  'done button',
+};

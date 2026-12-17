@@ -40,6 +40,9 @@ const swapAt = evolveAt + flashUpMs;
 
 /// When the form's name drops in, and when Back to Library comes after an evolution.
 const evolveNameAt = swapAt + 200;
+
+/// When the line under Done's subtitle rises with a new best, when Moko didn't evolve.
+const bestNameAt = barAt + 200;
 const evolveBackAt = swapAt + evolveTurnMs + 200;
 
 /// The Done screen's moves on [scene]'s engine. One input, `show`, plays it all: Moko's bar
@@ -86,10 +89,11 @@ MotionInputs doneWith<N>(MotionScene<N> scene, {bool calm = false}) {
   });
 
   return {
-    'show': (num from, num to, [num evolves = 0]) {
+    'show': (num from, num to, [num evolves = 0, num best = 0]) {
       final start = from.toDouble();
       final end = to.toDouble();
       final evolving = evolves > 0;
+      final beaten = best > 0;
       if (calm) {
         if (evolving) {
           evolve.run(_fade, (
@@ -97,6 +101,8 @@ MotionInputs doneWith<N>(MotionScene<N> scene, {bool calm = false}) {
             at: 0.0,
             ms: 1.0,
           ));
+        }
+        if (evolving || beaten) {
           name.run(_fade, (
             to: const <String, double>{'y': 0, 'opacity': 1},
             at: 0.0,
@@ -197,6 +203,13 @@ MotionInputs doneWith<N>(MotionScene<N> scene, {bool calm = false}) {
         name.run(_rise, (
           to: const <String, double>{'y': 0, 'opacity': 1},
           at: evolveNameAt,
+          ms: 520.0,
+        ));
+      } else if (beaten) {
+        // A best beaten (with no new form) rises once the stats have landed.
+        name.run(_rise, (
+          to: const <String, double>{'y': 0, 'opacity': 1},
+          at: bestNameAt,
           ms: 520.0,
         ));
       }

@@ -3,6 +3,8 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 
 import 'moko_motion.dart';
 import 'moves.dart';
+import 'recent_motion.dart';
+import '../state/history_store.dart';
 import '../state/workout_store.dart';
 import 'motion_stage.dart';
 import 'shelf_motion.dart';
@@ -36,6 +38,7 @@ final class LibraryStage implements MotionStage {
 
   late final MotionInputs _shelf;
   late final MotionInputs _moko;
+  late final MotionInputs _recent;
 
   LibraryStage({FrameClock? clock, required this.reduced})
     : _ownClock = clock == null,
@@ -43,6 +46,7 @@ final class LibraryStage implements MotionStage {
     final scene = motionScene<GerakNode>(engine, (name, _) => node(name));
     _shelf = shelfWith(scene, covers: covers, calm: reduced);
     _moko = mokoWith(scene, calm: reduced);
+    _recent = recentWith(scene, cards: shelfSessions, calm: reduced);
     // On the Library Moko stands breathing, bar down, watching the covers go by.
     _moko['rest']!();
     engine
@@ -84,6 +88,21 @@ final class LibraryStage implements MotionStage {
 
   /// Moko cheers: a cover was put down in its new place.
   void cheer([double after = 0]) => _moko['cheer']!(after);
+
+  /// Recently played card [card] stands at [place] at once: only where it isn't seen yet.
+  void recentPut(int card, int place) =>
+      _recent['put']!(card.toDouble(), place.toDouble());
+
+  /// Recently played card [card] glides to [place], [after] ms from now.
+  void recentMove(int card, int place, double after) =>
+      _recent['move']!(card.toDouble(), place.toDouble(), after);
+
+  /// Recently played card [card] slides on at [place], [after] ms from now.
+  void recentEnter(int card, int place, double after) =>
+      _recent['enter']!(card.toDouble(), place.toDouble(), after);
+
+  /// The sheet with a past session's details comes up, or goes down.
+  void showRecent(bool open) => _recent['open']!(open ? 1.0 : 0.0);
 
   /// Stops the clock first, so nothing still moving writes to the closed writer.
   void dispose() {

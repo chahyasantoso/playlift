@@ -237,7 +237,11 @@ class _Exercise extends StatelessWidget {
               children: [
                 Text(
                   look.loud(
-                    'Set ${math.min(progress.sets + 1, exercise.sets)} of ${exercise.sets}',
+                    'Set ${math.min(progress.sets + 1, exercise.sets)} of ${exercise.sets}'
+                    '${switch (context.read<PlayerController>().bestOf(exercise.id)) {
+                      final best? => ' · Best ${best.reps}',
+                      null => '',
+                    }}',
                   ),
                   style: look.body.copyWith(color: look.dim),
                 ),
@@ -264,8 +268,8 @@ class _Exercise extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             // Under the title, so the new form's name sits clear of the plate and Moko.
-            if (_evolvedTo(context) case final to?)
-              EvolveName(to: to, height: _lineHeight(context, look))
+            if (_doneLine(context) case final line?)
+              EvolveName(text: line, height: _lineHeight(context, look))
             else
               Text(' ', style: look.body.copyWith(fontSize: 12)),
           ],
@@ -275,10 +279,24 @@ class _Exercise extends StatelessWidget {
   }
 }
 
-/// The form Moko grew into on this Done, or null when it kept its form.
-MokoStage? _evolvedTo(BuildContext context) {
-  final gain = context.read<PlayerController>().gain;
-  return gain != null && gain.evolves ? MokoStage.at(gain.toLevel) : null;
+/// The line under Done's subtitle: the form Moko grew into, and any best set beaten; null when
+/// there's neither.
+String? _doneLine(BuildContext context) {
+  final player = context.read<PlayerController>();
+  final gain = player.gain;
+  final beaten = player.beaten;
+  final best = switch (beaten) {
+    [] => null,
+    [final one] => 'New best: ${one.name} ${one.best.reps}',
+    _ => '${beaten.length} new bests',
+  };
+  if (gain != null && gain.evolves) {
+    final evolved = 'Moko evolved: ${MokoStage.at(gain.toLevel).label}';
+    return best == null
+        ? evolved
+        : '$evolved · ${beaten.length == 1 ? 'new best' : best}';
+  }
+  return best;
 }
 
 /// How tall the blank line under Done's subtitle is, so the name in its place moves nothing.

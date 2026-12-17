@@ -11,11 +11,14 @@ import '../state/moko_growth.dart';
 import 'parts/cover_flow.dart';
 import '../motion/trip_stage.dart';
 import 'parts/moko_view.dart';
+import 'parts/recent_shelf.dart';
+import 'recent_sheet.dart';
 import 'parts/split_title.dart';
 import 'trip_layer.dart';
 
 /// The Library: Moko on its small stage at the top, the workouts as a 3D cover flow in the middle,
-/// and the front workout's title, changing letter by letter as the covers go by.
+/// the front workout's title, changing letter by letter as the covers go by, and the Recently
+/// played shelf at the bottom, whose cards open a past session's details.
 class LibraryScreen extends StatelessWidget {
   const LibraryScreen({super.key});
 
@@ -24,35 +27,45 @@ class LibraryScreen extends StatelessWidget {
     final look = Look.of(context);
     return Material(
       color: look.page,
-      child: SafeArea(
-        child: Column(
-          children: [
-            const _TopBar(),
-            const _MokoStage(),
-            Expanded(
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: LayoutBuilder(
-                      builder: (context, box) => CoverFlow(
-                        size: math.min(
-                          math.min(box.maxWidth * 0.6, box.maxHeight * 0.82),
-                          250,
+      child: Stack(
+        children: [
+          SafeArea(
+            child: Column(
+              children: [
+                const _TopBar(),
+                const _MokoStage(),
+                Expanded(
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: LayoutBuilder(
+                          builder: (context, box) => CoverFlow(
+                            size: math.min(
+                              math.min(
+                                box.maxWidth * 0.6,
+                                box.maxHeight * 0.82,
+                              ),
+                              250,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                      const Align(
+                        alignment: Alignment.topCenter,
+                        child: _EditButton(),
+                      ),
+                    ],
                   ),
-                  const Align(
-                    alignment: Alignment.topCenter,
-                    child: _EditButton(),
-                  ),
-                ],
-              ),
+                ),
+                const _FrontTitle(),
+                const SizedBox(height: 18),
+                const RecentShelf(),
+                const SizedBox(height: 18),
+              ],
             ),
-            const _FrontTitle(),
-            const SizedBox(height: 22),
-          ],
-        ),
+          ),
+          const Positioned.fill(child: RecentSheet()),
+        ],
       ),
     );
   }

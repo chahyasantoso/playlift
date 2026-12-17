@@ -155,8 +155,13 @@ final class PlayerStage implements MotionStage {
   /// levels), and Moko cheers once its last set is down, and again on a new level.
   /// Plays Done: Moko's bar fills from [from] to [to] in levels, and with [evolves] Moko turns
   /// into its next form; it cheers once the new level, or the new form, is in place.
-  void showDone(double from, double to, {bool evolves = false}) {
-    _done['show']!(from, to, evolves ? 1 : 0);
+  void showDone(
+    double from,
+    double to, {
+    bool evolves = false,
+    bool best = false,
+  }) {
+    _done['show']!(from, to, evolves ? 1 : 0, best ? 1 : 0);
     _whenSetDone(() => _moko['cheer']!());
     if (evolves) {
       _moko['cheer']!(swapAt + evolveTurnMs);

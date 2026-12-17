@@ -130,12 +130,13 @@ class _TurnFrame extends StatelessWidget {
 
 /// The new form's name above Moko once it has evolved, its letters dropping in as it shows.
 class EvolveName extends StatefulWidget {
-  final MokoStage to;
+  /// What it says, such as "Moko evolved: Young" or "New best: Bicep curl 14".
+  final String text;
 
   /// How tall the line is; the name is fitted into it.
   final double height;
 
-  const EvolveName({super.key, required this.to, this.height = 34});
+  const EvolveName({super.key, required this.text, this.height = 34});
 
   @override
   State<EvolveName> createState() => _EvolveNameState();
@@ -159,7 +160,7 @@ class _EvolveNameState extends State<EvolveName> {
           return SizedBox(
             height: widget.height,
             child: SplitTitle(
-              look.loud('Moko evolved: ${widget.to.label}'),
+              look.loud(widget.text),
               name: 'evolve letter',
               style: look.display.copyWith(fontSize: 18, color: look.accent),
             ),

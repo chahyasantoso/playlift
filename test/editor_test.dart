@@ -5,13 +5,19 @@ import 'package:playlift/app.dart';
 import 'package:playlift/src/look/looks.dart';
 
 import 'support/editor_tests.dart';
+import 'support/history_tests.dart';
 import 'support/library_tests.dart';
 import 'support/player_tests.dart';
 
 void main() {
   final phone = phones[1];
   final padding = EdgeInsets.only(top: phone.top, bottom: phone.bottom);
-  const overlap = {...libraryOverlap, ...tripOverlap, ...editorOverlap};
+  const overlap = {
+    ...libraryOverlap,
+    ...tripOverlap,
+    ...editorOverlap,
+    ...recentOverlap,
+  };
 
   for (final look in looks) {
     testWidgets('Editor in ${look.name}, ${phone.name}', (tester) async {

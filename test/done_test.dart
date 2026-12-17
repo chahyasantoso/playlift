@@ -5,6 +5,7 @@ import 'package:playlift/app.dart';
 import 'package:playlift/src/look/looks.dart';
 
 import 'support/done_tests.dart';
+import 'support/history_tests.dart';
 import 'support/library_tests.dart';
 import 'support/player_tests.dart';
 
@@ -16,6 +17,7 @@ void main() {
     ...playOverlap,
     ...tripOverlap,
     ...doneOverlap,
+    ...recentOverlap,
   };
 
   for (final look in looks) {
@@ -23,7 +25,7 @@ void main() {
       await loadAppFonts(tester);
       final report = await checkScene(
         tester,
-        () => PlayliftApp(look: look, reduced: false),
+        () => PlayliftApp(look: look, reduced: false, history: seededHistory()),
         doneWalk,
         size: phone.size,
         padding: padding,
@@ -39,7 +41,7 @@ void main() {
     await loadAppFonts(tester);
     final report = await checkScene(
       tester,
-      () => const PlayliftApp(reduced: true),
+      () => PlayliftApp(reduced: true, history: seededHistory()),
       doneWalk,
       size: phone.size,
       padding: padding,
@@ -56,7 +58,7 @@ void main() {
     try {
       final report = await renderReel(
         tester,
-        () => const PlayliftApp(reduced: false),
+        () => PlayliftApp(reduced: false, history: seededHistory()),
         script: doneReel,
         fps: reelAsked ? 30 : 10,
         out: paths.out,

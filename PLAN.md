@@ -376,6 +376,16 @@ swap without touching a screen.
   and becomes its rest next time, in every workout that has it. The editor shows that rest too.
 - All of it is saved on the phone with the workouts.
 
+**As built (Dec 17).** `HistoryStore` (`lib/src/state/history_store.dart`, key `playlift.history`)
+keeps the last 30 sessions and each exercise's best set; the shelf shows the newest 8 as cards
+(`recent_shelf.dart`, nodes `recent card 0..7`, one per serial mod 8). A finished session stays
+hidden until the cover has flown home, then slides on at the front while the others move along.
+Tapping a card opens `recent_sheet.dart`; the session's best set is filled orange. Now playing
+shows "Best N" in the set line; Done's line reads "New best: Squat 6", "2 new bests", or joins
+the evolve line ("Moko evolved: Young · 2 new bests"). Rests changed with − or + are kept per
+exercise by `WorkoutStore.rememberRests` and used by the editor. With reduced motion, shelf cards
+fade out and back in at their new place instead of sliding.
+
 ### Polish (milestone 8)
 
 - **Haptics:** a light tap on Play, a firm one on Done, a double pulse when rest ends and the next

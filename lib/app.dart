@@ -15,6 +15,7 @@ import 'src/motion/trip_stage.dart';
 import 'src/motion/trip_motion.dart';
 import 'src/state/editor_controller.dart';
 import 'src/state/library_controller.dart';
+import 'src/state/history_store.dart';
 import 'src/state/moko_growth.dart';
 import 'src/state/player_controller.dart';
 import 'src/state/workout_store.dart';
@@ -47,6 +48,9 @@ class PlayliftApp extends StatefulWidget {
   /// How far Moko has grown, kept between runs; null starts it afresh each time.
   final MokoGrowth? growth;
 
+  /// The finished sessions and best sets, kept between runs; null starts with none each time.
+  final HistoryStore? history;
+
   const PlayliftApp({
     super.key,
     this.clock,
@@ -55,6 +59,7 @@ class PlayliftApp extends StatefulWidget {
     this.open,
     this.store,
     this.growth,
+    this.history,
   });
 
   @override
@@ -66,6 +71,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
   bool? get reduced => widget.reduced;
   late final WorkoutStore _store = widget.store ?? WorkoutStore();
   late final MokoGrowth _growth = widget.growth ?? MokoGrowth();
+  late final HistoryStore _history = widget.history ?? HistoryStore();
 
   /// The trip between the Library and Now playing; made with the first build, where the phone's
   /// reduced motion setting can be read.
@@ -91,6 +97,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
       ),
       ChangeNotifierProvider<MokoGrowth>.value(value: _growth),
       ChangeNotifierProvider<WorkoutStore>.value(value: _store),
+      ChangeNotifierProvider<HistoryStore>.value(value: _history),
     ],
     child: Builder(
       builder: (context) {
@@ -152,11 +159,11 @@ class _PlayliftAppState extends State<PlayliftApp> {
               final before = growth.finished;
               route.trip.begin(route.cover, workout);
               Navigator.of(context).push(route).then((_) {
+                final after = route.trip.reduced ? 0.0 : tripCloseMs;
+                // A finished session slides onto Recently played as its cover lands.
+                _history.reveal(after: after);
                 if (growth.finished == before) return;
-                library.newest(
-                  workout.id,
-                  after: route.trip.reduced ? 0 : tripCloseMs,
-                );
+                library.newest(workout.id, after: after);
               });
             };
             // The blank cover at the end makes a new workout, and a held cover's Edit changes one:
@@ -262,6 +269,8 @@ class _PlayliftAppState extends State<PlayliftApp> {
               stage: context.read<PlayerStage>(),
               workout: workout,
               growth: context.read<MokoGrowth>(),
+              history: _history,
+              store: _store,
             ),
           ),
         ],
