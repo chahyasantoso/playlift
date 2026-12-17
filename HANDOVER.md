@@ -18,7 +18,13 @@ Read this first, then PLAN.md. Update this file at the end of every milestone.
   opens Now playing with a plain cut, and back returns. Shelf and Moko motion pass
   `gerak_flutter:check`; the scene check is clean in both looks and calm; the reel (19 s) renders
   the same twice. Every test passes, analyze clean. The user said yes on Dec 17 ("Push and start transitions"); committed and pushed.
-- Milestone 3, transitions: started Dec 17. Stop with its reel and sheets for the user's yes.
+- Milestone 3, transitions: built Dec 17. `lib/src/motion/trip_motion.dart` (poses, checked clean
+  with `tool/trip.json`), `trip_stage.dart`, `lib/src/ui/play_route.dart`, `trip_layer.dart`,
+  `page_swipe.dart`. The flying Moko's parts are named `trip moko …` so the scene check never takes
+  them for a screen's Moko. `tripOverlap` in the Library tests lets Now playing's page rest over
+  the hidden Library's text. Every test passes, analyze clean, reel 22 s. The user said yes on Dec 17
+  ("Push and start Done"); committed and pushed.
+- Milestone 4, Done: started Dec 17. Stop with its reel and sheets for the user's yes.
 - Each stage stops its own FrameClock in dispose before closing its writer, or a popped route's
   still-moving Moko writes after dispose. The hidden live covers sit 4000 px off screen so their
   text never lies under moving letters (the scene check counts it).

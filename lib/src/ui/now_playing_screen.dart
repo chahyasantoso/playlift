@@ -7,11 +7,13 @@ import '../domain/session.dart';
 import '../look/look.dart';
 import '../motion/moko_motion.dart';
 import '../state/player_controller.dart';
+import '../motion/trip_stage.dart';
 import 'parts/moko_view.dart';
 import 'parts/plate.dart';
 import 'parts/rolling_count.dart';
 import 'parts/set_controls.dart';
 import 'parts/split_title.dart';
+import 'trip_layer.dart';
 import 'queue_sheet.dart';
 
 /// Now playing: the workout's plate with Moko lifting in front of it, the playing exercise with
@@ -139,7 +141,11 @@ class _Stage extends StatelessWidget {
           child: Transform.scale(
             scale: mokoScale,
             alignment: Alignment.bottomCenter,
-            child: const MokoView(),
+            child: TripHidden(
+              trip: context.read<TripStage>(),
+              boxKey: context.read<TripStage>().playerMoko,
+              child: const MokoView(),
+            ),
           ),
         ),
       ],

@@ -7,8 +7,10 @@ import '../look/look.dart';
 import '../motion/moko_motion.dart';
 import '../state/library_controller.dart';
 import 'parts/cover_flow.dart';
+import '../motion/trip_stage.dart';
 import 'parts/moko_view.dart';
 import 'parts/split_title.dart';
+import 'trip_layer.dart';
 
 /// The Library: Moko on its small stage at the top, the workouts as a 3D cover flow in the middle,
 /// and the front workout's title, changing letter by letter as the covers go by.
@@ -122,7 +124,11 @@ class _MokoStage extends StatelessWidget {
             child: Transform.scale(
               scale: _scale,
               alignment: Alignment.bottomCenter,
-              child: const MokoView(),
+              child: TripHidden(
+                trip: context.read<TripStage>(),
+                boxKey: context.read<TripStage>().libraryMoko,
+                child: const MokoView(),
+              ),
             ),
           ),
         ],

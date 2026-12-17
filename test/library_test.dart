@@ -20,7 +20,7 @@ void main() {
         libraryWalk,
         size: phone.size,
         padding: padding,
-        allowOverlap: {...libraryOverlap, ...playOverlap},
+        allowOverlap: {...libraryOverlap, ...playOverlap, ...tripOverlap},
         sheet: sheetPath('library_${look.name.toLowerCase()}_${phone.name}'),
       );
       expect(report.errors, isEmpty, reason: '$report');
@@ -36,7 +36,7 @@ void main() {
       libraryWalk,
       size: phone.size,
       padding: padding,
-      allowOverlap: {...libraryOverlap, ...playOverlap},
+      allowOverlap: {...libraryOverlap, ...playOverlap, ...tripOverlap},
       sheet: sheetPath('library_calm'),
     );
     expect(report.errors, isEmpty, reason: '$report');

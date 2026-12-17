@@ -9,6 +9,8 @@ import 'package:provider/provider.dart';
 import '../../domain/workout.dart';
 import '../../motion/library_stage.dart';
 import '../../motion/shelf_motion.dart';
+import '../../motion/trip_motion.dart';
+import '../../motion/trip_stage.dart';
 import '../../state/library_controller.dart';
 import '../curved/bent_mesh.dart';
 import '../curved/snapshot.dart';
@@ -35,13 +37,15 @@ class CoverFlow extends StatefulWidget {
   State<CoverFlow> createState() => _CoverFlowState();
 }
 
-class _CoverFlowState extends State<CoverFlow> {
+class _CoverFlowState extends State<CoverFlow> implements CoverSource {
   late final LibraryStage _stage = context.read<LibraryStage>();
   late final LibraryController _controller = context.read<LibraryController>();
   late final List<SnapshotImage> _images = [
     for (var i = 0; i < _stage.covers; i++) SnapshotImage(),
   ];
+  late final TripStage _trip = context.read<TripStage>();
   late BentMesh _mesh = _meshOf(widget.size);
+  final _layerKey = GlobalKey(debugLabel: 'cover flow layer');
   double _pressDx = 0;
 
   /// How far each cover's picture reaches past its box, so its shadow bends with it.
@@ -56,6 +60,50 @@ class _CoverFlowState extends State<CoverFlow> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    // The trip to Now playing takes its cover off this drum.
+    _trip.covers = this;
+  }
+
+  @override
+  Box? rectOf(int cover) {
+    final layer = _layerKey.currentContext?.findRenderObject();
+    if (layer is! RenderBox || !layer.attached || !layer.hasSize) return null;
+    final matrix = _matrixOf(layer.size, _stage.cover(cover));
+    final size = widget.size;
+    final corners = [
+      for (final (x, y) in [(0.0, 0.0), (size, 0.0), (0.0, size), (size, size)])
+        MatrixUtils.transformPoint(matrix, Offset(_bleed + x, _bleed + y)),
+    ];
+    final onLayer = Rect.fromPoints(corners.first, corners.first);
+    final bounds = corners.fold(
+      onLayer,
+      (rect, p) => rect.expandToInclude(Rect.fromPoints(p, p)),
+    );
+    final rect = MatrixUtils.transformRect(layer.getTransformTo(null), bounds);
+    return (
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+    );
+  }
+
+  @override
+  CoverPicture? pictureOf(int cover) {
+    final picture = _images[cover];
+    final image = picture.image;
+    if (image == null) return null;
+    return (
+      image: image,
+      ratio: picture.ratio,
+      bleed: _bleed,
+      size: widget.size,
+    );
+  }
+
+  @override
   void didUpdateWidget(CoverFlow old) {
     super.didUpdateWidget(old);
     if (old.size != widget.size) _mesh = _meshOf(widget.size);
@@ -63,6 +111,7 @@ class _CoverFlowState extends State<CoverFlow> {
 
   @override
   void dispose() {
+    if (_trip.covers == this) _trip.covers = null;
     for (final image in _images) {
       image.dispose();
     }
@@ -143,6 +192,7 @@ class _CoverFlowState extends State<CoverFlow> {
               _controller.release(d.velocity.pixelsPerSecond.dx),
           // The whole area takes swipes, and the covers turn about its middle.
           child: SizedBox.fromSize(
+            key: _layerKey,
             size: layer,
             child: Stack(
               alignment: Alignment.center,
@@ -164,7 +214,10 @@ class _CoverFlowState extends State<CoverFlow> {
                   child: CustomPaint(
                     painter: _BentPainter(
                       shown: () => _shown(layer),
+                      // The cover on its way to or from Now playing is drawn by the trip.
+                      away: () => _trip.trip.value?.cover,
                       repaint: Listenable.merge([
+                        _trip.trip,
                         for (var i = 0; i < _stage.covers; i++) _stage.cover(i),
                         ..._images,
                       ]),
@@ -210,12 +263,14 @@ final class _Shown {
 
 class _BentPainter extends CustomPainter {
   final List<_Shown> Function() shown;
+  final int? Function() away;
   final String Function(int cover) label;
   final void Function(int cover) onTap;
   final TextDirection direction;
 
   _BentPainter({
     required this.shown,
+    required this.away,
     required Listenable repaint,
     required this.label,
     required this.onTap,
@@ -224,7 +279,9 @@ class _BentPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final gone = away();
     for (final cover in shown()) {
+      if (cover.cover == gone) continue;
       final image = cover.image.image;
       final opacity = cover.node.opacity;
       if (image == null || opacity <= 0) continue;

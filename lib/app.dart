@@ -9,13 +9,17 @@ import 'src/look/looks.dart';
 import 'src/motion/library_stage.dart';
 import 'src/motion/motion_stage.dart';
 import 'src/motion/player_stage.dart';
+import 'src/motion/trip_stage.dart';
 import 'src/state/library_controller.dart';
 import 'src/state/player_controller.dart';
 import 'src/ui/library_screen.dart';
 import 'src/ui/now_playing_screen.dart';
+import 'src/ui/play_route.dart';
+import 'src/ui/trip_layer.dart';
 
-/// Playlift: the Library, and a workout's Now playing on top of it.
-class PlayliftApp extends StatelessWidget {
+/// Playlift: the Library, and a workout's Now playing on top of it. Between the two runs the trip
+/// ([TripStage]): the workout's cover flies onto the plate and Moko hops across, over both pages.
+class PlayliftApp extends StatefulWidget {
   /// The clock the motion runs on; a test passes one on its fake time.
   final FrameClock? clock;
 
@@ -38,8 +42,32 @@ class PlayliftApp extends StatelessWidget {
   });
 
   @override
+  State<PlayliftApp> createState() => _PlayliftAppState();
+}
+
+class _PlayliftAppState extends State<PlayliftApp> {
+  FrameClock? get clock => widget.clock;
+  bool? get reduced => widget.reduced;
+
+  /// The trip between the Library and Now playing; made with the first build, where the phone's
+  /// reduced motion setting can be read.
+  TripStage? _trip;
+
+  TripStage _tripFor(BuildContext context) => _trip ??= TripStage(
+    clock: clock,
+    reduced: reduced ?? reducedMotion(context),
+    route: widget.open == null ? 0 : 1,
+  );
+
+  @override
+  void dispose() {
+    _trip?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => ChangeNotifierProvider<LookChoice>(
-    create: (_) => LookChoice(looks, initial: look),
+    create: (_) => LookChoice(looks, initial: widget.look),
     child: Builder(
       builder: (context) {
         final look = Look.of(context);
@@ -48,11 +76,21 @@ class PlayliftApp extends StatelessWidget {
           color: look.accent,
           debugShowCheckedModeBanner: false,
           theme: look.theme,
+          builder: (context, navigator) {
+            final trip = _tripFor(context);
+            return MultiProvider(
+              providers: [
+                Provider<TripStage>.value(value: trip),
+                Provider<MotionStage>.value(value: trip),
+              ],
+              child: TripLayer(trip: trip, child: navigator!),
+            );
+          },
           onGenerateRoute: (_) => _libraryRoute(),
           onGenerateInitialRoutes: (_) => [
             _libraryRoute(),
-            if (open case final id?)
-              _playRoute(library.firstWhere((w) => w.id == id)),
+            if (widget.open case final id?)
+              _playRoute(context, library.firstWhere((w) => w.id == id)),
           ],
         );
       },
@@ -85,21 +123,27 @@ class PlayliftApp extends StatelessWidget {
         ],
         child: Builder(
           builder: (context) {
-            // The front cover's tap opens its workout, for now with a plain cut.
-            context.read<LibraryController>().onOpen = (workout) =>
-                Navigator.of(context).push(_playRoute(workout));
-            return const _Bars(child: LibraryScreen());
+            // The front cover's tap opens its workout: its cover flies onto the plate.
+            context.read<LibraryController>().onOpen = (workout) {
+              final route = _playRoute(context, workout);
+              route.trip.begin(route.cover, workout);
+              Navigator.of(context).push(route);
+            };
+            return Moved(
+              node: context.read<TripStage>().node('library page'),
+              child: const _Bars(child: LibraryScreen()),
+            );
           },
         ),
       );
     },
   );
 
-  Route<void> _playRoute(Workout workout) => PageRouteBuilder<void>(
-    settings: RouteSettings(name: '/play/${workout.id}'),
-    transitionDuration: Duration.zero,
-    reverseTransitionDuration: Duration.zero,
-    pageBuilder: (context, _, _) {
+  PlayRoute _playRoute(BuildContext context, Workout workout) => PlayRoute(
+    workout: workout,
+    cover: library.indexWhere((w) => w.id == workout.id),
+    trip: _tripFor(context),
+    builder: (context) {
       final calm = reduced ?? reducedMotion(context);
       return MultiProvider(
         providers: [

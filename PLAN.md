@@ -138,6 +138,15 @@ transition has one clear star.
   grows into the big player cover; the other covers sink back in depth.
 - Moko walks across on a path to the player.
 - Now playing back to Library (back button, back gesture): the same moves in reverse.
+- As built (Dec 17): a `TripStage` above the navigator, outliving both pages, moves everything
+  by the route's own animation (0 Library, 1 Now playing). The cover leaves the drum, swings out
+  on a curved path (`pathOf`), spins one turn, lifts toward you, rounds into a disc and the
+  plate's face comes up over it, landing leaning back like the plate. Moko hops three times
+  along its own path down to the plate. The Library sinks back and dims; Now playing fades in and
+  rises in the first half. Back is the same in reverse: the back button, an edge swipe from the
+  left, or Android's back gesture, which follows the finger and springs open again when let go
+  short (`page_swipe.dart`, taken from gerak-flutter's shop example). The screens hide their own
+  cover, plate and Moko while the flyers are up. Calm: a short cross-fade, nothing flies.
 
 ### Done (milestone 4)
 
@@ -177,7 +186,7 @@ the reel and contact sheet go to you, and the next milestone starts only after y
    tapping each rep to logging a whole set, after the user described their routine; Play and
    autoplay added the same day at their ask.)
 2. **Library:** the cover flow, Moko's stage and head turn, the split title, reorder. Tapping a
-   cover opens Now playing with a plain cut (the flight comes in milestone 3).
+   cover opens Now playing with a plain cut (the flight came in milestone 3).
 3. **Transitions:** the cover's flight and Moko's walk both ways, back gesture included.
 4. **Done:** the stats, confetti, level up and the cover's return to the Library; then a whole-trip
    walk (Library, a workout with a busy machine skipped, Done, back to Library).

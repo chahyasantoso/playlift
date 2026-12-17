@@ -7,7 +7,9 @@ import 'package:provider/provider.dart';
 import '../../domain/workout.dart';
 import '../../look/look.dart';
 import '../../motion/player_stage.dart';
+import '../../motion/trip_stage.dart';
 import '../../state/player_controller.dart';
+import '../trip_layer.dart';
 
 /// The weight plate that stands for the playing exercise: it leans back in depth, its face turns
 /// while you work, and it turns over to the next exercise. Each side shows the exercise the plate
@@ -23,36 +25,48 @@ class Plate extends StatelessWidget {
     final player = context.read<PlayerController>();
     final look = Look.of(context);
     final workout = player.session.workout;
-    return SizedBox.square(
-      dimension: size,
-      child: Perspective(
-        distance: 900,
-        child: Moved(
-          node: stage.node('plate'),
-          builder: (context, pose, _) {
-            final side = ((pose['rotateY'] ?? 0) / 180).round();
-            final faces = player.faces;
-            final id = faces[side.clamp(0, faces.length - 1)];
-            final face = Stack(
-              fit: StackFit.expand,
-              children: [
-                Moved(
-                  node: stage.node('plate spin'),
-                  child: CustomPaint(
-                    painter: PlatePainter(
-                      look: look,
-                      workout: workout,
-                      exercise: workout.exercise(id),
+    final trip = context.read<TripStage>();
+    // The cover flying in lands showing the plate's face, and flies back from it.
+    trip.plateShows = () {
+      final side = ((stage.node('plate').pose['rotateY'] ?? 0) / 180).round();
+      return player.faces[side.clamp(0, player.faces.length - 1)];
+    };
+    return TripHidden(
+      trip: trip,
+      boxKey: trip.playerPlate,
+      child: SizedBox.square(
+        dimension: size,
+        child: Perspective(
+          distance: 900,
+          child: Moved(
+            node: stage.node('plate'),
+            builder: (context, pose, _) {
+              final side = ((pose['rotateY'] ?? 0) / 180).round();
+              final faces = player.faces;
+              final id = faces[side.clamp(0, faces.length - 1)];
+              final face = Stack(
+                fit: StackFit.expand,
+                children: [
+                  Moved(
+                    node: stage.node('plate spin'),
+                    child: CustomPaint(
+                      painter: PlatePainter(
+                        look: look,
+                        workout: workout,
+                        exercise: workout.exercise(id),
+                      ),
                     ),
                   ),
-                ),
-                // The light falls on the plate from above, whichever way its face has turned.
-                IgnorePointer(child: CustomPaint(painter: _Sheen(look))),
-              ],
-            );
-            // Seen from behind, a side would read mirrored: turn it back.
-            return side.isOdd ? Transform.flip(flipX: true, child: face) : face;
-          },
+                  // The light falls on the plate from above, whichever way its face has turned.
+                  IgnorePointer(child: CustomPaint(painter: PlateSheen(look))),
+                ],
+              );
+              // Seen from behind, a side would read mirrored: turn it back.
+              return side.isOdd
+                  ? Transform.flip(flipX: true, child: face)
+                  : face;
+            },
+          ),
         ),
       ),
     );
@@ -136,10 +150,10 @@ class PlatePainter extends CustomPainter {
       old.look != look || old.workout != workout || old.exercise != exercise;
 }
 
-class _Sheen extends CustomPainter {
+class PlateSheen extends CustomPainter {
   final Look look;
 
-  _Sheen(this.look);
+  PlateSheen(this.look);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -158,5 +172,5 @@ class _Sheen extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Sheen old) => old.look != look;
+  bool shouldRepaint(PlateSheen old) => old.look != look;
 }

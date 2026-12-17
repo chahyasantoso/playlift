@@ -52,7 +52,8 @@ final class LibraryStage implements MotionStage {
   void place(int cover, double s) => _shelf['place']!(cover.toDouble(), s);
 
   /// Lifts cover [cover] off the drum to be moved, or sets it back.
-  void lift(int cover, bool up) => _shelf['lift']!(cover.toDouble(), up ? 1.0 : 0.0);
+  void lift(int cover, bool up) =>
+      _shelf['lift']!(cover.toDouble(), up ? 1.0 : 0.0);
 
   /// The covers lean round by [degrees] as a swipe pulls them; 0 lets them stand again.
   void lean(double degrees) => _shelf['lean']!(degrees);

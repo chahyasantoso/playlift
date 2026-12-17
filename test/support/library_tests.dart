@@ -6,7 +6,8 @@ const holdCover = '{"drag": {"key": "cover flow"}, "by": [0, 0], "ms": 700}';
 /// A walk through the Library: it opens on Arm day; a drag turns the drum one place to Leg day, a
 /// fling carries it on, and a slow drag brings it back to Leg day. A long press lifts Leg day, and
 /// a drag moves it one place along, Push gliding past, and puts it down. A tap on the front cover
-/// opens it in Now playing, back returns to the Library, and the look switches from the menu.
+/// flies it onto Now playing's plate; a short edge swipe peeks back and springs open again, back
+/// flies it home to the Library, and the look switches from the menu.
 final libraryWalk = SceneScript.parse('''{"steps": [
   {"wait": 1600},
   {"frame": "opened"},
@@ -26,9 +27,16 @@ final libraryWalk = SceneScript.parse('''{"steps": [
   {"wait": 1200},
   {"frame": "moved along and put down"},
   {"tap": {"key": "cover flow"}},
-  {"wait": 1400},
+  {"wait": 420},
+  {"frame": "cover in flight"},
+  {"wait": 1000},
   {"frame": "opened leg day"},
+  {"drag": {"key": "edge swipe"}, "by": [100, 0], "ms": 500},
+  {"wait": 900},
+  {"frame": "peeked back and sprang open"},
   {"tap": {"key": "back"}},
+  {"wait": 380},
+  {"frame": "flying back"},
   {"wait": 900},
   {"frame": "back in the library"},
   {"tap": {"key": "menu"}},
@@ -40,7 +48,8 @@ final libraryWalk = SceneScript.parse('''{"steps": [
 
 /// The Library's reel: a drag turns to Leg day, a fling carries the drum to Core and a drag brings
 /// it back to Pull, Moko watching them go by. Pull is lifted, moved two places along and put down;
-/// a fling goes back to Arm day, which opens in Now playing and comes back.
+/// a fling goes back to Arm day, whose cover flies onto Now playing's plate. A short edge swipe
+/// peeks back at the Library and springs open; a longer one flies it home.
 final libraryReel = SceneScript.parse('''{"steps": [
   {"wait": 1500},
   {"drag": {"key": "cover flow"}, "by": [-190, 0], "ms": 420},
@@ -56,9 +65,11 @@ final libraryReel = SceneScript.parse('''{"steps": [
   {"drag": {"key": "cover flow"}, "by": [380, 0], "ms": 300},
   {"wait": 1600},
   {"tap": {"key": "cover flow"}},
-  {"wait": 2000},
-  {"tap": {"key": "back"}},
-  {"wait": 1500}
+  {"wait": 1900},
+  {"drag": {"key": "edge swipe"}, "by": [110, 0], "ms": 600},
+  {"wait": 1300},
+  {"drag": {"key": "edge swipe"}, "by": [260, 0], "ms": 380},
+  {"wait": 1800}
 ]}''');
 
 /// What may rest over the Library's text: Moko stands on its stage, its parts over each other.
@@ -72,3 +83,7 @@ const libraryOverlap = {
   'moko lower L',
   'moko lower R',
 };
+
+/// What may rest over the Library's text once Now playing is open: Now playing's whole page lies
+/// over the Library, which stays behind it, hidden, with its text.
+const tripOverlap = {'player page', 'plate', 'plate spin'};

@@ -1,0 +1,208 @@
+import 'dart:math' as math;
+
+import 'package:gerak/gerak.dart';
+import 'package:gerak/moves.dart';
+import 'package:gerak/tools.dart' show MotionInputs, MotionScene;
+
+import 'moko_motion.dart';
+import 'moves.dart';
+
+/// How long the trip from the Library into Now playing takes, and back; and both ways with
+/// reduced motion, a plain cross-fade.
+const tripOpenMs = 950.0;
+const tripCloseMs = 820.0;
+const tripCalmMs = 260.0;
+
+/// The flying cover's own box, in px: its pose scales it to the size it is drawn at.
+const flyerBase = 100.0;
+
+/// A box on screen, in px from the top left.
+typedef Box = ({double left, double top, double width, double height});
+
+/// Where the trip starts and lands, read again each frame: the front cover and Moko on the
+/// Library, the plate and Moko on Now playing. A side that is not laid out yet gives null, and the
+/// flight holds to the side it has.
+final class TripEnds {
+  final Box? Function() cover;
+  final Box? Function() plate;
+  final Box? Function() mokoFrom;
+  final Box? Function() mokoTo;
+
+  const TripEnds({
+    required this.cover,
+    required this.plate,
+    required this.mokoFrom,
+    required this.mokoTo,
+  });
+}
+
+double _lerp(double a, double b, double t) => a + (b - a) * t;
+
+/// 0 before [a], 1 after [b], and a smooth step between.
+double _step(double a, double b, double x) {
+  final t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+  return t * t * (3 - 2 * t);
+}
+
+/// The Library page as the trip goes, from 0 (the Library) to 1 (Now playing): it sinks back
+/// and dims under the player. Calm, it only fades.
+Pose libraryPageAt(double p, {bool calm = false}) {
+  if (calm) return {'scale': 1, 'y': 0, 'opacity': 1 - p};
+  final e = Eases.cubicInOut(p.clamp(0.0, 1.0));
+  return {'scale': 1 - 0.07 * e, 'y': 18 * e, 'opacity': 1 - 0.65 * e};
+}
+
+/// Now playing's page as the trip goes: it fades in and rises the last bit into place in the first
+/// half, so the two pages' words never lie over each other for long while the cover is still on
+/// its way. Calm, it only fades.
+Pose playerPageAt(double p, {bool calm = false}) {
+  if (calm) return {'y': 0, 'opacity': p.clamp(0.0, 1.0)};
+  final f = _step(0.08, 0.5, p);
+  return {'y': 36 * (1 - f), 'opacity': f};
+}
+
+/// The cover's way from the Library's front cover to the plate: it swings out to the right and
+/// comes round onto the plate.
+MotionPath coverWay(Box from, Box to) {
+  final ax = from.left + from.width / 2, ay = from.top + from.height / 2;
+  final bx = to.left + to.width / 2, by = to.top + to.height / 2;
+  final reach = math.max(
+    110.0,
+    math.sqrt(math.pow(bx - ax, 2) + math.pow(by - ay, 2)) * 0.6,
+  );
+  return pathOf([
+    Cubic(
+      ax,
+      ay,
+      ax + reach,
+      ay - reach * 0.15,
+      bx + reach,
+      by + reach * 0.55,
+      bx,
+      by,
+    ),
+  ]);
+}
+
+/// The flying cover at [p] along [way], from [from] (the cover, square) to [to] (the plate,
+/// round). Its own keys: `round` (0 square corners, 1 a disc) and `plate` (how far the plate's
+/// face has come over the cover's picture). It spins one turn as it goes, lifts toward you in the
+/// middle, and lands leaning back by the plate's own [tilt].
+Pose coverAt(
+  double p,
+  Box from,
+  Box to,
+  MotionPath way, {
+  required double tilt,
+}) {
+  final e = Eases.cubicInOut(p.clamp(0.0, 1.0));
+  final here = way.sample(e);
+  final lift = math.sin(math.pi * e);
+  final width = _lerp(from.width, to.width, e);
+  return {
+    'x': here.x - flyerBase / 2,
+    'y': here.y - flyerBase / 2,
+    'scale': width / flyerBase * (1 + 0.1 * lift),
+    'rotate': 360 * e,
+    'rotateX': tilt * e + 20 * lift,
+    'perspective': 900,
+    'round': _step(0.08, 0.62, e),
+    'plate': _step(0.38, 0.82, e),
+    'opacity': 1,
+  };
+}
+
+/// Moko's way down from its stage on the Library to its spot in front of the plate: out to the
+/// left in a few hops. Both ends are the bottom middle of Moko's box.
+MotionPath mokoWay(Box from, Box to) {
+  final ax = from.left + from.width / 2, ay = from.top + from.height;
+  final bx = to.left + to.width / 2, by = to.top + to.height;
+  return pathOf([Cubic(ax, ay, ax - 120, ay + 40, bx - 140, by - 50, bx, by)]);
+}
+
+/// Moko walking at [p] along [way] from [from] to [to]: a little after the cover sets off, it
+/// hops three times, waddling, and grows to its size on Now playing. Drawn about the bottom middle
+/// of its box.
+Pose mokoAt(double p, Box from, Box to, MotionPath way) {
+  final q = Eases.sineInOut(((p - 0.06) / 0.94).clamp(0.0, 1.0));
+  final here = way.sample(q);
+  final scale = _lerp(from.width, to.width, q) / mokoWidth;
+  final hop = (math.sin(3 * math.pi * q)).abs() * 26 * scale;
+  return {
+    'x': here.x - mokoWidth / 2,
+    'y': here.y - mokoHeight - hop,
+    'scale': scale,
+    'rotate': 7 * math.sin(6 * math.pi * q),
+    'opacity': 1,
+  };
+}
+
+/// A pose that follows the trip's [route] (0 the Library, 1 Now playing) and reads [ends] each
+/// frame, as [coverAt] does, building the way again only when an end moves.
+Pose Function(double p) coverFollow(TripEnds ends, {required double tilt}) {
+  Box? from, to;
+  MotionPath? way;
+  return (p) {
+    final cover = ends.cover() ?? from;
+    final plate = ends.plate() ?? to ?? cover;
+    if (cover == null || plate == null) return const {'opacity': 0};
+    if (cover != from || plate != to || way == null) {
+      from = cover;
+      to = plate;
+      way = coverWay(cover, plate);
+    }
+    return coverAt(p, cover, plate, way!, tilt: tilt);
+  };
+}
+
+/// As [coverFollow], for Moko's walk ([mokoAt]).
+Pose Function(double p) mokoFollow(TripEnds ends) {
+  Box? from, to;
+  MotionPath? way;
+  return (p) {
+    final start = ends.mokoFrom() ?? from;
+    final end = ends.mokoTo() ?? to ?? start;
+    if (start == null || end == null) return const {'opacity': 0};
+    if (start != from || end != to || way == null) {
+      from = start;
+      to = end;
+      way = mokoWay(start, end);
+    }
+    return mokoAt(p, start, end, way!);
+  };
+}
+
+/// The trip, for `dart run gerak_flutter:check`: a phone's ends, and `go(p)` moving the trip to
+/// [p] as a route would, on a spring so a burst plays it out. The app moves the same poses by its
+/// route's own animation ([TripStage]).
+MotionInputs trip<N>(MotionScene<N> scene) {
+  final engine = scene.engine;
+  final route = engine.value(0);
+  final going = engine.smooth(route, stiffness: 60, damping: 15.5);
+  const ends = TripEnds(
+    cover: _cover,
+    plate: _plate,
+    mokoFrom: _mokoFrom,
+    mokoTo: _mokoTo,
+  );
+  engine
+      .element(scene.node('library page'), libraryPageAt(0))
+      .run(onValue, (double p) => libraryPageAt(p), time: going);
+  engine
+      .element(scene.node('player page'), playerPageAt(0))
+      .run(onValue, (double p) => playerPageAt(p), time: going);
+  final cover = coverFollow(ends, tilt: 16);
+  engine
+      .element(scene.node('trip cover'), cover(0))
+      .run(onValue, cover, time: going);
+  final moko = mokoFollow(ends);
+  engine
+      .element(scene.node('trip moko'), moko(0))
+      .run(onValue, moko, time: going);
+  return {'go': (double p) => route.set(p)};
+}
+
+Box? _cover() => (left: 78, top: 323, width: 234, height: 234);
+Box? _plate() => (left: 45, top: 96, width: 300, height: 300);
+Box? _mokoFrom() => (left: 130, top: 93, width: 130, height: 109);
+Box? _mokoTo() => (left: 105, top: 300, width: 180, height: 151);
