@@ -2,8 +2,13 @@ import 'package:gerak/tools.dart' show MotionInputs, motionScene;
 import 'package:gerak_flutter/gerak_flutter.dart';
 
 import 'moko_motion.dart';
+import 'moves.dart';
+import '../state/workout_store.dart';
 import 'motion_stage.dart';
 import 'shelf_motion.dart';
+
+/// The blank cover's node: after every workout's cover the library can hold.
+const blankCover = maxWorkouts;
 
 /// The Library's motion: one engine for the cover flow, Moko on its stage and the split title. The
 /// screen reads its nodes by name ([node]); the controller says where the shelf is turned, which
@@ -17,8 +22,9 @@ final class LibraryStage implements MotionStage {
   @override
   final bool reduced;
 
-  /// How many covers there are; cover `i` is the workout first written at place `i`.
-  final int covers;
+  /// How many covers there are: one for every workout the library can hold (cover `i` is the
+  /// workout made `i`th), then the blank cover ([blankCover]).
+  final int covers = maxWorkouts + 1;
 
   final WidgetWriter _widgets = WidgetWriter();
   @override
@@ -31,7 +37,7 @@ final class LibraryStage implements MotionStage {
   late final MotionInputs _shelf;
   late final MotionInputs _moko;
 
-  LibraryStage({FrameClock? clock, required this.reduced, required this.covers})
+  LibraryStage({FrameClock? clock, required this.reduced})
     : _ownClock = clock == null,
       clock = clock ?? FrameClock() {
     final scene = motionScene<GerakNode>(engine, (name, _) => node(name));
@@ -39,7 +45,19 @@ final class LibraryStage implements MotionStage {
     _moko = mokoWith(scene, calm: reduced);
     // On the Library Moko stands breathing, bar down, watching the covers go by.
     _moko['rest']!();
+    engine
+        .element(node('edit button'), editShown(0))
+        .run(
+          onValue,
+          editShown,
+          time: engine.smooth(_edit, stiffness: 300, damping: 22),
+        );
   }
+
+  late final _edit = engine.value(0);
+
+  /// The held cover's Edit button rises into view, or sinks away.
+  void edit(bool shown) => _edit.set(shown ? 1 : 0);
 
   @override
   GerakNode node(String name) =>
@@ -50,6 +68,9 @@ final class LibraryStage implements MotionStage {
 
   /// Puts cover [cover] at place [s] on the drum, 0 at the front.
   void place(int cover, double s) => _shelf['place']!(cover.toDouble(), s);
+
+  /// Puts cover [cover] at place [s] at once, with no glide: only where it is not seen.
+  void put(int cover, double s) => _shelf['put']!(cover.toDouble(), s);
 
   /// Lifts cover [cover] off the drum to be moved, or sets it back.
   void lift(int cover, bool up) =>
@@ -70,3 +91,6 @@ final class LibraryStage implements MotionStage {
     _widgets.dispose();
   }
 }
+
+/// The Edit button over a held cover, risen by [t] (0 sunk out of sight, 1 in place).
+Pose editShown(double t) => {'y': 14 * (1 - t), 'opacity': t.clamp(0, 1)};

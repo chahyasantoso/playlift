@@ -45,24 +45,28 @@ class TripLayer extends StatelessWidget {
                         picture: trip.covers?.pictureOf(on.cover),
                         round: pose['round'] ?? 0,
                         plate: pose['plate'] ?? 0,
+                        face: on.fresh ? pose['face'] ?? 0 : 0,
                         look: Look.of(context),
                         workout: on.workout,
-                        exercise: _plateFace(on.workout),
+                        exercise: on.kind == TripKind.play
+                            ? _plateFace(on.workout)
+                            : null,
                       ),
                     ),
                   ),
                 ),
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  width: mokoWidth,
-                  height: mokoHeight,
-                  child: Moved(
-                    node: on.mokoNode,
-                    alignment: Alignment.bottomCenter,
-                    child: const MokoView(),
+                if (on.kind == TripKind.play)
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    width: mokoWidth,
+                    height: mokoHeight,
+                    child: Moved(
+                      node: on.mokoNode,
+                      alignment: Alignment.bottomCenter,
+                      child: const MokoView(),
+                    ),
                   ),
-                ),
               ],
             );
           },
@@ -87,14 +91,16 @@ class _FlyingCover extends CustomPainter {
   final CoverPicture? picture;
   final double round;
   final double plate;
+  final double face;
   final Look look;
   final Workout workout;
-  final Exercise exercise;
+  final Exercise? exercise;
 
   _FlyingCover({
     required this.picture,
     required this.round,
     required this.plate,
+    this.face = 0,
     required this.look,
     required this.workout,
     required this.exercise,
@@ -126,7 +132,16 @@ class _FlyingCover extends CustomPainter {
     } else {
       canvas.drawRect(box, Paint()..color = Color(workout.cover));
     }
-    if (plate > 0) {
+    if (face > 0) {
+      canvas.drawRect(
+        box,
+        Paint()
+          ..color = Color(workout.cover)
+              .withValues(alpha: face.clamp(0.0, 1.0)),
+      );
+    }
+    final exercise = this.exercise;
+    if (plate > 0 && exercise != null) {
       canvas.saveLayer(
         box,
         Paint()..color = Color.fromRGBO(0, 0, 0, plate.clamp(0.0, 1.0)),

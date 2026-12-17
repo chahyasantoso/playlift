@@ -6,17 +6,25 @@ import '../domain/shelf.dart';
 import '../domain/workout.dart';
 import '../motion/library_stage.dart';
 import '../motion/shelf_motion.dart';
+import 'workout_store.dart';
 
 /// Turns the Library's gestures into the shelf's changes and the stage's moves: a drag turns the
 /// drum under the finger and a fling carries it on; a tap on a cover beside the front brings it
 /// round, a tap on the front cover opens it; a long press lifts the front cover, and dragging then
-/// moves it along the shelf, the others gliding past, until it is put down.
+/// moves it along the shelf, the others gliding past, until it is put down. The shelf ends with
+/// the blank cover, which makes a new workout, until the library is full.
 class LibraryController extends ChangeNotifier {
   final LibraryStage stage;
-  final List<Workout> workouts;
+  final WorkoutStore store;
 
   /// Called with the workout whose front cover was tapped.
   void Function(Workout workout)? onOpen;
+
+  /// Called when the blank cover at the front was tapped, to make a new workout.
+  void Function()? onCreate;
+
+  /// Called with the held workout when its Edit was tapped.
+  void Function(Workout workout)? onEdit;
 
   Shelf _shelf;
 
@@ -27,26 +35,46 @@ class LibraryController extends ChangeNotifier {
   double _heldDrag = 0;
   bool _heldMoved = false;
 
-  LibraryController({required this.stage, required this.workouts})
-    : _shelf = Shelf.of(workouts) {
-    _placeAll();
+  LibraryController({required this.stage, required this.store})
+    : _shelf = Shelf(order: store.order, spare: !store.full) {
+    _placeAll(at: true);
   }
 
   Shelf get shelf => _shelf;
 
-  /// The workout at the front.
-  Workout get front => workout(_shelf.front);
+  /// Every workout, in the order they were made: workout `i` is cover `i`.
+  List<Workout> get workouts => store.workouts;
+
+  /// The workout at the front, or null while the blank cover is there.
+  Workout? get front => _shelf.onSpare ? null : workout(_shelf.front);
 
   /// Whether a cover is lifted to be moved.
   bool get holding => _shelf.held != null;
 
-  Workout workout(String id) => workouts.firstWhere((w) => w.id == id);
+  // Every change lets the stage know whether a cover is held, so Edit rises or sinks with it.
+  @override
+  void notifyListeners() {
+    stage.edit(holding);
+    super.notifyListeners();
+  }
 
-  /// The cover (and node) of workout [id]: its place in the library as first written.
-  int coverOf(String id) => workouts.indexWhere((w) => w.id == id);
+  /// The workout lifted to be moved, or null.
+  Workout? get held => switch (_shelf.held) {
+    final id? => workout(id),
+    null => null,
+  };
 
-  /// The workout shown at place [place] on the shelf now.
-  Workout at(int place) => workout(_shelf.order[place]);
+  Workout workout(String id) => store.workout(id);
+
+  /// The cover (and node) of workout [id]: its place in the library as it was made.
+  int coverOf(String id) => store.coverOf(id);
+
+  /// The shelf place of cover [cover]: a workout's, or the blank cover's at the end.
+  int? placeOfCover(int cover) {
+    if (cover == blankCover) return _shelf.sparePlace;
+    if (cover >= workouts.length) return null;
+    return _shelf.placeOf(workouts[cover].id);
+  }
 
   /// How many px of drag turn the drum one place: the distance between neighbouring covers at the
   /// front, so a cover follows the finger.
@@ -59,7 +87,7 @@ class LibraryController extends ChangeNotifier {
       _moveHeld(dx);
       return;
     }
-    final last = _shelf.order.length - 1.0;
+    final last = _shelf.lastPlace.toDouble();
     _spin = (_spin - dx / stepPx).clamp(-0.35, last + 0.35);
     _placeAll();
     stage
@@ -88,7 +116,11 @@ class LibraryController extends ChangeNotifier {
       return;
     }
     if (place == _shelf.focus) {
-      onOpen?.call(front);
+      if (front case final workout?) {
+        onOpen?.call(workout);
+      } else {
+        onCreate?.call();
+      }
       return;
     }
     _focus(place);
@@ -113,12 +145,45 @@ class LibraryController extends ChangeNotifier {
     if (holding && _heldMoved) drop();
   }
 
+  /// The held cover's Edit was tapped: it is put down, quietly, and its workout opens in the
+  /// editor.
+  void edit() {
+    final workout = held;
+    if (workout == null) return;
+    _shelf = _shelf.drop();
+    stage
+      ..lift(coverOf(workout.id), false)
+      ..look(0);
+    notifyListeners();
+    onEdit?.call(workout);
+  }
+
+  /// [workout] was made in the editor and kept: its cover goes to the start of the shelf, at the
+  /// front, the others gliding round, and Moko cheers [after] ms from now (once it is back).
+  ///
+  /// The editor covers the Library meanwhile, so the shelf is laid out again at once, and the
+  /// cover flies home to the front of a drum that stands still.
+  void added(Workout workout, {double after = 0}) {
+    _shelf = _shelf.add(workout.id, spare: !store.full);
+    _spin = _shelf.focus.toDouble();
+    _placeAll(at: true);
+    stage
+      ..lean(0)
+      ..look(0);
+    notifyListeners();
+    stage.cheer(after);
+  }
+
+  /// A workout was changed in the editor: its cover and title show the change.
+  void edited() => notifyListeners();
+
   /// Workout [id] was played to the end: its cover goes to the start of the shelf, at the front,
   /// the drum turning round to it, and Moko cheers [after] ms from now (once it is back).
   void newest(String id, {double after = 0}) {
     final moved = _shelf.newest(id);
     if (!identical(moved, _shelf)) {
       _shelf = moved;
+      store.reorder(_shelf.order);
       _settle();
       notifyListeners();
     }
@@ -130,6 +195,7 @@ class LibraryController extends ChangeNotifier {
     final id = _shelf.held;
     if (id == null) return;
     _shelf = _shelf.drop();
+    store.reorder(_shelf.order);
     stage
       ..lift(coverOf(id), false)
       ..look(0)
@@ -173,10 +239,21 @@ class LibraryController extends ChangeNotifier {
       ..look(0);
   }
 
-  /// Puts every cover at its place on the shelf less the spin.
-  void _placeAll() {
+  /// Puts every cover at its place on the shelf less the spin, the blank cover last; without a
+  /// spare place it stands far round the drum, out of sight.
+  /// With [at], each is put there at once, unseen.
+  void _placeAll({bool at = false}) {
+    final put = at ? stage.put : stage.place;
     for (final (place, id) in _shelf.order.indexed) {
-      stage.place(coverOf(id), place - _spin);
+      put(coverOf(id), place - _spin);
+    }
+    put(blankCover, (_shelf.sparePlace ?? _away) - _spin);
+    // Covers kept for workouts not made yet wait far round the drum.
+    for (var cover = store.workouts.length; cover < blankCover; cover++) {
+      stage.put(cover, _away);
     }
   }
+
+  /// A place so far round the drum that a cover there is not seen.
+  static const _away = 40.0;
 }

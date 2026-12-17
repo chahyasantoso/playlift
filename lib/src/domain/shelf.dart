@@ -12,14 +12,33 @@ final class Shelf {
   /// The workout lifted to be moved, or null.
   final String? held;
 
-  const Shelf({required this.order, this.focus = 0, this.held});
+  /// Whether the shelf ends with a spare place after its last workout: the blank cover that makes
+  /// a new one. It can come to the front, but it is no workout and is never held.
+  final bool spare;
+
+  const Shelf({
+    required this.order,
+    this.focus = 0,
+    this.held,
+    this.spare = false,
+  });
 
   /// A shelf of [workouts] in their own order, the first at the front.
-  factory Shelf.of(List<Workout> workouts) =>
-      Shelf(order: [for (final workout in workouts) workout.id]);
+  factory Shelf.of(List<Workout> workouts, {bool spare = false}) =>
+      Shelf(order: [for (final workout in workouts) workout.id], spare: spare);
 
-  /// The id of the workout at the front.
+  /// The id of the workout at the front; not to be asked while the spare place is there
+  /// ([onSpare]).
   String get front => order[focus];
+
+  /// Whether the spare place, the blank cover, is at the front.
+  bool get onSpare => focus >= order.length;
+
+  /// The spare place's place on the shelf, after the last workout, or null without one.
+  int? get sparePlace => spare ? order.length : null;
+
+  /// The last place the front can come to.
+  int get lastPlace => order.length - (spare ? 0 : 1);
 
   /// Where workout [id] stands in [order].
   int placeOf(String id) => order.indexOf(id);
@@ -28,12 +47,12 @@ final class Shelf {
   /// stays on it.
   Shelf focusOn(int place) {
     if (held != null) return this;
-    final kept = place.clamp(0, order.length - 1);
+    final kept = place.clamp(0, lastPlace);
     return kept == focus ? this : _with(focus: kept);
   }
 
   /// The front workout lifted, ready to move.
-  Shelf hold() => held != null ? this : _with(held: front);
+  Shelf hold() => held != null || onSpare ? this : _with(held: front);
 
   /// The held workout moved [by] places, one step at a time, stopping at either end; the front
   /// follows it. Without a held workout it is the same shelf.
@@ -53,15 +72,22 @@ final class Shelf {
   /// was played to the end.
   Shelf newest(String id) {
     if (!order.contains(id)) return this;
-    return Shelf(order: [id, ...order.where((o) => o != id)]);
+    return Shelf(order: [id, ...order.where((o) => o != id)], spare: spare);
   }
 
+  /// A new workout [id] put at the start of the shelf, at the front; [spare] says whether the
+  /// spare place stays (the library is not full yet).
+  Shelf add(String id, {required bool spare}) =>
+      Shelf(order: [id, ...order.where((o) => o != id)], spare: spare);
+
   /// The held workout put down where it is.
-  Shelf drop() => held == null ? this : Shelf(order: order, focus: focus);
+  Shelf drop() =>
+      held == null ? this : Shelf(order: order, focus: focus, spare: spare);
 
   Shelf _with({List<String>? order, int? focus, String? held}) => Shelf(
     order: order ?? this.order,
     focus: focus ?? this.focus,
     held: held ?? this.held,
+    spare: spare,
   );
 }

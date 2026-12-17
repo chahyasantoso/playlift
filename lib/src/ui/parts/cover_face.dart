@@ -136,3 +136,83 @@ class _Grooves extends CustomPainter {
   @override
   bool shouldRepaint(_Grooves old) => old.color != color;
 }
+
+/// The blank album at the end of the drum: an empty sleeve with a big plus, which makes a new
+/// workout.
+class BlankFace extends StatelessWidget {
+  final double size;
+
+  const BlankFace({super.key, required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    return SizedBox.square(
+      dimension: size,
+      child: CustomPaint(
+        painter: _Sleeve(look.dim, look.surface, look.radius),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: size * 0.3,
+              height: size * 0.3,
+              decoration: BoxDecoration(
+                color: look.accent,
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                '+',
+                style: look.display.copyWith(
+                  color: look.onAccent,
+                  fontSize: size * 0.2,
+                  height: 1,
+                ),
+              ),
+            ),
+            SizedBox(height: size * 0.07),
+            Text(
+              look.loud('New workout'),
+              style: look.display.copyWith(
+                color: look.ink,
+                fontSize: size * 0.1,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// An empty sleeve: the cover's box filled faintly, with a dashed edge.
+class _Sleeve extends CustomPainter {
+  final Color edge;
+  final Color fill;
+  final double radius;
+
+  const _Sleeve(this.edge, this.fill, this.radius);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = RRect.fromRectAndRadius(
+      (Offset.zero & size).deflate(1),
+      Radius.circular(radius),
+    );
+    canvas.drawRRect(box, Paint()..color = fill);
+    final dash = Paint()
+      ..color = edge
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    for (final metric in (Path()..addRRect(box)).computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += 14) {
+        canvas.drawPath(metric.extractPath(d, d + 8), dash);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Sleeve old) =>
+      old.edge != edge || old.fill != fill || old.radius != radius;
+}

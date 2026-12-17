@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -29,13 +30,23 @@ class LibraryScreen extends StatelessWidget {
             const _TopBar(),
             const _MokoStage(),
             Expanded(
-              child: LayoutBuilder(
-                builder: (context, box) => CoverFlow(
-                  size: math.min(
-                    math.min(box.maxWidth * 0.6, box.maxHeight * 0.82),
-                    250,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: LayoutBuilder(
+                      builder: (context, box) => CoverFlow(
+                        size: math.min(
+                          math.min(box.maxWidth * 0.6, box.maxHeight * 0.82),
+                          250,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  const Align(
+                    alignment: Alignment.topCenter,
+                    child: _EditButton(),
+                  ),
+                ],
               ),
             ),
             const _FrontTitle(),
@@ -166,6 +177,47 @@ class _Level extends StatelessWidget {
   }
 }
 
+/// Edit, over the lifted cover: it opens that workout in the editor. It pops up while a cover is
+/// held, and sinks away when it is put down.
+class _EditButton extends StatelessWidget {
+  const _EditButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    final library = context.watch<LibraryController>();
+    final shown = library.holding;
+    // The button rises and fades on its own node, as the stage moves it.
+    return Moved(
+      node: library.stage.node('edit button'),
+      child: IgnorePointer(
+        ignoring: !shown,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: TextButton.icon(
+            key: const ValueKey<String>('edit workout'),
+            onPressed: library.edit,
+            style: TextButton.styleFrom(
+              backgroundColor: look.accent,
+              foregroundColor: look.onAccent,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              minimumSize: const Size(48, 40),
+            ),
+            icon: const Icon(Icons.edit, size: 16),
+            label: Text(
+              look.loud('Edit'),
+              style: look.body.copyWith(
+                color: look.onAccent,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The front workout's title, and what a tap or a hold does.
 class _FrontTitle extends StatelessWidget {
   const _FrontTitle();
@@ -175,10 +227,18 @@ class _FrontTitle extends StatelessWidget {
     final look = Look.of(context);
     final library = context.watch<LibraryController>();
     final front = library.front;
-    final sets = front.exercises.fold(0, (sum, e) => sum + e.sets);
+    final title = front?.title ?? 'New workout';
+    final counts = switch (front) {
+      final front? =>
+        '${front.exercises.length} exercises · '
+            '${front.exercises.fold(0, (sum, e) => sum + e.sets)} sets',
+      null => 'An empty album',
+    };
     final hint = library.holding
-        ? 'Drag to move it · tap to put it down'
-        : 'Tap the cover to play · hold it to move it';
+        ? 'Drag to move it · tap Edit to change it'
+        : front == null
+        ? 'Tap the cover to make a workout'
+        : 'Tap the cover to play · hold it to move or edit it';
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
@@ -186,15 +246,12 @@ class _FrontTitle extends StatelessWidget {
           SizedBox(
             height: 50,
             child: SplitTitle(
-              look.loud(front.title),
+              look.loud(title),
               style: look.display.copyWith(fontSize: 42, color: look.ink),
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            look.loud('${front.exercises.length} exercises · $sets sets'),
-            style: look.body.copyWith(color: look.dim),
-          ),
+          Text(look.loud(counts), style: look.body.copyWith(color: look.dim)),
           const SizedBox(height: 14),
           Text(
             hint,

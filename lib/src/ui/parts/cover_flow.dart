@@ -154,14 +154,16 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
       if (spot == null) continue;
       final inCover = Rect.fromLTWH(_bleed, _bleed, widget.size, widget.size);
       if (!inCover.contains(spot)) continue;
-      return _controller.shelf.placeOf(_controller.workouts[shown.cover].id);
+      final place = _controller.placeOfCover(shown.cover);
+      if (place != null) return place;
     }
     return null;
   }
 
   @override
   Widget build(BuildContext context) {
-    final workouts = _controller.workouts;
+    // A workout made or changed in the editor shows on its cover.
+    final workouts = context.watch<LibraryController>().workouts;
     return LayoutBuilder(
       builder: (context, box) {
         final layer = box.biggest;
@@ -199,10 +201,10 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
               clipBehavior: Clip.none,
               children: [
                 for (final (i, workout) in workouts.indexed)
-                  // The live covers are only pictures to draw; they sit far off screen, so their text
+                  // The live covers are only pictures to draw; they sit far off screen (placed there, not moved), so their text
                   // never lies under the title or another screen's letters.
-                  Transform.translate(
-                    offset: const Offset(-4000, 0),
+                  Positioned(
+                    left: -4000,
                     child: Snapshot(
                       key: ValueKey<String>('cover ${workout.id}'),
                       image: _images[i],
@@ -210,6 +212,15 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
                       child: CoverFace(workout: workout, size: widget.size),
                     ),
                   ),
+                Positioned(
+                  left: -4000,
+                  child: Snapshot(
+                    key: const ValueKey<String>('cover blank'),
+                    image: _images[blankCover],
+                    bleed: _bleed,
+                    child: BlankFace(size: widget.size),
+                  ),
+                ),
                 Positioned.fill(
                   child: CustomPaint(
                     painter: _BentPainter(
@@ -221,10 +232,13 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
                         for (var i = 0; i < _stage.covers; i++) _stage.cover(i),
                         ..._images,
                       ]),
-                      label: (cover) => _label(workouts[cover]),
-                      onTap: (cover) => _controller.tap(
-                        _controller.shelf.placeOf(workouts[cover].id),
-                      ),
+                      label: (cover) => cover < workouts.length
+                          ? _label(workouts[cover])
+                          : 'New workout',
+                      onTap: (cover) {
+                        final place = _controller.placeOfCover(cover);
+                        if (place != null) _controller.tap(place);
+                      },
                       direction: Directionality.of(context),
                     ),
                   ),
@@ -311,7 +325,7 @@ class _BentPainter extends CustomPainter {
   SemanticsBuilderCallback get semanticsBuilder =>
       (size) => [
         for (final cover in shown().reversed)
-          if (cover.node.opacity > 0.3)
+          if (cover.node.opacity > 0.3 && cover.image.image != null)
             CustomPainterSemantics(
               key: ValueKey(cover.node),
               rect: BentMesh.bounds(cover.projected),

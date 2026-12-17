@@ -112,6 +112,8 @@ MotionInputs shelfWith<N>(
 
   return {
     'place': (double cover, double s) => places[cover.round()].set(s),
+    // Puts a cover at its place at once, unseen: under the editor, as a new workout is saved.
+    'put': (double cover, double s) => places[cover.round()].set(s, jump: true),
     'lift': (double cover, double share) => lifts[cover.round()].set(share),
     'lean': (double degrees) => lean.set(calm ? 0 : degrees.clamp(-16, 16)),
   };

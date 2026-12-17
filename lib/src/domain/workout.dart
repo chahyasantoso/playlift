@@ -18,6 +18,60 @@ final class Exercise {
     required this.reps,
     this.restSeconds = 30,
   });
+
+  Exercise copyWith({
+    String? id,
+    String? name,
+    int? sets,
+    int? reps,
+    int? restSeconds,
+  }) => Exercise(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    sets: sets ?? this.sets,
+    reps: reps ?? this.reps,
+    restSeconds: restSeconds ?? this.restSeconds,
+  );
+
+  Map<String, Object> toJson() => {
+    'id': id,
+    'name': name,
+    'sets': sets,
+    'reps': reps,
+    'rest': restSeconds,
+  };
+
+  /// The exercise [json] holds, as [toJson] wrote it; throws [FormatException] when it is not.
+  factory Exercise.fromJson(Object? json) {
+    if (json case {
+      'id': final String id,
+      'name': final String name,
+      'sets': final int sets,
+      'reps': final int reps,
+      'rest': final int rest,
+    }) {
+      return Exercise(
+        id: id,
+        name: name,
+        sets: sets,
+        reps: reps,
+        restSeconds: rest,
+      );
+    }
+    throw FormatException('not an exercise: $json');
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is Exercise &&
+      other.id == id &&
+      other.name == name &&
+      other.sets == sets &&
+      other.reps == reps &&
+      other.restSeconds == restSeconds;
+
+  @override
+  int get hashCode => Object.hash(id, name, sets, reps, restSeconds);
 }
 
 /// A workout: an album whose tracks are its exercises, in the order it was written.
@@ -41,7 +95,77 @@ final class Workout {
 
   /// The track number of [id] on the album, from 1.
   int track(String id) => exercises.indexWhere((e) => e.id == id) + 1;
+
+  Map<String, Object> toJson() => {
+    'id': id,
+    'title': title,
+    'cover': cover,
+    'exercises': [for (final exercise in exercises) exercise.toJson()],
+  };
+
+  /// The workout [json] holds, as [toJson] wrote it; throws [FormatException] when it is not.
+  factory Workout.fromJson(Object? json) {
+    if (json case {
+      'id': final String id,
+      'title': final String title,
+      'cover': final int cover,
+      'exercises': final List<Object?> exercises,
+    }) {
+      return Workout(
+        id: id,
+        title: title,
+        cover: cover,
+        exercises: [for (final e in exercises) Exercise.fromJson(e)],
+      );
+    }
+    throw FormatException('not a workout: $json');
+  }
 }
+
+/// The colours a cover can take, as 0xAARRGGBB: the five workouts' own, then three more. A new
+/// workout takes the next one round, and a tap on its cover in the editor turns it to the next.
+const coverColors = <int>[
+  0xFFFF5A1F,
+  0xFFFFB21F,
+  0xFFE8E2D6,
+  0xFF2F80FF,
+  0xFF7CF05A,
+  0xFFB45AFF,
+  0xFFFF4D8D,
+  0xFF19C6B4,
+];
+
+/// The exercises the editor offers to add, each with its usual sets, reps and rest: made up for
+/// the prototype, like the library.
+const catalog = <Exercise>[
+  Exercise(id: 'bench', name: 'Bench press', sets: 3, reps: 8, restSeconds: 90),
+  Exercise(id: 'incline', name: 'Incline press', sets: 3, reps: 10),
+  Exercise(id: 'pushup', name: 'Push-up', sets: 3, reps: 15, restSeconds: 45),
+  Exercise(id: 'pullup', name: 'Pull-up', sets: 3, reps: 8, restSeconds: 90),
+  Exercise(id: 'seatedrow', name: 'Seated row', sets: 3, reps: 10),
+  Exercise(
+    id: 'facepull',
+    name: 'Face pull',
+    sets: 3,
+    reps: 15,
+    restSeconds: 45,
+  ),
+  Exercise(id: 'squat', name: 'Back squat', sets: 4, reps: 6, restSeconds: 120),
+  Exercise(
+    id: 'rdl',
+    name: 'Romanian deadlift',
+    sets: 3,
+    reps: 10,
+    restSeconds: 90,
+  ),
+  Exercise(id: 'lunge', name: 'Walking lunge', sets: 3, reps: 12),
+  Exercise(id: 'legcurl', name: 'Leg curl', sets: 3, reps: 12, restSeconds: 45),
+  Exercise(id: 'shoulder', name: 'Shoulder press', sets: 3, reps: 10),
+  Exercise(id: 'lateral', name: 'Lateral raise', sets: 3, reps: 15),
+  Exercise(id: 'curl', name: 'Bicep curl', sets: 3, reps: 12),
+  Exercise(id: 'pushdown', name: 'Cable pushdown', sets: 3, reps: 12),
+  Exercise(id: 'plank', name: 'Plank hold', sets: 3, reps: 1, restSeconds: 45),
+];
 
 /// The made-up library the prototype starts with.
 const library = <Workout>[

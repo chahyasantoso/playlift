@@ -32,15 +32,23 @@ typedef CoverPicture = ({
   double size,
 });
 
-/// One trip between the Library and Now playing: the cover that flies and the workout it opens,
-/// and the nodes the flying cover and Moko move on.
+/// Where a trip goes from the Library: onto Now playing's plate, with Moko hopping along, or
+/// into the editor, the cover alone.
+enum TripKind { play, edit }
+
+/// One trip from the Library: the cover that flies and the workout it opens, and the nodes the
+/// flying cover and Moko move on.
 final class Trip {
+  final TripKind kind;
   final int cover;
   final Workout workout;
+
+  /// A new workout's flight: the blank sleeve turns into the new album as it lands.
+  final bool fresh;
   final GerakNode coverNode;
   final GerakNode mokoNode;
 
-  Trip._(this.cover, this.workout)
+  Trip._(this.kind, this.cover, this.workout, {this.fresh = false})
     : coverNode = GerakNode(name: 'trip cover'),
       mokoNode = GerakNode(name: 'trip moko');
 }
@@ -88,6 +96,9 @@ final class TripStage implements MotionStage {
   final playerPlate = GlobalKey(debugLabel: 'player plate');
   final playerMoko = GlobalKey(debugLabel: 'player moko');
 
+  /// The editor's cover: where the cover lands on the way into the editor.
+  final editorCover = GlobalKey(debugLabel: 'editor cover');
+
   gerak.Element<GerakNode>? _coverFlyer;
   gerak.Element<GerakNode>? _mokoFlyer;
 
@@ -113,6 +124,13 @@ final class TripStage implements MotionStage {
           (double p) => playerPageAt(p, calm: reduced),
           time: _route,
         );
+    engine
+        .element(node('editor page'), editorPageAt(0, calm: reduced))
+        .run(
+          onValue,
+          (double p) => editorPageAt(p, calm: reduced),
+          time: _route,
+        );
   }
 
   /// The node named [name]. Moko's parts here are the flying Moko's, named apart from the
@@ -131,7 +149,7 @@ final class TripStage implements MotionStage {
   /// already on.
   void begin(int cover, Workout workout) {
     if (reduced || trip.value != null) return;
-    final next = Trip._(cover, workout);
+    final next = Trip._(TripKind.play, cover, workout);
     final ends = TripEnds(
       cover: () => covers?.rectOf(cover),
       plate: () => _boxOf(playerPlate),
@@ -145,6 +163,20 @@ final class TripStage implements MotionStage {
       ..run(onValue, coverAt, time: _route);
     _mokoFlyer = engine.element(next.mokoNode, mokoAt(p))
       ..run(onValue, mokoAt, time: _route);
+    trip.value = next;
+  }
+
+  /// A trip into the editor starts, for [cover] and its [workout]: only the cover flies, from the
+  /// drum onto the editor's cover. [fresh] for a new workout's blank sleeve.
+  void beginEdit(int cover, Workout workout, {bool fresh = false}) {
+    if (reduced || trip.value != null) return;
+    final next = Trip._(TripKind.edit, cover, workout, fresh: fresh);
+    final coverAt = editFollow(
+      () => covers?.rectOf(cover),
+      () => _boxOf(editorCover),
+    );
+    _coverFlyer = engine.element(next.coverNode, coverAt(_route.current))
+      ..run(onValue, coverAt, time: _route);
     trip.value = next;
   }
 

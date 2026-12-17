@@ -206,3 +206,84 @@ Box? _cover() => (left: 78, top: 323, width: 234, height: 234);
 Box? _plate() => (left: 45, top: 96, width: 300, height: 300);
 Box? _mokoFrom() => (left: 130, top: 93, width: 130, height: 109);
 Box? _mokoTo() => (left: 105, top: 300, width: 180, height: 151);
+
+/// How long the flight from the Library into the editor takes, and back.
+const editOpenMs = 820.0;
+const editCloseMs = 760.0;
+
+/// The editor's page as its trip goes, from 0 (the Library) to 1 (the editor): it rises in under
+/// the cover, as Now playing does. Calm, it only fades.
+Pose editorPageAt(double p, {bool calm = false}) => playerPageAt(p, calm: calm);
+
+/// The cover's way from the Library's drum to the editor's cover, up and to the left: a short arc
+/// that lifts over the page.
+MotionPath editWay(Box from, Box to) {
+  final ax = from.left + from.width / 2, ay = from.top + from.height / 2;
+  final bx = to.left + to.width / 2, by = to.top + to.height / 2;
+  return pathOf([Cubic(ax, ay, ax + 40, ay - 120, bx + 120, by + 30, bx, by)]);
+}
+
+/// The flying cover at [p] along [way], from the drum's [from] to the editor's [to]. It flips over
+/// once on its upright axis as it goes, lifting toward you in the middle, and stays square. Its
+/// own key `face` is how far the editor's own cover has come over the drum's picture: for a new
+/// workout, the blank sleeve turns into the new album's colour as it lands.
+Pose editCoverAt(double p, Box from, Box to, MotionPath way) {
+  final e = Eases.cubicInOut(p.clamp(0.0, 1.0));
+  final here = way.sample(e);
+  final lift = math.sin(math.pi * e);
+  final width = _lerp(from.width, to.width, e);
+  return {
+    'x': here.x - flyerBase / 2,
+    'y': here.y - flyerBase / 2,
+    'scale': width / flyerBase * (1 + 0.12 * lift),
+    'rotateY': 360 * e,
+    'rotateX': 10 * lift,
+    'perspective': 900,
+    'round': 0,
+    'plate': 0,
+    'face': _step(0.45, 0.85, e),
+    'opacity': 1,
+  };
+}
+
+/// As [coverFollow], for the flight into the editor: from the [cover] on the drum to the
+/// editor's [to].
+Pose Function(double p) editFollow(
+  Box? Function() cover,
+  Box? Function() editor,
+) {
+  Box? from, to;
+  MotionPath? way;
+  return (p) {
+    final start = cover() ?? from;
+    final end = editor() ?? to ?? start;
+    if (start == null || end == null) return const {'opacity': 0};
+    if (start != from || end != to || way == null) {
+      from = start;
+      to = end;
+      way = editWay(start, end);
+    }
+    return editCoverAt(p, start, end, way!);
+  };
+}
+
+/// The flight into the editor, for `dart run gerak_flutter:check`: a phone's ends, and `go(p)`
+/// as in [trip].
+MotionInputs edit<N>(MotionScene<N> scene) {
+  final engine = scene.engine;
+  final route = engine.value(0);
+  final going = engine.smooth(route, stiffness: 60, damping: 15.5);
+  engine
+      .element(scene.node('library page'), libraryPageAt(0))
+      .run(onValue, (double p) => libraryPageAt(p), time: going);
+  engine
+      .element(scene.node('editor page'), editorPageAt(0))
+      .run(onValue, (double p) => editorPageAt(p), time: going);
+  final cover = editFollow(_cover, _editor);
+  engine
+      .element(scene.node('trip cover'), cover(0))
+      .run(onValue, cover, time: going);
+  return {'go': (double p) => route.set(p)};
+}
+
+Box? _editor() => (left: 20, top: 104, width: 120, height: 120);

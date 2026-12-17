@@ -3,17 +3,23 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'src/domain/draft.dart';
 import 'src/domain/workout.dart';
 import 'src/look/look.dart';
 import 'src/look/looks.dart';
+import 'src/motion/editor_stage.dart';
 import 'src/motion/library_stage.dart';
 import 'src/motion/motion_stage.dart';
 import 'src/motion/player_stage.dart';
 import 'src/motion/trip_stage.dart';
 import 'src/motion/trip_motion.dart';
+import 'src/state/editor_controller.dart';
 import 'src/state/library_controller.dart';
 import 'src/state/moko_growth.dart';
 import 'src/state/player_controller.dart';
+import 'src/state/workout_store.dart';
+import 'src/ui/edit_route.dart';
+import 'src/ui/editor_screen.dart';
 import 'src/ui/library_screen.dart';
 import 'src/ui/now_playing_screen.dart';
 import 'src/ui/play_route.dart';
@@ -35,12 +41,16 @@ class PlayliftApp extends StatefulWidget {
   /// Library.
   final String? open;
 
+  /// The workouts, kept between runs; null starts afresh from the made-up library each time.
+  final WorkoutStore? store;
+
   const PlayliftApp({
     super.key,
     this.clock,
     this.reduced,
     this.look,
     this.open,
+    this.store,
   });
 
   @override
@@ -50,6 +60,7 @@ class PlayliftApp extends StatefulWidget {
 class _PlayliftAppState extends State<PlayliftApp> {
   FrameClock? get clock => widget.clock;
   bool? get reduced => widget.reduced;
+  late final WorkoutStore _store = widget.store ?? WorkoutStore();
 
   /// The trip between the Library and Now playing; made with the first build, where the phone's
   /// reduced motion setting can be read.
@@ -74,6 +85,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
         create: (_) => LookChoice(looks, initial: widget.look),
       ),
       ChangeNotifierProvider<MokoGrowth>(create: (_) => MokoGrowth()),
+      ChangeNotifierProvider<WorkoutStore>.value(value: _store),
     ],
     child: Builder(
       builder: (context) {
@@ -97,7 +109,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
           onGenerateInitialRoutes: (_) => [
             _libraryRoute(),
             if (widget.open case final id?)
-              _playRoute(context, library.firstWhere((w) => w.id == id)),
+              _playRoute(context, _store.workout(id)),
           ],
         );
       },
@@ -113,18 +125,14 @@ class _PlayliftAppState extends State<PlayliftApp> {
       return MultiProvider(
         providers: [
           Provider<LibraryStage>(
-            create: (_) => LibraryStage(
-              clock: clock,
-              reduced: calm,
-              covers: library.length,
-            ),
+            create: (_) => LibraryStage(clock: clock, reduced: calm),
             dispose: (_, stage) => stage.dispose(),
           ),
           Provider<MotionStage>(create: (c) => c.read<LibraryStage>()),
           ChangeNotifierProvider<LibraryController>(
             create: (context) => LibraryController(
               stage: context.read<LibraryStage>(),
-              workouts: library,
+              store: _store,
             ),
           ),
         ],
@@ -146,6 +154,28 @@ class _PlayliftAppState extends State<PlayliftApp> {
                 );
               });
             };
+            // The blank cover at the end makes a new workout, and a held cover's Edit changes one:
+            // either way the cover flies into the editor.
+            library.onCreate = () {
+              final draft = Draft.blank(_store.workouts.length);
+              final route = _editRoute(
+                context,
+                draft,
+                cover: blankCover,
+                fresh: true,
+              );
+              route.trip.beginEdit(route.cover, route.workout, fresh: true);
+              Navigator.of(context).push(route);
+            };
+            library.onEdit = (workout) {
+              final route = _editRoute(
+                context,
+                Draft.of(workout),
+                cover: _store.coverOf(workout.id),
+              );
+              route.trip.beginEdit(route.cover, workout);
+              Navigator.of(context).push(route);
+            };
             return Moved(
               node: context.read<TripStage>().node('library page'),
               child: const _Bars(child: LibraryScreen()),
@@ -156,9 +186,58 @@ class _PlayliftAppState extends State<PlayliftApp> {
     },
   );
 
+  /// The editor's route for [draft], flying from the drum's [cover]. On saving, a new workout
+  /// flies home as its own new cover at the start of the drum, and Moko cheers once it lands.
+  EditRoute _editRoute(
+    BuildContext context,
+    Draft draft, {
+    required int cover,
+    bool fresh = false,
+  }) {
+    final library = context.read<LibraryController>();
+    late final EditRoute route;
+    route = EditRoute(
+      cover: cover,
+      fresh: fresh,
+      workout: draft.toWorkout('new'),
+      trip: _tripFor(context),
+      builder: (context) {
+        final calm = reduced ?? reducedMotion(context);
+        return MultiProvider(
+          providers: [
+            Provider<EditorStage>(
+              create: (_) => EditorStage(clock: clock, reduced: calm),
+              dispose: (_, stage) => stage.dispose(),
+            ),
+            Provider<MotionStage>(create: (c) => c.read<EditorStage>()),
+            ChangeNotifierProvider<EditorController>(
+              create: (context) =>
+                  EditorController(
+                      stage: context.read<EditorStage>(),
+                      store: _store,
+                      draft: draft,
+                    )
+                    ..onSaved = (workout, {required made}) {
+                      final after = route.trip.reduced ? 0.0 : editCloseMs;
+                      route.landOn(_store.coverOf(workout.id), workout);
+                      if (made) {
+                        library.added(workout, after: after);
+                      } else {
+                        library.edited();
+                      }
+                    },
+            ),
+          ],
+          child: const _Bars(child: EditorScreen()),
+        );
+      },
+    );
+    return route;
+  }
+
   PlayRoute _playRoute(BuildContext context, Workout workout) => PlayRoute(
     workout: workout,
-    cover: library.indexWhere((w) => w.id == workout.id),
+    cover: _store.coverOf(workout.id),
     trip: _tripFor(context),
     builder: (context) {
       final calm = reduced ?? reducedMotion(context);

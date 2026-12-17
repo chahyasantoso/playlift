@@ -165,6 +165,50 @@ transition has one clear star.
   Moko. Moves in `lib/src/motion/done_motion.dart`, checked clean with `tool/done.json`. Reduced
   motion: everything fades in, the bar is set at once, no confetti.
 
+### Workout editor (milestone 5)
+
+Building a workout feels like building a playlist: the workout is an album, its exercises are
+tracks.
+
+- **New album:** the last place on the Library drum is a blank cover with a +. Tap it and the
+  blank cover flies up into the editor (the same flight as opening a workout), with the name field
+  focused. The letters of the name drop in one by one as you type (`SplitText`, each new letter
+  falling from above on a spring); a deleted letter falls away.
+- **Cover colour:** a new album takes the next colour from a set of eight. Tap the cover in the
+  editor to turn it to the next colour; it flips over on its vertical axis as the colour changes.
+- **Add exercises:** Add opens a short list of common exercises (about fifteen, made up in the
+  app, each with its usual sets, reps and rest), like picking songs. A tapped exercise leaves the
+  list and drops into the bottom of the track list, which grows to make room. Add stays open so you
+  can pick several, and Done closes it.
+- **Track rows:** each row shows its track number, the name, and sets, reps and rest, each with
+  − and + (sets 1 to 10, reps 1 to 50, rest 0 to 5 minutes in 15-second steps). The number rolls
+  like the counts on Now playing.
+- **Reorder:** hold a row to lift it, drag it up or down, and the other rows slide aside on
+  springs; the track numbers roll to their new values.
+- **Remove:** swipe a row to the side and it slides off; the rows below close the gap.
+- **Save:** works once the workout has a name and at least one exercise. The editor sinks away,
+  the cover flips once and drops into the Library drum in first place, and Moko cheers. A new
+  workout opens at the front of the drum.
+- **Edit later:** holding a cover in the Library lifts it, as now; while it is up, an Edit button
+  shows above it. Tap Edit and the cover flies into the editor with its workout filled in. Leaving
+  the editor without saving (back, or the back gesture) keeps the workout as it was, after a "Discard
+  changes?" question when anything changed.
+- **Saved on the phone:** workouts, and the Library's order, are kept on the phone with
+  `shared_preferences` (one JSON string), so they are still there when the app starts again. The
+  five made-up workouts are the starting library on a first run. Moko's level and finished
+  sessions still live in memory only.
+- **Reduced motion:** letters, rows and the cover fade in and out instead of dropping, sliding
+  and flipping; reorder and swipe still follow the finger.
+- **Both looks:** the editor reads its colours and type from the look like every other screen.
+- As built (Dec 17): `lib/src/domain/draft.dart` (the workout being edited), `workout_store.dart`
+  (shared_preferences), `editor_controller.dart`, `editor_stage.dart` + `editor_motion.dart`
+  (`tool/rows.json`), `edit_route.dart`, `editor_screen.dart`, `typed_name.dart`. The cover's flight
+  into the editor reuses the trip layer (`TripKind.edit`, `tool/edit.json`). The scene script can't
+  type text, so four name ideas (Back day, Full body, Upper, Lower) sit under an empty name field
+  and type themselves in letter by letter when tapped; they fade once a name is there. A hold
+  lifts a row until it is dragged, so a finger that shakes a few px still leaves it lifted; while
+  a row is up, a drag anywhere on the list moves it, and a tap puts it down.
+
 ## The creature in the prototype
 
 Moko starts as a simple placeholder: flat shapes (a body, two arms, two legs, eyes) drawn as
@@ -181,8 +225,8 @@ the drawing, not the moves.
 - Feeding, food, coins, shop, battles, tournaments, PvP, cards
 - Accounts, sign-in, sync, a server, social posting
 - Health data (Google Fit, Apple Health), camera rep counting
-- Saving between app runs (the creature and history live in memory)
-- Editing workouts or making new ones; real artwork for covers
+- Saving the creature or history between app runs (only workouts are saved, from milestone 5)
+- Deleting a whole workout; real artwork for covers; typing in your own exercise names
 - The real 3D creature model (see above)
 - Sound and haptics
 - Web, tablet, desktop and landscape layouts
@@ -201,6 +245,10 @@ the reel and contact sheet go to you, and the next milestone starts only after y
 3. **Transitions:** the cover's flight and Moko's walk both ways, back gesture included.
 4. **Done:** the stats, confetti, level up and the cover's return to the Library; then a whole-trip
    walk (Library, a workout with a busy machine skipped, Done, back to Library).
+5. **Workout editor:** a new album from the + cover, adding, changing, reordering and removing
+   exercises, saving into the drum, editing an existing workout from a held cover, and saving on
+   the phone. Added on Dec 17 at the user's ask, after milestone 4 was pushed. Checks run on the
+   regular phone only (390x844), at the user's ask.
 
 ## Proof for every milestone
 

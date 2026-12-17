@@ -30,6 +30,12 @@ Read this first, then PLAN.md. Update this file at the end of every milestone.
   time and calls `stage.showDone` on Finished. Moko's set landings now ease in from where the lane
   was (`_fromStart`), so a set autoplaying right after a Log doesn't jump. `play parts` joined
   `tripOverlap`. Every test passes, analyze clean, reel 40 s. The user said yes on Dec 17 ("Push it"); committed and pushed. All four milestones are done.
+- Milestone 5, workout editor: built Dec 17 on the user's "Build it" (PLAN.md, "As built").
+  The Library's last place is a blank + cover; holding a cover shows Edit. Workouts and their order
+  are saved on the phone (`WorkoutStore`, shared_preferences); Moko's level is still in memory.
+  `editorOverlap` lets the opaque editor page and the clipped rows rest over hidden text. The scene
+  check is clean on the regular phone in both looks and calm; the reel renders the same twice.
+  Every test passes, analyze clean, reel 27 s. The user said yes on Dec 17 ("Push it"); committed and pushed.
 - Each stage stops its own FrameClock in dispose before closing its writer, or a popped route's
   still-moving Moko writes after dispose. The hidden live covers sit 4000 px off screen so their
   text never lies under moving letters (the scene check counts it).

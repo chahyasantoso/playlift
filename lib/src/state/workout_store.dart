@@ -1,0 +1,151 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../domain/workout.dart';
+
+/// How many workouts the Library holds at most; with that many, the blank cover goes.
+const maxWorkouts = 12;
+
+/// Where the workouts are kept between runs: one JSON string.
+abstract interface class WorkoutSaver {
+  /// What was written last, or null on a first run.
+  Future<String?> read();
+
+  Future<void> write(String json);
+}
+
+/// Keeps the workouts on the phone, in its shared preferences.
+final class PrefsSaver implements WorkoutSaver {
+  static const _key = 'playlift.workouts';
+
+  @override
+  Future<String?> read() async =>
+      (await SharedPreferences.getInstance()).getString(_key);
+
+  @override
+  Future<void> write(String json) async =>
+      (await SharedPreferences.getInstance()).setString(_key, json);
+}
+
+/// Keeps the workouts in memory only: for tests, and a run that starts afresh each time.
+final class MemorySaver implements WorkoutSaver {
+  String? written;
+
+  MemorySaver([this.written]);
+
+  @override
+  Future<String?> read() async => written;
+
+  @override
+  Future<void> write(String json) async => written = json;
+}
+
+/// The user's workouts and the Library's order of them, written to [saver] on every change.
+///
+/// A workout keeps its place in [workouts] for good (a new one goes at the end), so its place is
+/// also its cover's on the Library's drum; [order] is the shelf's order, which the user changes.
+class WorkoutStore extends ChangeNotifier {
+  final WorkoutSaver saver;
+  final List<Workout> _workouts;
+  List<String> _order;
+
+  /// A store of [workouts] in [order] (their own order when null). Starts with the made-up
+  /// library.
+  WorkoutStore({
+    WorkoutSaver? saver,
+    List<Workout> workouts = library,
+    List<String>? order,
+  }) : saver = saver ?? MemorySaver(),
+       _workouts = [...workouts],
+       _order = order ?? [for (final w in workouts) w.id];
+
+  /// The store [saver] wrote last, or the made-up library on a first run or when what was written
+  /// cannot be read.
+  static Future<WorkoutStore> load(WorkoutSaver saver) async {
+    try {
+      final json = await saver.read();
+      if (json != null) return WorkoutStore.decode(json, saver: saver);
+    } on Object catch (error) {
+      debugPrint('Playlift: starting from the made-up library ($error)');
+    }
+    return WorkoutStore(saver: saver);
+  }
+
+  /// The store [json] holds, as [encode] wrote it; throws [FormatException] when it is not.
+  factory WorkoutStore.decode(String json, {WorkoutSaver? saver}) {
+    final raw = jsonDecode(json);
+    if (raw case {
+      'workouts': final List<Object?> workouts,
+      'order': final List<Object?> order,
+    }) {
+      final all = [for (final w in workouts) Workout.fromJson(w)];
+      final ids = {for (final w in all) w.id};
+      final kept = [
+        for (final id in order)
+          if (id is String && ids.contains(id)) id,
+      ];
+      // A workout the order lost still shows, at the end.
+      final shown = [...kept, ...ids.where((id) => !kept.contains(id))];
+      return WorkoutStore(saver: saver, workouts: all, order: shown);
+    }
+    throw FormatException('not a Playlift library: $json');
+  }
+
+  /// Every workout, in the order they were made.
+  List<Workout> get workouts => List.unmodifiable(_workouts);
+
+  /// The workouts' ids in the Library's order.
+  List<String> get order => List.unmodifiable(_order);
+
+  /// Whether the Library holds as many workouts as it can.
+  bool get full => _workouts.length >= maxWorkouts;
+
+  Workout workout(String id) => _workouts.firstWhere((w) => w.id == id);
+
+  /// Where workout [id] stands among [workouts]: its cover on the drum.
+  int coverOf(String id) => _workouts.indexWhere((w) => w.id == id);
+
+  /// An id no workout has yet.
+  String newId() {
+    var n = _workouts.length + 1;
+    while (_workouts.any((w) => w.id == 'w$n')) {
+      n++;
+    }
+    return 'w$n';
+  }
+
+  /// [workout] kept: it takes the place of the one with its id, or goes at the end of
+  /// [workouts] and the start of [order] as a new one.
+  void put(Workout workout) {
+    final at = coverOf(workout.id);
+    if (at >= 0) {
+      _workouts[at] = workout;
+    } else {
+      if (full) return;
+      _workouts.add(workout);
+      _order = [workout.id, ..._order];
+    }
+    _changed();
+  }
+
+  /// The Library's order is now [order].
+  void reorder(List<String> order) {
+    if (listEquals(order, _order)) return;
+    _order = [...order];
+    _changed();
+  }
+
+  /// The store as JSON, as [decode] reads it.
+  String encode() => jsonEncode({
+    'version': 1,
+    'workouts': [for (final w in _workouts) w.toJson()],
+    'order': _order,
+  });
+
+  void _changed() {
+    notifyListeners();
+    saver.write(encode());
+  }
+}
