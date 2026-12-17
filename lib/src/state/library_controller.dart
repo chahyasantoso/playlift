@@ -113,6 +113,18 @@ class LibraryController extends ChangeNotifier {
     if (holding && _heldMoved) drop();
   }
 
+  /// Workout [id] was played to the end: its cover goes to the start of the shelf, at the front,
+  /// the drum turning round to it, and Moko cheers [after] ms from now (once it is back).
+  void newest(String id, {double after = 0}) {
+    final moved = _shelf.newest(id);
+    if (!identical(moved, _shelf)) {
+      _shelf = moved;
+      _settle();
+      notifyListeners();
+    }
+    stage.cheer(after);
+  }
+
   /// The held cover is put down where it is.
   void drop() {
     final id = _shelf.held;

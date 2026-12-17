@@ -49,6 +49,13 @@ final class Shelf {
     return _with(order: moved, focus: to);
   }
 
+  /// Workout [id] moved to the start of the shelf and to the front: the newest album, after it
+  /// was played to the end.
+  Shelf newest(String id) {
+    if (!order.contains(id)) return this;
+    return Shelf(order: [id, ...order.where((o) => o != id)]);
+  }
+
   /// The held workout put down where it is.
   Shelf drop() => held == null ? this : Shelf(order: order, focus: focus);
 

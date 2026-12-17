@@ -24,7 +24,12 @@ Read this first, then PLAN.md. Update this file at the end of every milestone.
   them for a screen's Moko. `tripOverlap` in the Library tests lets Now playing's page rest over
   the hidden Library's text. Every test passes, analyze clean, reel 22 s. The user said yes on Dec 17
   ("Push and start Done"); committed and pushed.
-- Milestone 4, Done: started Dec 17. Stop with its reel and sheets for the user's yes.
+- Milestone 4, Done: built Dec 17 (PLAN.md, "As built"). New: `lib/src/state/moko_growth.dart`,
+  `lib/src/motion/done_motion.dart` (+ `tool/done.json`), `lib/src/ui/done_panel.dart`,
+  `test/done_test.dart`, `test/support/done_tests.dart`. PlayerController records the workout's
+  time and calls `stage.showDone` on Finished. Moko's set landings now ease in from where the lane
+  was (`_fromStart`), so a set autoplaying right after a Log doesn't jump. `play parts` joined
+  `tripOverlap`. Every test passes, analyze clean, reel 40 s. The user said yes on Dec 17 ("Push it"); committed and pushed. All four milestones are done.
 - Each stage stops its own FrameClock in dispose before closing its writer, or a popped route's
   still-moving Moko writes after dispose. The hidden live covers sit 4000 px off screen so their
   text never lies under moving letters (the scene check counts it).

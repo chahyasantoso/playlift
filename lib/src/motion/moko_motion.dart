@@ -216,11 +216,13 @@ MotionInputs mokoWith<N>(MotionScene<N> scene, {bool calm = false}) {
       if (!calm) body.release('breathe', ms: 400);
     },
     'look': (num dir) => gaze.set(dir.toDouble().clamp(-1, 1)),
-    'cheer': () {
+    // A hop with the bar wobbling overhead, now or [after] ms from now.
+    'cheer': ([num after = 0]) {
       if (calm) return;
+      final at = engine.time().current + after;
       const hop = KickParams(speed: {'y': -620}, stiffness: 260, damping: 13);
-      body.run(kick, hop, lane: 'hop');
-      bar.run(kick, hop, lane: 'hop');
+      body.run(kick, hop, lane: 'hop', at: at);
+      bar.run(kick, hop, lane: 'hop', at: at);
       bar.run(
         keyframes,
         KeyframesParams(
@@ -232,6 +234,7 @@ MotionInputs mokoWith<N>(MotionScene<N> scene, {bool calm = false}) {
           ],
         ),
         lane: 'hop',
+        at: at,
       );
     },
   };
@@ -281,7 +284,7 @@ const _landing = KickParams(
 
 /// The body's squash as each rep of a set lands: a soft dip, added on top, that eases in and out
 /// over 240 ms, so it starts and ends without a step.
-final _landings = Move<_SetParams>((t, _, p, _) {
+final _landings = Move<_SetParams>((t, start, p, _) {
   const dip = 240.0;
   if (t > p.reps * p.ms + dip) return null;
   var s = 0.0;
@@ -292,7 +295,7 @@ final _landings = Move<_SetParams>((t, _, p, _) {
     s += w * w;
   }
   // On an added lane a scale multiplies, so 1 is no change.
-  return {'scaleY': 1 - 0.06 * s, 'scaleX': 1 + 0.04 * s, 'y': 2.6 * s};
+  return _fromStart(t, start, s);
 }, name: 'landings');
 
 /// Lifting along through a set: a rep every [ms], on and on, the first from wherever the bar is.
@@ -311,7 +314,7 @@ final _lift = Move<double>((t, start, ms, _) {
 }, name: 'lift');
 
 /// The body's soft squash as each rep lands while lifting along, every [ms], on and on.
-final _liftLandings = Move<double>((t, _, ms, _) {
+final _liftLandings = Move<double>((t, start, ms, _) {
   const dip = 240.0;
   // Each rep lands at the end of its time; the dip starts just before.
   final d = (t + 40) % ms;
@@ -320,5 +323,20 @@ final _liftLandings = Move<double>((t, _, ms, _) {
     final w = math.sin(math.pi * d / dip);
     s = w * w;
   }
-  return {'scaleY': 1 - 0.06 * s, 'scaleX': 1 + 0.04 * s, 'y': 2.6 * s};
+  return _fromStart(t, start, s);
 }, name: 'lift landings');
+
+/// A landing's squash of depth [s], eased over its first 160 ms from where the lane was when the
+/// run started: a set that cuts in on another set's dip (the next set playing straight after a
+/// Log) picks up from it rather than snapping.
+Pose _fromStart(double t, Start start, double s) {
+  final to = {'scaleY': 1 - 0.06 * s, 'scaleX': 1 + 0.04 * s, 'y': 2.6 * s};
+  const blend = 160.0;
+  if (t >= blend) return to;
+  final e = Eases.cubicOut(t / blend);
+  return {
+    for (final MapEntry(:key, :value) in to.entries)
+      key:
+          (start.pose[key] ?? value) + (value - (start.pose[key] ?? value)) * e,
+  };
+}

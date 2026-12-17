@@ -86,4 +86,4 @@ const libraryOverlap = {
 
 /// What may rest over the Library's text once Now playing is open: Now playing's whole page lies
 /// over the Library, which stays behind it, hidden, with its text.
-const tripOverlap = {'player page', 'plate', 'plate spin'};
+const tripOverlap = {'player page', 'plate', 'plate spin', 'play parts'};

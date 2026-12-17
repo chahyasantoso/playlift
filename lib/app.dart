@@ -10,7 +10,9 @@ import 'src/motion/library_stage.dart';
 import 'src/motion/motion_stage.dart';
 import 'src/motion/player_stage.dart';
 import 'src/motion/trip_stage.dart';
+import 'src/motion/trip_motion.dart';
 import 'src/state/library_controller.dart';
+import 'src/state/moko_growth.dart';
 import 'src/state/player_controller.dart';
 import 'src/ui/library_screen.dart';
 import 'src/ui/now_playing_screen.dart';
@@ -66,8 +68,13 @@ class _PlayliftAppState extends State<PlayliftApp> {
   }
 
   @override
-  Widget build(BuildContext context) => ChangeNotifierProvider<LookChoice>(
-    create: (_) => LookChoice(looks, initial: widget.look),
+  Widget build(BuildContext context) => MultiProvider(
+    providers: [
+      ChangeNotifierProvider<LookChoice>(
+        create: (_) => LookChoice(looks, initial: widget.look),
+      ),
+      ChangeNotifierProvider<MokoGrowth>(create: (_) => MokoGrowth()),
+    ],
     child: Builder(
       builder: (context) {
         final look = Look.of(context);
@@ -123,11 +130,21 @@ class _PlayliftAppState extends State<PlayliftApp> {
         ],
         child: Builder(
           builder: (context) {
-            // The front cover's tap opens its workout: its cover flies onto the plate.
-            context.read<LibraryController>().onOpen = (workout) {
+            // The front cover's tap opens its workout: its cover flies onto the plate. Played to
+            // the end, it comes back as the newest album, at the start of the shelf.
+            final library = context.read<LibraryController>();
+            library.onOpen = (workout) {
               final route = _playRoute(context, workout);
+              final growth = context.read<MokoGrowth>();
+              final before = growth.finished;
               route.trip.begin(route.cover, workout);
-              Navigator.of(context).push(route);
+              Navigator.of(context).push(route).then((_) {
+                if (growth.finished == before) return;
+                library.newest(
+                  workout.id,
+                  after: route.trip.reduced ? 0 : tripCloseMs,
+                );
+              });
             };
             return Moved(
               node: context.read<TripStage>().node('library page'),
@@ -160,6 +177,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
             create: (context) => PlayerController(
               stage: context.read<PlayerStage>(),
               workout: workout,
+              growth: context.read<MokoGrowth>(),
             ),
           ),
         ],

@@ -153,6 +153,17 @@ transition has one clear star.
 - The stats (time, sets, reps, exercises) roll in with `splitText` over a confetti burst.
 - Moko levels up with a pop and a glow when the finished session reaches a new level.
 - The cover shrinks back into its place in the Library, stacked on top as your newest album.
+- As built (Dec 17): no route of its own. When the last exercise is ticked or End is chosen,
+  Now playing's controls (`play parts`) sink away and a `DonePanel` rises in their place, so the
+  plate, Moko and the title stay put. Four stats (time m:ss, sets, reps, exercises done) flip up one
+  after another and count up with `RollingCount`; confetti bursts over the plate (a painter, 80
+  seeded pieces). `MokoGrowth` (an app-wide provider) holds the level: it starts at Lv 3 with
+  70 points, a logged rep is 1 point and 100 points is a level. The level bar fills from where it
+  was; crossing a level, the badge pops on a kick, a glow rises behind it and behind Moko, and Moko
+  hops. "Back to Library" (or back) flies the cover home, and the Library puts that workout first,
+  as the newest album, with Moko cheering as it lands. The Library shows a small "Lv N" pill by
+  Moko. Moves in `lib/src/motion/done_motion.dart`, checked clean with `tool/done.json`. Reduced
+  motion: everything fades in, the bar is set at once, no confetti.
 
 ## The creature in the prototype
 

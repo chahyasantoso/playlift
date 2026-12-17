@@ -62,7 +62,7 @@ final class LibraryStage implements MotionStage {
   void look(double dir) => _moko['look']!(dir);
 
   /// Moko cheers: a cover was put down in its new place.
-  void cheer() => _moko['cheer']!();
+  void cheer([double after = 0]) => _moko['cheer']!(after);
 
   /// Stops the clock first, so nothing still moving writes to the closed writer.
   void dispose() {

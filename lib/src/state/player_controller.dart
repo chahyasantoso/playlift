@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../domain/session.dart';
 import '../domain/workout.dart';
 import '../motion/player_stage.dart';
+import 'moko_growth.dart';
 
 /// Now playing's state: the session, and what the plate shows on each of its sides. Each tap goes
 /// through the session's rules (`step`), and the stage plays what changed.
@@ -17,9 +18,23 @@ class PlayerController extends ChangeNotifier {
   /// Whether the queue's sheet is up.
   bool queueOpen = false;
 
-  PlayerController({required this.stage, required Workout workout})
-    : _session = Session.start(workout),
-      faces = [workout.exercises.first.id] {
+  /// Moko as it grows: a finished workout adds its reps to Moko's points.
+  final MokoGrowth growth;
+
+  /// When the workout's first set started (or was logged), and when it ended, on the app's clock.
+  int? _startedAt;
+  int? _endedAt;
+
+  /// What the finished workout gave Moko; null until it is finished.
+  Gain? gain;
+
+  PlayerController({
+    required this.stage,
+    required Workout workout,
+    MokoGrowth? growth,
+  }) : _session = Session.start(workout),
+       growth = growth ?? MokoGrowth(),
+       faces = [workout.exercises.first.id] {
     stage
       ..onRestOver = (() => send(RestOver(stage.now)))
       ..placeQueue(_session);
@@ -34,8 +49,10 @@ class PlayerController extends ChangeNotifier {
     _session = next;
     for (final effect in effects) {
       if (effect is Switched) faces.add(effect.to);
+      if (effect is Started || effect is Logged) _startedAt ??= stage.now;
     }
     stage.apply(next, effects);
+    if (effects.any((e) => e is Finished)) _finish();
     notifyListeners();
   }
 
@@ -64,6 +81,29 @@ class PlayerController extends ChangeNotifier {
 
   /// Undo was pressed: during a set it takes Play back, during a rest the set just logged.
   void undo() => send(const SetUndone());
+
+  /// How long the workout took, in ms: from its first set to its end (or to now).
+  int get workoutMs {
+    final start = _startedAt;
+    if (start == null) return 0;
+    return (_endedAt ?? stage.now) - start;
+  }
+
+  /// The workout is over: Moko gets its points (if any set was logged), and Done plays.
+  void _finish() {
+    _endedAt = stage.now;
+    final totals = _session.totals;
+    final won = totals.sets > 0
+        ? growth.add(_session.workout.id, totals.reps)
+        : (
+            fromLevel: growth.level,
+            fromPoints: growth.points,
+            toLevel: growth.level,
+            toPoints: growth.points,
+          );
+    gain = won;
+    stage.showDone(won.fromFill, won.toFill);
+  }
 
   /// Opens or closes the queue's sheet; closing it scrolls it back to the playing exercise.
   void showQueue(bool open) {

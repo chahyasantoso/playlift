@@ -5,6 +5,7 @@ import 'package:gerak/tools.dart' show MotionInputs, motionScene;
 import 'package:gerak_flutter/gerak_flutter.dart';
 
 import '../domain/session.dart';
+import 'done_motion.dart';
 import 'moko_motion.dart';
 import 'motion_stage.dart';
 import 'plate_motion.dart';
@@ -34,6 +35,7 @@ final class PlayerStage implements MotionStage {
   late final MotionInputs _plate;
   late final MotionInputs _moko;
   late final MotionInputs _queue;
+  late final MotionInputs _done;
   late final GerakElement<GerakNode> _button;
 
   /// The rest ring's node: its pose's `left` is the share of the rest still to go, 1 to 0.
@@ -60,6 +62,7 @@ final class PlayerStage implements MotionStage {
     _plate = plateWith(scene, calm: reduced);
     _moko = mokoWith(scene, calm: reduced);
     _queue = queueWith(scene, cards: cards, calm: reduced);
+    _done = doneWith(scene, calm: reduced);
     _button = engine.element(node('done button'), const {'scale': 1})
       ..lane('press', mode: LaneMode.add, order: 1);
     _clock = engine.element(node('set time'), const {'ms': 0, 'opacity': 0});
@@ -146,6 +149,14 @@ final class PlayerStage implements MotionStage {
       }
     }
     placeQueue(session);
+  }
+
+  /// The workout is over: the Done screen plays, Moko's bar filling from [from] to [to] (in
+  /// levels), and Moko cheers once its last set is down, and again on a new level.
+  void showDone(double from, double to) {
+    _done['show']!(from, to);
+    _whenSetDone(() => _moko['cheer']!());
+    if (to.floor() > from.floor()) _moko['cheer']!(levelAt);
   }
 
   /// Puts each queue card at its place round the playing exercise, less [browse] cards.

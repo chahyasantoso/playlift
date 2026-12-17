@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../look/look.dart';
 import '../motion/moko_motion.dart';
 import '../state/library_controller.dart';
+import '../state/moko_growth.dart';
 import 'parts/cover_flow.dart';
 import '../motion/trip_stage.dart';
 import 'parts/moko_view.dart';
@@ -119,6 +120,7 @@ class _MokoStage extends StatelessWidget {
               ),
             ),
           ),
+          const Positioned(bottom: 6, right: 28, child: _Level()),
           Positioned(
             bottom: 10,
             child: Transform.scale(
@@ -132,6 +134,33 @@ class _MokoStage extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Moko's level, beside its stage.
+class _Level extends StatelessWidget {
+  const _Level();
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    final level = context.watch<MokoGrowth>().level;
+    return Container(
+      key: const ValueKey<String>('moko level'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: look.accent,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        look.loud('Lv $level'),
+        style: look.body.copyWith(
+          color: look.onAccent,
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+        ),
       ),
     );
   }

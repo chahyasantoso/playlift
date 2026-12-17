@@ -1,13 +1,16 @@
 import 'dart:math' as math;
 
+import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../domain/session.dart';
 import '../look/look.dart';
 import '../motion/moko_motion.dart';
+import '../motion/player_stage.dart';
 import '../state/player_controller.dart';
 import '../motion/trip_stage.dart';
+import 'done_panel.dart';
 import 'parts/moko_view.dart';
 import 'parts/plate.dart';
 import 'parts/rolling_count.dart';
@@ -18,13 +21,18 @@ import 'queue_sheet.dart';
 
 /// Now playing: the workout's plate with Moko lifting in front of it, the playing exercise with
 /// its sets and the workout's count so far, the Done button with − and + and its rest ring, and
-/// what's up next, which opens the queue.
+/// what's up next, which opens the queue. When the workout ends, Done plays here: confetti bursts
+/// from the plate and the controls give way to the workout's stats and Moko's level.
 class NowPlayingScreen extends StatelessWidget {
   const NowPlayingScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final look = Look.of(context);
+    final finished = context.select<PlayerController, bool>(
+      (player) => player.session.phase == Phase.finished,
+    );
+    final calm = context.read<PlayerStage>().reduced;
     // Material gives the text its look's default style (and no debug underline).
     return Material(
       color: look.page,
@@ -41,15 +49,45 @@ class NowPlayingScreen extends StatelessWidget {
                 ),
                 const _Exercise(),
                 const SizedBox(height: 8),
-                const SetControls(),
-                const SizedBox(height: 2),
-                const _UpNext(),
+                _Bottom(finished: finished),
               ],
             ),
           ),
+          if (finished && !calm) const Positioned.fill(child: Confetti()),
           const Positioned.fill(child: QueueSheet()),
         ],
       ),
+    );
+  }
+}
+
+/// The controls and what's up next; once the workout is over they sink away and the Done panel
+/// rises in their place.
+class _Bottom extends StatelessWidget {
+  final bool finished;
+
+  const _Bottom({required this.finished});
+
+  @override
+  Widget build(BuildContext context) {
+    final stage = context.read<PlayerStage>();
+    return Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.bottomCenter,
+      children: [
+        IgnorePointer(
+          ignoring: finished,
+          child: Moved(
+            node: stage.node('play parts'),
+            child: const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [SetControls(), SizedBox(height: 2), _UpNext()],
+            ),
+          ),
+        ),
+        if (finished)
+          const Positioned(left: 0, right: 0, bottom: 0, child: DonePanel()),
+      ],
     );
   }
 }
@@ -132,10 +170,18 @@ class _Stage extends StatelessWidget {
       size.width - 72,
       size.height - mokoHeight * mokoScale * 0.5,
     );
+    final finished = context.select<PlayerController, bool>(
+      (player) => player.session.phase == Phase.finished,
+    );
     return Stack(
       alignment: Alignment.topCenter,
       children: [
         Positioned(top: 6, child: Plate(size: plate)),
+        if (finished)
+          Positioned(
+            bottom: -40 * mokoScale,
+            child: MokoGlow(size: 240 * mokoScale),
+          ),
         Positioned(
           bottom: 0,
           child: Transform.scale(
@@ -200,11 +246,15 @@ class _Exercise extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             const _SoFar(),
-          ] else
+          ] else ...[
+            // As tall as the two lines it replaces, so the plate and title above stay put.
             Text(
-              '${session.totals.reps} reps in ${session.totals.sets} sets',
+              look.loud('${session.workout.title} finished'),
               style: look.body.copyWith(color: look.dim),
             ),
+            const SizedBox(height: 2),
+            Text(' ', style: look.body.copyWith(fontSize: 12)),
+          ],
         ],
       ),
     );
