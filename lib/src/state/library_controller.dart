@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -183,6 +184,9 @@ class LibraryController extends ChangeNotifier {
   /// The editor covers the Library meanwhile, so the shelf is laid out again at once, and the
   /// cover flies home to the front of a drum that stands still.
   void added(Workout workout, {double after = 0}) {
+    // A new workout may take a deleted one's cover, which is still faded out.
+    _forget();
+    stage.gone(coverOf(workout.id), false, now: true);
     _shelf = _shelf.add(workout.id, spare: !store.full);
     _spin = _shelf.focus.toDouble();
     _placeAll(at: true);
@@ -207,6 +211,71 @@ class LibraryController extends ChangeNotifier {
       notifyListeners();
     }
     stage.cheer(after);
+  }
+
+  /// How long the Undo for a deleted workout stays up, in ms.
+  static const undoMs = 5000;
+
+  /// The workout just deleted and the place it had, while Undo can still bring it back.
+  ({Workout workout, int place})? _deleted;
+  Timer? _undoTimer;
+
+  /// The workout just deleted, while Undo can still bring it back.
+  Workout? get deleted => _deleted?.workout;
+
+  /// The held workout is deleted: its cover falls off the drum and fades, the others close the
+  /// gap, and Undo shows for a few seconds. Its past sessions stay in Recently played.
+  void delete() {
+    final id = _shelf.held;
+    if (id == null) return;
+    final workout = store.workout(id);
+    final place = _shelf.placeOf(id);
+    final cover = coverOf(id);
+    _shelf = _shelf.drop();
+    store.remove(id);
+    _shelf = _shelf.remove(id, spare: !store.full);
+    stage
+      ..lift(cover, false)
+      ..gone(cover, true);
+    _settle();
+    _deleted = (workout: workout, place: place);
+    _undoTimer?.cancel();
+    _undoTimer = Timer(const Duration(milliseconds: undoMs), _forget);
+    stage.undoShown(true);
+    notifyListeners();
+  }
+
+  /// Undo: the workout just deleted comes back to its place, at the front, rising onto the drum
+  /// as the others make room.
+  void undo() {
+    final deleted = _deleted;
+    if (deleted == null || !store.isRemoved(deleted.workout.id)) return;
+    final id = deleted.workout.id;
+    store.restore(id, deleted.place);
+    _shelf = _shelf.restore(id, deleted.place, spare: !store.full);
+    _spin = _shelf.focus.toDouble();
+    stage.put(coverOf(id), 0);
+    _forget();
+    _settle();
+    stage
+      ..gone(coverOf(id), false)
+      ..cheer(150);
+    notifyListeners();
+  }
+
+  void _forget() {
+    _undoTimer?.cancel();
+    _undoTimer = null;
+    if (_deleted == null) return;
+    _deleted = null;
+    stage.undoShown(false);
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _undoTimer?.cancel();
+    super.dispose();
   }
 
   /// The held cover is put down where it is.
@@ -260,7 +329,8 @@ class LibraryController extends ChangeNotifier {
 
   /// Puts every cover at its place on the shelf less the spin, the blank cover last; without a
   /// spare place it stands far round the drum, out of sight.
-  /// With [at], each is put there at once, unseen.
+  /// With [at], each is put there at once, unseen. A deleted workout's cover stays where it fell,
+  /// faded out.
   void _placeAll({bool at = false}) {
     final put = at ? stage.put : stage.place;
     for (final (place, id) in _shelf.order.indexed) {

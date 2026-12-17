@@ -32,6 +32,7 @@ dependencies:
   # The bent covers' mesh math; already locked as a dependency of Flutter.
   shared_preferences: ^2.5.6
   vector_math: ^2.1.4
+  audioplayers: ^6.8.1
 
 dev_dependencies:
   flutter_test:
@@ -46,6 +47,8 @@ flutter:
       fonts:
         - asset: assets/fonts/Anton-Regular.ttf
   assets:
+    # The plate's two clicks (tool/sound/click.py).
+    - assets/sounds/
     # Moko at each stage: the 3D models, and the 2.5D parts and turn frames (tool/moko/).
     - assets/moko/
     - assets/moko/stage1/

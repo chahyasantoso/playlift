@@ -51,6 +51,11 @@ Read this first, then PLAN.md. Update this file at the end of every milestone.
   reduced motion fades out on its own `fade` lane on both its nodes, moves while unseen, then
   fades back in: the scene check reads each node's own opacity, not its parent's. 77 tests pass,
   analyze clean, Done reel 40 s, Library reel 26 s. The user said yes on Dec 17 ("Push it"); committed and pushed.
+- Milestone 8, polish: built Dec 17 after "Start milestone 8" (PLAN.md, "As built" under
+  Polish). Haptics and the plate click (`Feel`, saved under `playlift.feel` with whether the guide
+  was seen), the first-run guide (tests pass `Feel(guided: true)` by default so older walks never
+  see it), and deleting a workout with Undo. Guide and delete reels added. 90 tests pass, analyze
+  clean. The user said yes on Dec 17 ("Push it"); committed and pushed.
 - Each stage stops its own FrameClock in dispose before closing its writer, or a popped route's
   still-moving Moko writes after dispose. The hidden live covers sit 4000 px off screen so their
   text never lies under moving letters (the scene check counts it).

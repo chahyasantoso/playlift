@@ -56,9 +56,17 @@ final class LibraryStage implements MotionStage {
           editShown,
           time: engine.smooth(_edit, stiffness: 300, damping: 22),
         );
+    engine
+        .element(node('undo bar'), undoBarShown(0))
+        .run(
+          onValue,
+          (double t) => undoBarShown(t, calm: reduced),
+          time: engine.smooth(_undo, stiffness: 260, damping: 24),
+        );
   }
 
   late final _edit = engine.value(0);
+  late final _undo = engine.value(0);
 
   /// The held cover's Edit button rises into view, or sinks away.
   void edit(bool shown) => _edit.set(shown ? 1 : 0);
@@ -79,6 +87,13 @@ final class LibraryStage implements MotionStage {
   /// Lifts cover [cover] off the drum to be moved, or sets it back.
   void lift(int cover, bool up) =>
       _shelf['lift']!(cover.toDouble(), up ? 1.0 : 0.0);
+
+  /// Cover [cover] falls off the drum and fades ([out]), or rises back; with [now], at once.
+  void gone(int cover, bool out, {bool now = false}) =>
+      _shelf[now ? 'gone now' : 'gone']!(cover.toDouble(), out ? 1.0 : 0.0);
+
+  /// The bar that offers to bring a deleted workout back rises into view, or sinks away.
+  void undoShown(bool shown) => _undo.set(shown ? 1 : 0);
 
   /// The covers lean round by [degrees] as a swipe pulls them; 0 lets them stand again.
   void lean(double degrees) => _shelf['lean']!(degrees);
@@ -110,6 +125,12 @@ final class LibraryStage implements MotionStage {
     _widgets.dispose();
   }
 }
+
+/// The bar that brings a deleted workout back, risen by [t] (0 below, out of sight; 1 in place).
+Pose undoBarShown(double t, {bool calm = false}) => {
+  'y': calm ? 0 : 30 * (1 - t),
+  'opacity': t.clamp(0, 1),
+};
 
 /// The Edit button over a held cover, risen by [t] (0 sunk out of sight, 1 in place).
 Pose editShown(double t) => {'y': 14 * (1 - t), 'opacity': t.clamp(0, 1)};

@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:gerak/moves.dart';
 import 'package:gerak/tools.dart' show MotionInputs, motionScene;
+import 'package:flutter/widgets.dart' show GlobalKey;
 import 'package:gerak_flutter/gerak_flutter.dart';
 
 import '../domain/session.dart';
 import 'done_motion.dart';
+import 'guide_motion.dart';
 import 'moko_motion.dart';
+import 'moves.dart';
 import 'motion_stage.dart';
 import 'plate_motion.dart';
 import 'queue_motion.dart';
@@ -295,8 +298,98 @@ final class PlayerStage implements MotionStage {
     _rest = null;
   }
 
+  /// The big button's place on screen, for the first-run guide's ghost button over it.
+  final GlobalKey buttonKey = GlobalKey(debugLabel: 'big button');
+
+  Timeline? _guide;
+  Timeline? _guideTimeline;
+  late final _guideShown = engine.value(0);
+  late final GerakElement<GerakNode> _guideLayer =
+      engine.element(node('guide layer'), const {'opacity': 0})..run(
+        onValue,
+        (double t) => {'opacity': t.clamp(0.0, 1.0)},
+        time: engine.smooth(
+          _guideShown,
+          stiffness: reduced ? 420 : 200,
+          damping: reduced ? 42 : 26,
+        ),
+      );
+  bool _guideLifted = false;
+
+  /// Whether the first-run guide is up.
+  bool get guiding => _guide != null;
+
+  /// The first-run guide plays over Now playing, starting [after] ms from now: a ghost finger
+  /// taps a ghost Play and Done over the real button while Moko lifts and puts the bar down, the
+  /// ghost rest ring fills, and the next set autoplays (see `guide_motion.dart`). It then waits
+  /// on its last caption until [closeGuide]. Nothing in the workout changes.
+  void startGuide({double after = 0}) {
+    _guideTimeline?.dispose();
+    _guideLayer; // made the first time it is needed
+    final calm = reduced;
+    double local(double t) => t - after;
+    final guide = createTimeline<GerakNode>(
+      clock: clock,
+      writer: _widgets,
+      ms: after + guideMs,
+      label: (node) => node.name,
+      build: (engine) {
+        engine
+            .element(node('guide caption'), captionPose(0, calm: calm))
+            .run(onValue, (double t) => captionPose(local(t), calm: calm));
+        engine
+            .element(node('guide ghost'), ghostPose(0, calm: calm))
+            .run(onValue, (double t) => ghostPose(local(t), calm: calm));
+        engine
+            .element(node('guide finger'), fingerPose(0, calm: calm))
+            .run(onValue, (double t) => fingerPose(local(t), calm: calm));
+      },
+    );
+    _guide = guide;
+    _guideTimeline = guide;
+    var last = -1.0;
+    guide
+      ..onTime((time) {
+        if (_guide != guide) return;
+        bool crossed(double at) => last < at && time >= at;
+        if (crossed(after)) _guideShown.set(1);
+        if (crossed(after + guideLiftAt)) _guideLift(true);
+        if (crossed(after + guideDownAt)) _guideLift(false);
+        if (crossed(after + guideAutoplayAt)) _guideLift(true);
+        if (crossed(after + guideRestAt)) _guideLift(false);
+        last = time;
+      })
+      ..play();
+  }
+
+  /// The guide goes: it fades out, and Moko puts the bar down if it was lifting.
+  void closeGuide() {
+    if (_guide == null) return;
+    _guideShown.set(0);
+    if (_guideLifted) _guideLift(false);
+    // The timeline stops where it is and stays (until the next guide or the stage goes), so its
+    // nodes hold still under the fade.
+    _guide!.pause();
+    _guide = null;
+  }
+
+  void _guideLift(bool up) {
+    _guideLifted = up;
+    if (up) {
+      _plate['work']!();
+      _moko['work']!();
+      _moko['lift']!();
+    } else {
+      _moko['down']!();
+      _plate['rest']!();
+      _whenSetDone(() => _moko['rest']!());
+      _startSet(reduced ? 200 : downMs);
+    }
+  }
+
   /// Stops the clock first, so nothing still moving writes to the closed writer.
   void dispose() {
+    _guideTimeline?.dispose();
     _endSet();
     _endRest();
     if (_ownClock) clock.stop();

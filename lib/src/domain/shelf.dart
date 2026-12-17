@@ -80,6 +80,30 @@ final class Shelf {
   Shelf add(String id, {required bool spare}) =>
       Shelf(order: [id, ...order.where((o) => o != id)], spare: spare);
 
+  /// Workout [id] taken off the shelf: the next one comes forward to its place (or the one
+  /// before, at the end). [spare] says whether the spare place stays.
+  Shelf remove(String id, {required bool spare}) {
+    if (!order.contains(id)) return this;
+    final left = [...order]..remove(id);
+    final last = left.length - (spare ? 0 : 1);
+    return Shelf(
+      order: left,
+      focus: focus.clamp(0, last < 0 ? 0 : last),
+      spare: spare,
+    );
+  }
+
+  /// Workout [id] put back on the shelf at place [at], at the front.
+  Shelf restore(String id, int at, {required bool spare}) {
+    if (order.contains(id)) return this;
+    final place = at.clamp(0, order.length);
+    return Shelf(
+      order: [...order]..insert(place, id),
+      focus: place,
+      spare: spare,
+    );
+  }
+
   /// The held workout put down where it is.
   Shelf drop() =>
       held == null ? this : Shelf(order: order, focus: focus, spare: spare);

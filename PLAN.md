@@ -400,6 +400,16 @@ fade out and back in at their new place instead of sliding.
   finger taps Play (Moko lifts), then Done (the set logs), then the rest ring fills and autoplays.
   Tapping anywhere skips it. It never shows again (saved), and the menu can replay it.
 
+**As built (Dec 17).** `lib/src/state/feel.dart` holds the haptics and clicks behind `FeelOut`
+(`PhoneFeel` on a phone, `RecordedFeel` in tests); the clicks come from `tool/sound/click.py`
+(`assets/sounds/plate_up.wav`, `plate_down.wav`) and play through `audioplayers` with
+`respectSilence`. The menu on Now playing has "Click sound: On/Off" and "Show how it works". The
+guide is a timeline in `player_stage.dart` with its poses in `guide_motion.dart` and its widgets in
+`ui/guide_layer.dart`; it sits over the real button, found by a key outside the morphing button.
+Delete keeps the workout but marks it removed (`WorkoutStore.remove`/`restore`), so history keeps
+its name, and a new workout reuses a removed cover's place. The cover falls on its own `gone`
+lane: an added lane multiplies scale and opacity, so 1 means unchanged. Undo stays 5 seconds.
+
 ## Proof for every milestone
 
 - **Motion files:** each `lib/src/motion/<file>.dart` passes

@@ -61,7 +61,12 @@ class SetControls extends StatelessWidget {
               label: resting ? '10 seconds less rest' : 'One rep fewer',
             ),
             const SizedBox(width: 14),
-            const _BigButton(),
+            // Keyed outside the button, so the guide finds its centre without a key that moves
+            // between the button's faces.
+            KeyedSubtree(
+              key: context.read<PlayerStage>().buttonKey,
+              child: const _BigButton(),
+            ),
             const SizedBox(width: 14),
             _Nudge(
               by: 1,
@@ -388,7 +393,7 @@ class _BigButton extends StatelessWidget {
               child: Moved(
                 node: stage.ring,
                 builder: (context, pose, _) => CustomPaint(
-                  painter: _RingPainter(left: pose['left'] ?? 1, look: look),
+                  painter: RestRingPainter(left: pose['left'] ?? 1, look: look),
                 ),
               ),
             ),
@@ -439,11 +444,12 @@ class _RestLeft extends StatelessWidget {
 
 /// The rest ring: its track, the part of the rest still to go from the top round clockwise, and
 /// a knob at its end to drag.
-class _RingPainter extends CustomPainter {
+/// The rest ring: the track, and the arc of rest [left], clockwise from the top.
+class RestRingPainter extends CustomPainter {
   final double left;
   final Look look;
 
-  _RingPainter({required this.left, required this.look});
+  RestRingPainter({required this.left, required this.look});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -477,5 +483,6 @@ class _RingPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RingPainter old) => old.left != left || old.look != look;
+  bool shouldRepaint(RestRingPainter old) =>
+      old.left != left || old.look != look;
 }

@@ -147,6 +147,10 @@ final reelWalk = SceneScript.parse('''{"steps": [
 /// it is open (its scrim fades the player, which the overlap check does not see), and Moko
 /// stands in front of the plate's lower edge, its label among it, on purpose.
 const playOverlap = {
+  'guide layer',
+  'guide caption',
+  'guide ghost',
+  'guide finger',
   'queue scrim',
   'queue sheet',
   'queue card 0',

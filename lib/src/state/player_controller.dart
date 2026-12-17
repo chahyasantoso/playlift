@@ -6,6 +6,7 @@ import '../domain/workout.dart';
 import '../domain/moko_stage.dart';
 import '../motion/player_stage.dart';
 import '../ui/moko/moko_art.dart';
+import 'feel.dart';
 import 'history_store.dart';
 import 'moko_growth.dart';
 import 'workout_store.dart';
@@ -42,18 +43,27 @@ class PlayerController extends ChangeNotifier {
   /// The exercises whose best set the finished workout beat; empty until it is finished.
   List<NewBest> beaten = const [];
 
+  /// The phone's buzz and the plate's click on Play, Done, autoplay and − / +.
+  final Feel? feel;
+
   PlayerController({
     required this.stage,
     required Workout workout,
     MokoGrowth? growth,
     this.history,
     this.store,
+    this.feel,
   }) : _session = Session.start(workout),
        growth = growth ?? MokoGrowth(),
        faces = [workout.exercises.first.id] {
     stage
       ..onRestOver = (() => send(RestOver(stage.now)))
       ..placeQueue(_session);
+    // The first time Now playing opens, the guide shows how Play and Done work, once the cover
+    // has landed on the plate.
+    if (feel != null && !feel!.guided && _session.phase != Phase.finished) {
+      stage.startGuide(after: guideDelayMs);
+    }
   }
 
   Session get session => _session;
@@ -70,12 +80,56 @@ class PlayerController extends ChangeNotifier {
       if (effect is Switched) faces.add(effect.to);
       if (effect is Started || effect is Logged) _startedAt ??= stage.now;
     }
+    _cue(event, effects);
     stage.apply(next, effects);
     if (effects.any((e) => e is Finished)) _finish();
     notifyListeners();
   }
 
+  /// The phone answers what [event] did: a buzz (and a click) as a set starts or ends, a tick as
+  /// − or + changes it.
+  void _cue(SessionEvent event, List<SessionEffect> effects) {
+    final feel = this.feel;
+    if (feel == null) return;
+    for (final effect in effects) {
+      switch (effect) {
+        case Started() when event is Played:
+          feel.cue(Cue.play);
+        case Started() when event is RestOver:
+          feel.cue(Cue.autoplay);
+        case Logged():
+          feel.cue(Cue.done);
+        case Planned() || RestChanged()
+            when event is RepsNudged || event is RestNudged:
+          feel.cue(Cue.nudge);
+        default:
+          break;
+      }
+    }
+  }
+
   /// Play was pressed: the exercise's first set starts, and later sets autoplay after each rest.
+  /// How long after Now playing opens the first-run guide starts, in ms.
+  static const guideDelayMs = 1200.0;
+
+  /// Whether the first-run guide is up.
+  bool get guiding => stage.guiding;
+
+  /// Plays the first-run guide again (from the menu).
+  void showGuide() {
+    if (_session.phase == Phase.finished) return;
+    stage.startGuide(after: 200);
+    notifyListeners();
+  }
+
+  /// Closes the guide (any tap while it shows), and remembers that it was seen.
+  void closeGuide() {
+    if (!stage.guiding) return;
+    stage.closeGuide();
+    feel?.markGuided();
+    notifyListeners();
+  }
+
   void play() {
     stage.press();
     send(Played(stage.now));

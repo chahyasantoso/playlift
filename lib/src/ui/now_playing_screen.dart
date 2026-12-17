@@ -9,10 +9,12 @@ import '../domain/session.dart';
 import '../look/look.dart';
 import '../motion/moko_motion.dart';
 import '../motion/player_stage.dart';
+import '../state/feel.dart';
 import '../state/moko_growth.dart';
 import '../state/player_controller.dart';
 import '../motion/trip_stage.dart';
 import 'done_panel.dart';
+import 'guide_layer.dart';
 import 'moko/moko_evolve.dart';
 import 'parts/plate.dart';
 import 'parts/rolling_count.dart';
@@ -56,6 +58,7 @@ class NowPlayingScreen extends StatelessWidget {
             ),
           ),
           if (finished && !calm) const Positioned.fill(child: Confetti()),
+          const Positioned.fill(child: GuideLayer()),
           const Positioned.fill(child: QueueSheet()),
         ],
       ),
@@ -102,6 +105,7 @@ class _TopBar extends StatelessWidget {
     final look = Look.of(context);
     final player = context.read<PlayerController>();
     final looks = context.read<LookChoice>();
+    final feel = context.read<Feel>();
     final back = Navigator.of(context).canPop();
     return Padding(
       padding: EdgeInsets.fromLTRB(back ? 4 : 20, 6, 6, 0),
@@ -136,6 +140,8 @@ class _TopBar extends StatelessWidget {
             onSelected: (choice) => switch (choice) {
               'look' => looks.next(),
               'end' => player.send(const EndPressed()),
+              'sound' => feel.sound = !feel.sound,
+              'guide' => player.showGuide(),
               _ => null,
             },
             itemBuilder: (context) => [
@@ -145,6 +151,16 @@ class _TopBar extends StatelessWidget {
                 child: Text(
                   'Look: ${looks.looks[(looks.looks.indexOf(look) + 1) % looks.looks.length].name}',
                 ),
+              ),
+              PopupMenuItem(
+                key: const ValueKey<String>('menu sound'),
+                value: 'sound',
+                child: Text('Click sound: ${feel.sound ? 'On' : 'Off'}'),
+              ),
+              const PopupMenuItem(
+                key: ValueKey<String>('menu guide'),
+                value: 'guide',
+                child: Text('Show how it works'),
               ),
               const PopupMenuItem(
                 key: ValueKey<String>('menu end'),

@@ -13,6 +13,7 @@ import 'src/motion/motion_stage.dart';
 import 'src/motion/player_stage.dart';
 import 'src/motion/trip_stage.dart';
 import 'src/motion/trip_motion.dart';
+import 'src/state/feel.dart';
 import 'src/state/editor_controller.dart';
 import 'src/state/library_controller.dart';
 import 'src/state/history_store.dart';
@@ -51,6 +52,10 @@ class PlayliftApp extends StatefulWidget {
   /// The finished sessions and best sets, kept between runs; null starts with none each time.
   final HistoryStore? history;
 
+  /// The phone's buzz and the plate's click, and the first-run guide's mark; null starts with the
+  /// sound on, nothing felt (a recorder) and the guide unseen.
+  final Feel? feel;
+
   const PlayliftApp({
     super.key,
     this.clock,
@@ -60,6 +65,7 @@ class PlayliftApp extends StatefulWidget {
     this.store,
     this.growth,
     this.history,
+    this.feel,
   });
 
   @override
@@ -72,6 +78,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
   late final WorkoutStore _store = widget.store ?? WorkoutStore();
   late final MokoGrowth _growth = widget.growth ?? MokoGrowth();
   late final HistoryStore _history = widget.history ?? HistoryStore();
+  late final Feel _feel = widget.feel ?? Feel(guided: true);
 
   /// The trip between the Library and Now playing; made with the first build, where the phone's
   /// reduced motion setting can be read.
@@ -98,6 +105,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
       ChangeNotifierProvider<MokoGrowth>.value(value: _growth),
       ChangeNotifierProvider<WorkoutStore>.value(value: _store),
       ChangeNotifierProvider<HistoryStore>.value(value: _history),
+      ChangeNotifierProvider<Feel>.value(value: _feel),
     ],
     child: Builder(
       builder: (context) {
@@ -271,6 +279,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
               growth: context.read<MokoGrowth>(),
               history: _history,
               store: _store,
+              feel: _feel,
             ),
           ),
         ],

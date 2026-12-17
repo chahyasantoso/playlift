@@ -53,6 +53,8 @@ MotionInputs shelf<N>(MotionScene<N> scene) => shelfWith(scene, covers: 5);
 ///   Turning the drum sets every cover's place; moving a held cover changes only the covers that
 ///   swap, so they glide past each other.
 /// - `lift(cover, share)`: cover [cover] lifted off the drum to be moved, 1, or set back, 0.
+/// - `gone(cover, share)`: cover [cover] falls off the drum and fades, 1, or rises back, 0;
+///   `gone now(cover, share)` sets it at once, unseen.
 /// - `lean(degrees)`: every cover leans round by that many degrees, as a swipe's speed pulls them;
 ///   it springs there, and back when set to 0.
 ///
@@ -69,6 +71,7 @@ MotionInputs shelfWith<N>(
 
   final places = [for (var i = 0; i < covers; i++) engine.value(i.toDouble())];
   final lifts = [for (var i = 0; i < covers; i++) engine.value(0)];
+  final gones = [for (var i = 0; i < covers; i++) engine.value(0)];
   final lean = engine.value(0);
   final leaned = engine.smooth(lean, stiffness: 120, damping: 14);
   for (var i = 0; i < covers; i++) {
@@ -79,6 +82,7 @@ MotionInputs shelfWith<N>(
           )
           ..lane('lift', mode: LaneMode.add, order: 1)
           ..lane('lean', mode: LaneMode.add, order: 2)
+          ..lane('gone', mode: LaneMode.add, order: 3)
           ..run(
             onValue,
             (double s) => coverPose(s, calm: calm),
@@ -99,6 +103,23 @@ MotionInputs shelfWith<N>(
               stiffness: stiff(260),
               damping: firm(18),
             ),
+          )
+          ..run(
+            onValue,
+            // Scale and opacity multiply in an added lane, so 1 leaves the cover as it is.
+            (double t) => calm
+                ? {'opacity': (1 - t).clamp(0.0, 1.0)}
+                : {
+                    'y': 120 * t,
+                    'scale': 1 - 0.18 * t,
+                    'opacity': (1 - 1.2 * t).clamp(0.0, 1.0),
+                  },
+            lane: 'gone',
+            time: engine.smooth(
+              gones[i],
+              stiffness: stiff(150),
+              damping: firm(22),
+            ),
           );
     if (!calm) {
       cover.run(
@@ -115,6 +136,9 @@ MotionInputs shelfWith<N>(
     // Puts a cover at its place at once, unseen: under the editor, as a new workout is saved.
     'put': (double cover, double s) => places[cover.round()].set(s, jump: true),
     'lift': (double cover, double share) => lifts[cover.round()].set(share),
+    'gone': (double cover, double share) => gones[cover.round()].set(share),
+    'gone now': (double cover, double share) =>
+        gones[cover.round()].set(share, jump: true),
     'lean': (double degrees) => lean.set(calm ? 0 : degrees.clamp(-16, 16)),
   };
 }

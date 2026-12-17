@@ -49,10 +49,15 @@ final class MemorySaver implements WorkoutSaver {
 ///
 /// A workout keeps its place in [workouts] for good (a new one goes at the end), so its place is
 /// also its cover's on the Library's drum; [order] is the shelf's order, which the user changes.
+/// A deleted workout leaves [order] but keeps its place, so it can be brought back; a new workout
+/// takes a deleted one's place only once every place is taken.
 class WorkoutStore extends ChangeNotifier {
   final WorkoutSaver saver;
   final List<Workout> _workouts;
   List<String> _order;
+
+  /// The workouts deleted from the Library: off the shelf, kept until their place is needed.
+  final Set<String> _removed;
 
   /// Each exercise's rest, in seconds, as it was last changed during a workout.
   final Map<String, int> _rests;
@@ -64,9 +69,14 @@ class WorkoutStore extends ChangeNotifier {
     List<Workout> workouts = library,
     List<String>? order,
     Map<String, int> rests = const {},
+    Set<String> removed = const {},
   }) : saver = saver ?? MemorySaver(),
        _workouts = [...workouts],
-       _order = order ?? [for (final w in workouts) w.id],
+       _removed = {...removed},
+       _order = [
+         for (final id in order ?? [for (final w in workouts) w.id])
+           if (!removed.contains(id)) id,
+       ],
        _rests = {...rests};
 
   /// The store [saver] wrote last, or the made-up library on a first run or when what was written
@@ -89,7 +99,15 @@ class WorkoutStore extends ChangeNotifier {
       'order': final List<Object?> order,
     }) {
       final all = [for (final w in workouts) Workout.fromJson(w)];
-      final ids = {for (final w in all) w.id};
+      final removed = {
+        if (raw['removed'] case final List<Object?> gone)
+          for (final id in gone)
+            if (id is String) id,
+      };
+      final ids = {
+        for (final w in all)
+          if (!removed.contains(w.id)) w.id,
+      };
       final kept = [
         for (final id in order)
           if (id is String && ids.contains(id)) id,
@@ -100,6 +118,7 @@ class WorkoutStore extends ChangeNotifier {
         saver: saver,
         workouts: all,
         order: shown,
+        removed: removed,
         rests: {
           if (raw['rests'] case final Map<String, Object?> rests)
             for (final MapEntry(:key, :value) in rests.entries)
@@ -117,7 +136,10 @@ class WorkoutStore extends ChangeNotifier {
   List<String> get order => List.unmodifiable(_order);
 
   /// Whether the Library holds as many workouts as it can.
-  bool get full => _workouts.length >= maxWorkouts;
+  bool get full => _workouts.length - _removed.length >= maxWorkouts;
+
+  /// Whether workout [id] was deleted.
+  bool isRemoved(String id) => _removed.contains(id);
 
   Workout workout(String id) => _workouts.firstWhere((w) => w.id == id);
 
@@ -141,9 +163,31 @@ class WorkoutStore extends ChangeNotifier {
       _workouts[at] = workout;
     } else {
       if (full) return;
-      _workouts.add(workout);
+      if (_workouts.length >= maxWorkouts) {
+        // Every place is taken: the new workout takes the first deleted one's for good.
+        final slot = _workouts.indexWhere((w) => _removed.contains(w.id));
+        _removed.remove(_workouts[slot].id);
+        _workouts[slot] = workout;
+      } else {
+        _workouts.add(workout);
+      }
       _order = [workout.id, ..._order];
     }
+    _changed();
+  }
+
+  /// Workout [id] is deleted: it leaves the shelf. Its past sessions stay in the history.
+  void remove(String id) {
+    if (!_order.contains(id)) return;
+    _removed.add(id);
+    _order = [..._order]..remove(id);
+    _changed();
+  }
+
+  /// Deleted workout [id] comes back, at place [at] on the shelf.
+  void restore(String id, int at) {
+    if (!_removed.remove(id)) return;
+    _order = [..._order]..insert(at.clamp(0, _order.length), id);
     _changed();
   }
 
@@ -191,6 +235,7 @@ class WorkoutStore extends ChangeNotifier {
     'version': 1,
     'workouts': [for (final w in _workouts) w.toJson()],
     'order': _order,
+    'removed': [..._removed],
     'rests': _rests,
   });
 

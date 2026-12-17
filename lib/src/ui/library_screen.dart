@@ -64,6 +64,12 @@ class LibraryScreen extends StatelessWidget {
               ],
             ),
           ),
+          const Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: SafeArea(top: false, child: _UndoBar()),
+          ),
           const Positioned.fill(child: RecentSheet()),
         ],
       ),
@@ -192,38 +198,129 @@ class _Level extends StatelessWidget {
 
 /// Edit, over the lifted cover: it opens that workout in the editor. It pops up while a cover is
 /// held, and sinks away when it is put down.
-class _EditButton extends StatelessWidget {
+/// Over a held cover: Edit, and Delete, which asks once ("Delete it?") before it deletes.
+class _EditButton extends StatefulWidget {
   const _EditButton();
+
+  @override
+  State<_EditButton> createState() => _EditButtonState();
+}
+
+class _EditButtonState extends State<_EditButton> {
+  /// Whether Delete was tapped once and now asks to be sure.
+  bool _asking = false;
 
   @override
   Widget build(BuildContext context) {
     final look = Look.of(context);
     final library = context.watch<LibraryController>();
     final shown = library.holding;
-    // The button rises and fades on its own node, as the stage moves it.
+    if (!shown) _asking = false;
+    final style = look.body.copyWith(fontWeight: FontWeight.w800);
+    // The buttons rise and fade on their own node, as the stage moves it.
     return Moved(
       node: library.stage.node('edit button'),
       child: IgnorePointer(
         ignoring: !shown,
         child: Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: TextButton.icon(
-            key: const ValueKey<String>('edit workout'),
-            onPressed: library.edit,
-            style: TextButton.styleFrom(
-              backgroundColor: look.accent,
-              foregroundColor: look.onAccent,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              minimumSize: const Size(48, 40),
-            ),
-            icon: const Icon(Icons.edit, size: 16),
-            label: Text(
-              look.loud('Edit'),
-              style: look.body.copyWith(
-                color: look.onAccent,
-                fontWeight: FontWeight.w800,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextButton.icon(
+                key: const ValueKey<String>('edit workout'),
+                onPressed: library.edit,
+                style: TextButton.styleFrom(
+                  backgroundColor: look.accent,
+                  foregroundColor: look.onAccent,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  minimumSize: const Size(48, 40),
+                ),
+                icon: const Icon(Icons.edit, size: 16),
+                label: Text(
+                  look.loud('Edit'),
+                  style: style.copyWith(color: look.onAccent),
+                ),
               ),
-            ),
+              const SizedBox(width: 8),
+              TextButton.icon(
+                key: ValueKey<String>(
+                  _asking ? 'confirm delete' : 'delete workout',
+                ),
+                onPressed: () {
+                  if (_asking) {
+                    _asking = false;
+                    library.delete();
+                  } else {
+                    setState(() => _asking = true);
+                  }
+                },
+                style: TextButton.styleFrom(
+                  backgroundColor: _asking ? look.ink : look.surface,
+                  foregroundColor: _asking ? look.page : look.ink,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  minimumSize: const Size(48, 40),
+                ),
+                icon: const Icon(Icons.delete_outline, size: 16),
+                label: Text(
+                  look.loud(_asking ? 'Delete it?' : 'Delete'),
+                  style: style.copyWith(color: _asking ? look.page : look.ink),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// After a workout is deleted: its name and Undo, for a few seconds, along the bottom.
+class _UndoBar extends StatelessWidget {
+  const _UndoBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    final library = context.watch<LibraryController>();
+    final deleted = library.deleted;
+    return Moved(
+      node: library.stage.node('undo bar'),
+      child: IgnorePointer(
+        ignoring: deleted == null,
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          padding: const EdgeInsets.fromLTRB(18, 6, 6, 6),
+          decoration: BoxDecoration(
+            color: look.ink,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  deleted == null ? '' : 'Deleted ${deleted.title}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: look.body.copyWith(
+                    color: look.page,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              TextButton(
+                key: const ValueKey<String>('undo delete'),
+                onPressed: library.undo,
+                style: TextButton.styleFrom(foregroundColor: look.accent),
+                child: Text(
+                  look.loud('Undo'),
+                  style: look.body.copyWith(
+                    color: look.accent,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -248,7 +345,7 @@ class _FrontTitle extends StatelessWidget {
       null => 'An empty album',
     };
     final hint = library.holding
-        ? 'Drag to move it · tap Edit to change it'
+        ? 'Drag to move it · or edit or delete it'
         : front == null
         ? 'Tap the cover to make a workout'
         : 'Tap the cover to play · hold it to move or edit it';
