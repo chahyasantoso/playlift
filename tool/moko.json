@@ -1,0 +1,209 @@
+{
+ "bursts": [
+  [
+   {
+    "call": "rep"
+   }
+  ],
+  [
+   {
+    "call": "rep"
+   },
+   {
+    "call": "rep",
+    "after": 150
+   },
+   {
+    "call": "rep",
+    "after": 200
+   }
+  ],
+  [
+   {
+    "call": "rest"
+   }
+  ],
+  [
+   {
+    "call": "rest"
+   },
+   {
+    "call": "work",
+    "after": 900
+   },
+   {
+    "call": "rep",
+    "after": 100
+   }
+  ],
+  [
+   {
+    "call": "cheer"
+   }
+  ],
+  [
+   {
+    "call": "rep"
+   },
+   {
+    "call": "cheer",
+    "after": 300
+   },
+   {
+    "call": "rest",
+    "after": 200
+   }
+  ],
+  [
+   {
+    "call": "work"
+   },
+   {
+    "call": "set",
+    "args": [
+     12
+    ],
+    "after": 500
+   }
+  ],
+  [
+   {
+    "call": "work"
+   },
+   {
+    "call": "set",
+    "args": [
+     12
+    ],
+    "after": 500
+   },
+   {
+    "call": "cheer",
+    "after": 3600
+   },
+   {
+    "call": "rest",
+    "after": 50
+   }
+  ],
+  [
+   {
+    "call": "work"
+   },
+   {
+    "call": "set",
+    "args": [
+     3
+    ],
+    "after": 500
+   },
+   {
+    "call": "rest",
+    "after": 1800
+   },
+   {
+    "call": "work",
+    "after": 2200
+   },
+   {
+    "call": "set",
+    "args": [
+     40
+    ],
+    "after": 100
+   }
+  ],
+  [
+   {
+    "call": "work"
+   },
+   {
+    "call": "set",
+    "args": [
+     12
+    ],
+    "after": 500
+   },
+   {
+    "call": "work",
+    "after": 900
+   },
+   {
+    "call": "set",
+    "args": [
+     12
+    ],
+    "after": 300
+   }
+  ],
+  [
+   {
+    "call": "work"
+   },
+   {
+    "call": "lift",
+    "after": 300
+   },
+   {
+    "call": "down",
+    "after": 5000
+   },
+   {
+    "call": "cheer",
+    "after": 420
+   },
+   {
+    "call": "rest",
+    "after": 50
+   }
+  ],
+  [
+   {
+    "call": "work"
+   },
+   {
+    "call": "lift",
+    "after": 300
+   },
+   {
+    "call": "down",
+    "after": 700
+   },
+   {
+    "call": "rest",
+    "after": 420
+   }
+  ],
+  [
+   {
+    "call": "lift"
+   },
+   {
+    "call": "rest",
+    "after": 2300
+   },
+   {
+    "call": "work",
+    "after": 1500
+   },
+   {
+    "call": "lift",
+    "after": 100
+   }
+  ],
+  [
+   {
+    "call": "lift"
+   },
+   {
+    "call": "down",
+    "after": 1100
+   },
+   {
+    "call": "lift",
+    "after": 600
+   }
+  ]
+ ],
+ "settle": 5000
+}

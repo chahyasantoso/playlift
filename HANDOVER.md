@@ -6,7 +6,17 @@ Read this first, then PLAN.md. Update this file at the end of every milestone.
 
 - Done: the private repo, PLAN.md, this file, the README. The user agreed the plan on Dec 17
   ("push the plan and start").
-- Next: milestone 1, Now playing (see PLAN.md, "Milestones"). In progress.
+- Milestone 1, Now playing: rebuilt on Dec 17 around the user's routine, then again the same
+  day with Play and autoplay at their ask (PLAN.md, "How one exercise plays"): one big button
+  that is Play, then Done with − and +, then the rest ring; the next set autoplays after each
+  rest; each set's time is kept; Undo takes back a Play or a set; Log 12 under Play logs a set
+  done already. The user said yes on Dec 17 ("push and start library"). Plate, Moko, queue motion pass
+  `gerak_flutter:check`; the scene check is clean on the regular phone in both looks and with
+  reduced motion (the user asked for one phone size on Dec 17; `phones` keeps all three); the
+  reel (58 s) renders the same twice. 25 tests pass, analyze clean. Committed and pushed to main.
+- Milestone 2, Library: started Dec 17. Stop with its reel and sheets for the user's yes.
+- Known: in Gallery the queue's "Playing" label is lime on white (low contrast); the queue's
+  done cards could read more clearly as done.
 
 ## How the user works
 
@@ -27,7 +37,9 @@ flutter pub get
 flutter run                     # Android phone, or -d windows for the 412x892 window
 flutter test                    # unit, widget, scene check and reel tests
 flutter analyze
-dart run gerak_flutter:check lib/src/motion/<file>.dart tool/<file>.json --name <fn> --text
+dart run gerak_flutter:check lib/src/motion/<file>.dart tool/<file>.json --name <entry> --text
+# entries: plate, moko, queue (the *With functions take options the CLI can't pass)
+flutter test --dart-define=SHEETS=true # contact sheets into build/sheets/
 flutter test --dart-define=REEL=true   # 30 fps reels into build/reel/
 ```
 
@@ -43,8 +55,12 @@ dependency_overrides:
 
 ## Notes for the next session
 
-- gerak-flutter is a git dependency on `main` (merged shop work, `9c5e246` when the plan was
-  agreed); `pubspec.lock` records the exact commit.
+- gerak-flutter is a git dependency pinned to `9c5e246` (newest `main`, shop work merged). Pub
+  needs the same commit on both entries, so change both to update.
+- The look is modular (PLAN.md, "Looks"): screens read `Look.of(context)`, motion never does.
+  The user asked for this on Dec 17 so they can keep exploring the look.
+- Tests run through the Very Good CLI test tool in this environment; a hook blocks
+  `flutter test` and `flutter create` in the shell.
 - The shop example (`packages/gerak_flutter/examples/shop` on `main`) is the model for
   structure, test helpers (`test/support/shop_tests.dart`: the three phones, `checkScene` walks,
   `expectTripReel`) and the rolling digits (`ui/parts/rolling_price.dart`).
@@ -53,3 +69,17 @@ dependency_overrides:
 - The cloud has no GPU, so nothing drawn by flutter_scene shows in cloud checks. That is why Moko
   starts as a widget creature on a 2D rig (PLAN.md, "The creature in the prototype").
 - Flutter is not installed in a fresh cloud container; install it before milestone 1.
+- Moko's arms are two-bone IK and nearly straight at the bottom of a rep, where small moves
+  twist the elbows. `barLow` 36 and `barHigh` 8 keep the arms clear of both ends, so the quick
+  set (`set(reps)`) checks clean; don't widen them without rerunning the Moko check.
+- Moko's rest and cheer wait for the set to finish (PlayerStage's set clock), so they never cut
+  the set short; Undo or a switch drops them.
+- Rolling counts keep a fixed width per digit and a set number of digit slots, so nothing beside
+  them shifts as they change, and they are drawn afresh on a look switch.
+- The Very Good CLI test tool gives up waiting after 60 s but the run goes on: pass
+  `file_reporter: json:build/results.json` and read that file when it's done.
+- Phases are ready (waiting on Play), working, resting, finished. Events carry the app clock's
+  ms (`PlayerStage.now`) so the domain stays pure; `Session.startedAt` is the set's start.
+- Moko's `lift()` pumps on and on until `down()` or `rest()`; the plate stands still until a set
+  plays. The set clock is the `set time` node; it fades in when it comes up, and it and Undo
+  beside it have set widths so a look switch doesn't shift it (the scene check caught that).

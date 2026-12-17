@@ -1,0 +1,92 @@
+{
+  "bursts": [
+    [
+      {
+        "call": "bump"
+      }
+    ],
+    [
+      {
+        "call": "bump"
+      },
+      {
+        "call": "bump",
+        "after": 120
+      },
+      {
+        "call": "bump",
+        "after": 90
+      }
+    ],
+    [
+      {
+        "call": "rest"
+      }
+    ],
+    [
+      {
+        "call": "rest"
+      },
+      {
+        "call": "work",
+        "after": 500
+      }
+    ],
+    [
+      {
+        "call": "flip"
+      }
+    ],
+    [
+      {
+        "call": "flip"
+      },
+      {
+        "call": "flip",
+        "after": 300
+      }
+    ],
+    [
+      {
+        "call": "rest"
+      },
+      {
+        "call": "flip",
+        "after": 200
+      },
+      {
+        "call": "work",
+        "after": 300
+      },
+      {
+        "call": "bump",
+        "after": 100
+      }
+    ],
+    [
+      {
+        "call": "work"
+      },
+      {
+        "call": "bump",
+        "after": 3000
+      },
+      {
+        "call": "rest",
+        "after": 10
+      },
+      {
+        "call": "work",
+        "after": 1500
+      }
+    ]
+  ],
+  "settle": 3000,
+  "limits": {
+    "plate spin": {
+      "steps": [
+        "rotate"
+      ]
+    }
+  }
+}

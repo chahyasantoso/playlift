@@ -1,0 +1,162 @@
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
+import 'package:gerak_flutter/gerak_flutter.dart';
+import 'package:provider/provider.dart';
+
+import '../../domain/workout.dart';
+import '../../look/look.dart';
+import '../../motion/player_stage.dart';
+import '../../state/player_controller.dart';
+
+/// The weight plate that stands for the playing exercise: it leans back in depth, its face turns
+/// while you work, and it turns over to the next exercise. Each side shows the exercise the plate
+/// turned to there.
+class Plate extends StatelessWidget {
+  final double size;
+
+  const Plate({super.key, required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    final stage = context.read<PlayerStage>();
+    final player = context.read<PlayerController>();
+    final look = Look.of(context);
+    final workout = player.session.workout;
+    return SizedBox.square(
+      dimension: size,
+      child: Perspective(
+        distance: 900,
+        child: Moved(
+          node: stage.node('plate'),
+          builder: (context, pose, _) {
+            final side = ((pose['rotateY'] ?? 0) / 180).round();
+            final faces = player.faces;
+            final id = faces[side.clamp(0, faces.length - 1)];
+            final face = Stack(
+              fit: StackFit.expand,
+              children: [
+                Moved(
+                  node: stage.node('plate spin'),
+                  child: CustomPaint(
+                    painter: PlatePainter(
+                      look: look,
+                      workout: workout,
+                      exercise: workout.exercise(id),
+                    ),
+                  ),
+                ),
+                // The light falls on the plate from above, whichever way its face has turned.
+                IgnorePointer(child: CustomPaint(painter: _Sheen(look))),
+              ],
+            );
+            // Seen from behind, a side would read mirrored: turn it back.
+            return side.isOdd ? Transform.flip(flipX: true, child: face) : face;
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// A plate's face: its rim, its face in the workout's colour, the grooves, the hub, and the
+/// workout's name and the exercise's sets and reps round the hub.
+class PlatePainter extends CustomPainter {
+  final Look look;
+  final Workout workout;
+  final Exercise exercise;
+
+  PlatePainter({
+    required this.look,
+    required this.workout,
+    required this.exercise,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide / 2;
+    canvas.drawCircle(c, r, Paint()..color = look.plateRim);
+    final face = look.plateTinted ? Color(workout.cover) : look.plateFace;
+    canvas.drawCircle(c, r * 0.9, Paint()..color = face);
+    final grooves = Paint()
+      ..color = look.plateGrooves
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(1, r * 0.012);
+    for (final share in [0.82, 0.76, 0.42, 0.37]) {
+      canvas.drawCircle(c, r * share, grooves);
+    }
+    // The hub: a raised collar round the hole the bar goes through.
+    canvas.drawCircle(c, r * 0.24, Paint()..color = look.plateRim);
+    canvas.drawCircle(c, r * 0.1, Paint()..color = look.page);
+
+    final ink = look.plateTinted ? look.onAccent : look.plateLabel;
+    _label(
+      canvas,
+      look.loud(workout.title),
+      c.translate(0, -r * 0.59),
+      r * 0.15,
+      ink,
+    );
+    _label(
+      canvas,
+      '${exercise.sets} × ${exercise.reps}',
+      c.translate(0, r * 0.59),
+      r * 0.13,
+      ink,
+    );
+    // A notch at the top, so the turn can be seen even on a plain face.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: c.translate(0, -r * 0.95),
+          width: r * 0.05,
+          height: r * 0.08,
+        ),
+        Radius.circular(r * 0.02),
+      ),
+      Paint()..color = look.accent,
+    );
+  }
+
+  void _label(Canvas canvas, String text, Offset at, double size, Color ink) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: look.display.copyWith(fontSize: size, color: ink),
+      ),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    painter.paint(canvas, at - Offset(painter.width / 2, painter.height / 2));
+  }
+
+  @override
+  bool shouldRepaint(PlatePainter old) =>
+      old.look != look || old.workout != workout || old.exercise != exercise;
+}
+
+class _Sheen extends CustomPainter {
+  final Look look;
+
+  _Sheen(this.look);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide / 2;
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.35, -0.6),
+          radius: 0.9,
+          colors: const [Color(0x2EFFFFFF), Color(0x00FFFFFF)],
+        ).createShader(Rect.fromCircle(center: c, radius: r)),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Sheen old) => old.look != look;
+}

@@ -1,0 +1,37 @@
+name: playlift
+description: "A workout tracker that feels like a music player, with a creature that grows with you. Moved by gerak."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.3
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  gerak:
+    git:
+      url: https://github.com/chahyasantoso/gerak-flutter.git
+      ref: 9c5e246242bce93ac2c59d5c573246ebcea260a4
+      path: packages/gerak
+  gerak_flutter:
+    git:
+      url: https://github.com/chahyasantoso/gerak-flutter.git
+      ref: 9c5e246242bce93ac2c59d5c573246ebcea260a4
+      path: packages/gerak_flutter
+  material_ui: ^1.14.0
+  provider: ^6.1.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  fonts:
+    # Bold condensed display type for the Player look.
+    - family: Anton
+      fonts:
+        - asset: assets/fonts/Anton-Regular.ttf

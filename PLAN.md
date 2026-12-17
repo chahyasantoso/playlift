@@ -17,27 +17,43 @@ then the code.
 - Same folders as the gerak-flutter examples: `domain/` (pure Dart), `state/`, `motion/` (pure
   motion files that import only `package:gerak`), `ui/`, and `app.dart` wiring.
 - One gerak engine for the whole app, so things move between screens instead of cutting.
-- Look: the "Player" direction picked on Dec 9. Black, one orange accent, bold condensed type,
-  the creature breaking out of its frame.
+- Look: modular and switchable (see "Looks"). The first look is the "Player" direction picked on
+  Dec 9: black, one orange accent, bold condensed type, the creature breaking out of its frame.
 - Every move has a reduced motion version (`reducedMotion(context)`): cut or fade, never fly.
 - No `Random()` in a move; scattered things use `seeded(seed)`.
 
 ## Dependencies
 
 - gerak, gerak_flutter (and later gerak_scene) as git dependencies on
-  `github.com/chahyasantoso/gerak-flutter`, `ref: main` (the shop example and its six gerak
-  improvements were merged into `main` as `9c5e246`). `pubspec.lock` is committed, so a build
-  uses the exact commit it was tested with; `flutter pub upgrade` moves it to the newest `main`.
+  `github.com/chahyasantoso/gerak-flutter`, pinned to `9c5e246`, the newest `main` (the shop
+  example and its six gerak improvements merged). Pub needs the same pin on both entries, so to move
+  to a newer gerak, change the commit in both and run `flutter pub get`.
 - To change gerak and Playlift together on the PC, a `pubspec_overrides.yaml` (not committed)
   points the three packages at the local clone, such as `C:\Data\dev\gerak-flutter\packages\...`.
 - material_ui, provider. Flutter 3.47 or newer.
+
+## Looks
+
+The look is one swappable module, so it can change without touching the screens or the motion.
+
+- A `Look` (`lib/src/look/`) holds everything visual: colours, the display and body type, corner
+  radius, the plate's style (rim, grooves), the Rep button's shape, the queue cards' style and
+  Moko's colours. It also builds the Material `ThemeData`.
+- Screens never write a colour, font or radius of their own: they read `Look.of(context)`.
+- Motion never reads the look: moves stay the same whichever look shows.
+- The prototype ships two looks to prove the switch: **Player** (black, orange, Anton) and
+  **Gallery** (off-white, black, lime, plain bold type). The player's menu has a Look item that
+  switches between them at once; `PlayliftApp(look:)` starts on one.
+- Adding a look is one new `Look` value in `looks.dart`, listed in `looks`.
+- The scene check and reel run on every look.
 
 ## The data (made up, in the app)
 
 - **Workout (album):** a name, a cover (colour and a bold title), and its exercises in order.
   Five to start: Arm day, Leg day, Push, Pull, Core.
-- **Exercise (track):** a name, sets, reps per set, rest seconds. Example: Arm day has Barbell curl
-  3x10, Hammer curl 3x12, Cable pushdown 3x12, Dips 3x8.
+- **Exercise (track):** a name, sets, planned reps per set, rest seconds (30 by default, changeable
+  per exercise). Example: Arm day has Bicep curl 3x12, Hammer curl 3x12, Cable pushdown 3x12,
+  Dips 3x8, each with 30 seconds of rest.
 - **Creature:** "Moko", a level and the sessions finished. It grows with finished sessions only
   (no feeding). Kept in memory for the prototype, starting at level 3.
 
@@ -52,12 +68,30 @@ A workout plays like an album with a queue you can change at any time.
 - The workout ends when every exercise is ticked. Then the Done screen plays.
 - "End workout" in the player's menu ends it early; Done counts only what was ticked.
 
-How one exercise plays:
+How one exercise plays (the user's routine, Dec 17: do a set of 12, rest about 30 seconds, again,
+3 sets for a bicep curl). One big button does it all and changes as the set goes, like play and
+pause on a music player, so the thumb always goes to the same spot (added Dec 17 at the user's ask):
 
-1. Tap Rep for each rep. The count goes up by one per tap.
-2. When the set's reps are reached, rest starts by itself.
-3. Rest ends when its time is up or you drag the ring to skip it; the next set starts.
-4. After the last set the exercise is ticked and the next unticked one in the queue plays.
+1. **Play:** a new exercise waits on ▶ Play. Moko stands with the bar down and the plate is still.
+   Tap Play to start the first set: Moko starts lifting with you and the plate spins like a track
+   playing. Picking an exercise from the queue also lands on Play.
+2. **During the set:** the same button becomes **Done 12**, showing the planned reps, with − and +
+   beside it to change this set's reps (did 10, not 12). Moko keeps lifting at a steady pace, and
+   a small clock under the button counts the set's time. **Undo** there takes back a Play tapped
+   by mistake, back to Play.
+3. **Done:** tap it when the weight goes down. Moko puts the bar down, the set is logged with its
+   reps and how long it took, the rep total rolls up, and rest starts.
+4. **Rest:** the button becomes the rest ring, after every set, the last one included: 30 seconds
+   by default. − and + change the rest by 10 seconds, and the exercise keeps that rest for its
+   later sets. Drag round the ring to skip ahead. **Undo** takes the set back: the button is Done
+   again and Moko lifts, so the reps can be fixed and the set logged again.
+5. **Autoplay:** when the rest ends, the next set plays by itself: Moko lifts, the plate spins and
+   the button is Done again. So Play is tapped once per exercise; after that it is Done each set.
+6. After the last set's rest the exercise is ticked, the cover turns over to the next unticked one
+   in the queue, and it waits on Play.
+7. The very last set of the workout needs no rest: Done plays straight away.
+8. Forgot to tap Play: under Play, **Log 12** logs a set done already, with no time for it, and
+   rest starts as usual.
 
 ## The screens and every move
 
@@ -66,13 +100,18 @@ transition has one clear star.
 
 ### Now playing (milestone 1)
 
-- The cover becomes a weight plate: a round cover that spins while you work and slows to a stop
-  during rest (`rotate`, with a `rotateX` tilt under `Perspective` so it reads as a disc in depth).
-- Moko lifts a bar, its rig doing one rep each time you tap Rep (arms on `TwoBoneIk` holding the
-  bar, a squash on the way down).
-- The rep count rolls digit by digit, as the shop's rolling price does.
-- The Rep button squashes on a spring when pressed (a `kick` on an add lane).
+- The cover becomes a weight plate: a round cover that spins while a set plays and slows to a
+  stop on Play and during rest (`rotate`, with a `rotateX` tilt under `Perspective` so it reads as a disc in depth).
+- Moko lifts a bar at a steady pace while a set plays and puts it down on Done; on Log 12 it does
+  the set's reps quickly instead, the count rolling up with each one (arms on `TwoBoneIk` holding the bar, a squash on the way down). Moko cheers when
+  an exercise's last set is logged.
+- The rep counts roll digit by digit, as the shop's rolling price does: the planned reps as − and
+  + change them, and the workout's total as Moko lifts.
+- The big button squashes on a spring when pressed (a `kick` on an add lane) and morphs between
+  its faces: ▶ Play, Done 12 and the rest ring (a cross fade with a scale). − and + nudge.
+- The set clock under Done ticks up second by second, its digits rolling.
 - Rest is a ring that drains, driven by a gerak `Timeline`; drag round the ring to skip ahead.
+  − and + change the rest, and the ring's time rolls to match. Undo rolls the set back.
 - Next exercise flips the cover over in 3D (`rotateY` through 180, the new cover on the back).
 - The queue pulls up from the bottom as a helix list (as in the helix example), with the playing
   exercise at the front. Tap one to play it; swipe one to send it to the end, and the rest glide
@@ -128,7 +167,9 @@ Built in this order, one at a time. Each ends with its proof, the handover updat
 the reel and contact sheet go to you, and the next milestone starts only after your yes.
 
 1. **Now playing:** the app shell, the domain and state with the queue rules, the placeholder Moko
-   on its rig, and every Now playing move above. Starts on Arm day.
+   on its rig, and every Now playing move above. Starts on Arm day. (Rebuilt on Dec 17 from
+   tapping each rep to logging a whole set, after the user described their routine; Play and
+   autoplay added the same day at their ask.)
 2. **Library:** the cover flow, Moko's stage and head turn, the split title, reorder. Tapping a
    cover opens Now playing with a plain cut (the flight comes in milestone 3).
 3. **Transitions:** the cover's flight and Moko's walk both ways, back gesture included.

@@ -1,0 +1,275 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../domain/session.dart';
+import '../look/look.dart';
+import '../motion/moko_motion.dart';
+import '../state/player_controller.dart';
+import 'parts/moko_view.dart';
+import 'parts/plate.dart';
+import 'parts/rolling_count.dart';
+import 'parts/set_controls.dart';
+import 'parts/split_title.dart';
+import 'queue_sheet.dart';
+
+/// Now playing: the workout's plate with Moko lifting in front of it, the playing exercise with
+/// its sets and the workout's count so far, the Done button with − and + and its rest ring, and
+/// what's up next, which opens the queue.
+class NowPlayingScreen extends StatelessWidget {
+  const NowPlayingScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    // Material gives the text its look's default style (and no debug underline).
+    return Material(
+      color: look.page,
+      child: Stack(
+        children: [
+          SafeArea(
+            child: Column(
+              children: [
+                const _TopBar(),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, box) => _Stage(size: box.biggest),
+                  ),
+                ),
+                const _Exercise(),
+                const SizedBox(height: 8),
+                const SetControls(),
+                const SizedBox(height: 2),
+                const _UpNext(),
+              ],
+            ),
+          ),
+          const Positioned.fill(child: QueueSheet()),
+        ],
+      ),
+    );
+  }
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    final player = context.read<PlayerController>();
+    final looks = context.read<LookChoice>();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 6, 6, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  look.loud('Playing from'),
+                  style: look.body.copyWith(color: look.dim, fontSize: 11),
+                ),
+                Text(
+                  look.loud(player.session.workout.title),
+                  style: look.display.copyWith(fontSize: 22, color: look.ink),
+                ),
+              ],
+            ),
+          ),
+          PopupMenuButton<String>(
+            key: const ValueKey<String>('menu'),
+            tooltip: 'More',
+            icon: Icon(Icons.more_horiz, color: look.ink),
+            onSelected: (choice) => switch (choice) {
+              'look' => looks.next(),
+              'end' => player.send(const EndPressed()),
+              _ => null,
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                key: const ValueKey<String>('menu look'),
+                value: 'look',
+                child: Text(
+                  'Look: ${looks.looks[(looks.looks.indexOf(look) + 1) % looks.looks.length].name}',
+                ),
+              ),
+              const PopupMenuItem(
+                key: ValueKey<String>('menu end'),
+                value: 'end',
+                child: Text('End workout'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The plate, with Moko standing in front of its lower edge, breaking out of it.
+class _Stage extends StatelessWidget {
+  final Size size;
+
+  const _Stage({required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    final mokoScale = (size.height / 330).clamp(0.72, 1.0);
+    final plate = math.min(
+      size.width - 72,
+      size.height - mokoHeight * mokoScale * 0.5,
+    );
+    return Stack(
+      alignment: Alignment.topCenter,
+      children: [
+        Positioned(top: 6, child: Plate(size: plate)),
+        Positioned(
+          bottom: 0,
+          child: Transform.scale(
+            scale: mokoScale,
+            alignment: Alignment.bottomCenter,
+            child: const MokoView(),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Exercise extends StatelessWidget {
+  const _Exercise();
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    final session = context.watch<PlayerController>().session;
+    final exercise = session.current;
+    final finished = session.phase == Phase.finished || exercise == null;
+    final progress = exercise == null ? null : session.progressOf(exercise.id);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Column(
+        children: [
+          SizedBox(
+            height: 46,
+            child: SplitTitle(
+              look.loud(finished ? 'Workout done' : exercise.name),
+              style: look.display.copyWith(fontSize: 40, color: look.ink),
+            ),
+          ),
+          const SizedBox(height: 6),
+          if (!finished && progress != null) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  look.loud(
+                    'Set ${math.min(progress.sets + 1, exercise.sets)} of ${exercise.sets}',
+                  ),
+                  style: look.body.copyWith(color: look.dim),
+                ),
+                const SizedBox(width: 10),
+                for (var i = 0; i < exercise.sets; i++)
+                  Container(
+                    width: 8,
+                    height: 8,
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: i < progress.sets ? look.accent : look.line,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            const _SoFar(),
+          ] else
+            Text(
+              '${session.totals.reps} reps in ${session.totals.sets} sets',
+              style: look.body.copyWith(color: look.dim),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The workout so far: its reps, rolling up as each set is logged, and how many exercises are
+/// ticked.
+class _SoFar extends StatelessWidget {
+  const _SoFar();
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    final session = context.watch<PlayerController>().session;
+    final style = look.body.copyWith(color: look.dim, fontSize: 12);
+    final strong = style.copyWith(color: look.ink, fontWeight: FontWeight.w700);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        RollingCount(session.totals.reps, style: strong, digits: 3),
+        Text(look.loud(' reps  ·  '), style: style),
+        Text('${session.ticked}/${session.queue.length}', style: strong),
+        Text(look.loud(' done'), style: style),
+      ],
+    );
+  }
+}
+
+class _UpNext extends StatelessWidget {
+  const _UpNext();
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    final player = context.watch<PlayerController>();
+    final session = player.session;
+    final next = session.upNext;
+    return GestureDetector(
+      key: const ValueKey<String>('up next'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () => player.showQueue(true),
+      onVerticalDragEnd: (details) {
+        if ((details.primaryVelocity ?? 0) < -200) player.showQueue(true);
+      },
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: look.surface,
+          borderRadius: BorderRadius.circular(look.radius),
+        ),
+        child: Row(
+          children: [
+            Text(
+              look.loud('Up next'),
+              style: look.body.copyWith(
+                color: look.dim,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                next == null ? 'Nothing left' : session.exercise(next).name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: look.body.copyWith(
+                  color: look.ink,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Icon(Icons.queue_music, color: look.ink, size: 22),
+          ],
+        ),
+      ),
+    );
+  }
+}
