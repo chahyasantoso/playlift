@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:provider/provider.dart';
 
-import '../../motion/player_stage.dart';
+import '../../motion/motion_stage.dart';
 
 /// How long one digit takes to roll, and how much later each next one to the left starts, in ms.
 const rollMs = 300.0;
@@ -99,7 +99,7 @@ class _RollingDigit extends StatefulWidget {
 
 class _RollingDigitState extends State<_RollingDigit>
     with GerakOwner<_RollingDigit> {
-  late final PlayerStage _stage;
+  late final MotionStage _stage;
   late final GerakElement<GerakNode> _outElement;
   late final GerakElement<GerakNode> _inElement;
   String? _old;
@@ -107,7 +107,7 @@ class _RollingDigitState extends State<_RollingDigit>
   @override
   void initState() {
     super.initState();
-    _stage = context.read<PlayerStage>();
+    _stage = context.read<MotionStage>();
     _outElement = own(_stage.engine, const {'opacity': 0}, name: 'roll out');
     _inElement = own(_stage.engine, const {}, name: 'roll in');
   }

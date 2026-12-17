@@ -6,19 +6,25 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 
 import '../domain/session.dart';
 import 'moko_motion.dart';
+import 'motion_stage.dart';
 import 'plate_motion.dart';
 import 'queue_motion.dart';
 
 /// Now playing's motion: one engine for the plate, Moko, the Rep button, the queue and the title,
 /// and the rest ring on a timeline of its own. The screen reads its nodes by name ([node]); the
 /// controller hands it what each tap changed ([apply]).
-final class PlayerStage {
+final class PlayerStage implements MotionStage {
   final FrameClock clock;
 
+  /// Whether this stage made [clock], and so stops it when it goes.
+  final bool _ownClock;
+
   /// Whether the phone asks for reduced motion.
+  @override
   final bool reduced;
 
   final WidgetWriter _widgets = WidgetWriter();
+  @override
   late final Engine<GerakNode> engine = createEngine(
     clock: clock,
     writer: _widgets,
@@ -48,7 +54,8 @@ final class PlayerStage {
   double _browse = 0;
 
   PlayerStage({FrameClock? clock, required this.reduced, required int cards})
-    : clock = clock ?? FrameClock() {
+    : _ownClock = clock == null,
+      clock = clock ?? FrameClock() {
     final scene = motionScene<GerakNode>(engine, (name, _) => node(name));
     _plate = plateWith(scene, calm: reduced);
     _moko = mokoWith(scene, calm: reduced);
@@ -66,6 +73,7 @@ final class PlayerStage {
   int get now => engine.time().current.round();
 
   /// The node named [name], made the first time it is asked for.
+  @override
   GerakNode node(String name) =>
       _nodes.putIfAbsent(name, () => GerakNode(name: name));
 
@@ -265,9 +273,11 @@ final class PlayerStage {
     _rest = null;
   }
 
+  /// Stops the clock first, so nothing still moving writes to the closed writer.
   void dispose() {
     _endSet();
     _endRest();
+    if (_ownClock) clock.stop();
     _widgets.dispose();
   }
 }

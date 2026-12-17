@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:provider/provider.dart';
 
-import '../../motion/player_stage.dart';
+import '../../motion/motion_stage.dart';
 
 /// How much later each next letter of a title starts, and how long one takes, in ms.
 const letterStaggerMs = 26.0;
@@ -28,7 +28,7 @@ class SplitTitle extends StatefulWidget {
 }
 
 class _SplitTitleState extends State<SplitTitle> {
-  late final PlayerStage _stage;
+  late final MotionStage _stage;
   late _Shown _shown;
   final List<_Shown> _leaving = [];
   final List<GerakElement<GerakNode>> _outs = [];
@@ -37,7 +37,7 @@ class _SplitTitleState extends State<SplitTitle> {
   @override
   void initState() {
     super.initState();
-    _stage = context.read<PlayerStage>();
+    _stage = context.read<MotionStage>();
     _shown = _enter(widget.text);
   }
 

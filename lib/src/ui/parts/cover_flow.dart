@@ -1,0 +1,275 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+import 'package:gerak_flutter/gerak_flutter.dart';
+import 'package:provider/provider.dart';
+
+import '../../domain/workout.dart';
+import '../../motion/library_stage.dart';
+import '../../motion/shelf_motion.dart';
+import '../../state/library_controller.dart';
+import '../curved/bent_mesh.dart';
+import '../curved/snapshot.dart';
+import 'cover_face.dart';
+
+/// How far the eye is from the covers, in px: the shared perspective of the drum.
+const coverDistance = 900.0;
+
+/// The Library's cover flow: every workout's cover, bent round the drum it stands on and seen
+/// through one perspective. Each cover is built as a normal widget, kept hidden in a [Snapshot],
+/// and its picture drawn on a [BentMesh] through its node's transform, nearest last. With reduced
+/// motion the covers stay flat.
+///
+/// The whole flow takes the gestures, and traces each one back to the cover under the finger: a
+/// drag sideways turns the drum (or moves a held cover), a tap brings a cover round or opens the
+/// front one, a long press lifts the front cover.
+class CoverFlow extends StatefulWidget {
+  /// The covers' width and height, in px.
+  final double size;
+
+  const CoverFlow({super.key, required this.size});
+
+  @override
+  State<CoverFlow> createState() => _CoverFlowState();
+}
+
+class _CoverFlowState extends State<CoverFlow> {
+  late final LibraryStage _stage = context.read<LibraryStage>();
+  late final LibraryController _controller = context.read<LibraryController>();
+  late final List<SnapshotImage> _images = [
+    for (var i = 0; i < _stage.covers; i++) SnapshotImage(),
+  ];
+  late BentMesh _mesh = _meshOf(widget.size);
+  double _pressDx = 0;
+
+  /// How far each cover's picture reaches past its box, so its shadow bends with it.
+  static const _bleed = 24.0;
+
+  BentMesh _meshOf(double size) => BentMesh(
+    Size(size + 2 * _bleed, size + 2 * _bleed),
+    // Calm, the covers stand flat: a drum so wide it does not bend them.
+    radius: _stage.reduced ? 1e6 : drumRadius,
+    columns: _stage.reduced ? 1 : 18,
+    rows: _stage.reduced ? 1 : 4,
+  );
+
+  @override
+  void didUpdateWidget(CoverFlow old) {
+    super.didUpdateWidget(old);
+    if (old.size != widget.size) _mesh = _meshOf(widget.size);
+  }
+
+  @override
+  void dispose() {
+    for (final image in _images) {
+      image.dispose();
+    }
+    super.dispose();
+  }
+
+  /// Every cover as drawn this frame, furthest first.
+  List<_Shown> _shown(Size layer) {
+    final shown = [
+      for (var i = 0; i < _stage.covers; i++)
+        _Shown(
+          i,
+          _stage.cover(i),
+          _images[i],
+          _matrixOf(layer, _stage.cover(i)),
+          _mesh,
+        ),
+    ];
+    shown.sort((a, b) => a.depth.compareTo(b.depth));
+    return shown;
+  }
+
+  Matrix4 _matrixOf(Size layer, GerakNode node) {
+    final size = widget.size;
+    final middle = layer.center(Offset.zero);
+    final half = size / 2;
+    return Matrix4.translationValues(middle.dx, middle.dy, 0)
+      ..multiply(Matrix4.identity()..setEntry(3, 2, -1 / coverDistance))
+      ..multiply(Matrix4.translationValues(-half, -half, 0))
+      ..multiply(Matrix4.translationValues(half, half, 0))
+      ..multiply(node.transform ?? Matrix4.identity())
+      ..multiply(Matrix4.translationValues(-half - _bleed, -half - _bleed, 0));
+  }
+
+  /// The shelf place of the cover under [at], nearest first, or null.
+  int? _placeAt(Offset at, Size layer) {
+    for (final shown in _shown(layer).reversed) {
+      if (shown.node.opacity <= 0.05) continue;
+      final spot = shown.locate(at);
+      if (spot == null) continue;
+      final inCover = Rect.fromLTWH(_bleed, _bleed, widget.size, widget.size);
+      if (!inCover.contains(spot)) continue;
+      return _controller.shelf.placeOf(_controller.workouts[shown.cover].id);
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final workouts = _controller.workouts;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final layer = box.biggest;
+        return GestureDetector(
+          key: const ValueKey<String>('cover flow'),
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (d) {
+            final place = _placeAt(d.localPosition, layer);
+            if (place != null) {
+              _controller.tap(place);
+            } else if (_controller.holding) {
+              _controller.drop();
+            }
+          },
+          onLongPressStart: (d) {
+            _pressDx = 0;
+            final place = _placeAt(d.localPosition, layer);
+            if (place != null) _controller.hold(place);
+          },
+          onLongPressMoveUpdate: (d) {
+            final dx = d.offsetFromOrigin.dx;
+            _controller.dragBy(dx - _pressDx);
+            _pressDx = dx;
+          },
+          onLongPressEnd: (_) => _controller.holdEnded(),
+          onHorizontalDragUpdate: (d) => _controller.dragBy(d.delta.dx),
+          onHorizontalDragEnd: (d) =>
+              _controller.release(d.velocity.pixelsPerSecond.dx),
+          // The whole area takes swipes, and the covers turn about its middle.
+          child: SizedBox.fromSize(
+            size: layer,
+            child: Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                for (final (i, workout) in workouts.indexed)
+                  // The live covers are only pictures to draw; they sit far off screen, so their text
+                  // never lies under the title or another screen's letters.
+                  Transform.translate(
+                    offset: const Offset(-4000, 0),
+                    child: Snapshot(
+                      key: ValueKey<String>('cover ${workout.id}'),
+                      image: _images[i],
+                      bleed: _bleed,
+                      child: CoverFace(workout: workout, size: widget.size),
+                    ),
+                  ),
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _BentPainter(
+                      shown: () => _shown(layer),
+                      repaint: Listenable.merge([
+                        for (var i = 0; i < _stage.covers; i++) _stage.cover(i),
+                        ..._images,
+                      ]),
+                      label: (cover) => _label(workouts[cover]),
+                      onTap: (cover) => _controller.tap(
+                        _controller.shelf.placeOf(workouts[cover].id),
+                      ),
+                      direction: Directionality.of(context),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  static String _label(Workout workout) =>
+      '${workout.title}, ${workout.exercises.length} exercises';
+}
+
+/// One cover as drawn this frame.
+final class _Shown {
+  final int cover;
+  final GerakNode node;
+  final SnapshotImage image;
+  final Matrix4 matrix;
+  final BentMesh mesh;
+  late final List<Offset> projected = mesh.project(matrix);
+  late final List<double> nearness = [
+    for (final point in mesh.points) nearnessOf(matrix, point),
+  ];
+
+  _Shown(this.cover, this.node, this.image, this.matrix, this.mesh);
+
+  /// The cover's depth on the drum: the larger, the nearer.
+  double get depth => node.pose['depth'] ?? 0;
+
+  Offset? locate(Offset at) => mesh.locate(at, projected, nearness: nearness);
+}
+
+class _BentPainter extends CustomPainter {
+  final List<_Shown> Function() shown;
+  final String Function(int cover) label;
+  final void Function(int cover) onTap;
+  final TextDirection direction;
+
+  _BentPainter({
+    required this.shown,
+    required Listenable repaint,
+    required this.label,
+    required this.onTap,
+    required this.direction,
+  }) : super(repaint: repaint);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final cover in shown()) {
+      final image = cover.image.image;
+      final opacity = cover.node.opacity;
+      if (image == null || opacity <= 0) continue;
+      final ratio = cover.image.ratio;
+      final vertices = ui.Vertices(
+        VertexMode.triangles,
+        cover.projected,
+        textureCoordinates: [for (final p in cover.mesh.flat) p * ratio],
+        indices: cover.mesh.triangles,
+      );
+      final paint = Paint()
+        ..shader = ImageShader(
+          image,
+          TileMode.clamp,
+          TileMode.clamp,
+          Matrix4.identity().storage,
+          filterQuality: FilterQuality.medium,
+        )
+        // White, modulated, leaves the picture as it is, faded by the node's opacity.
+        ..color = Color.fromRGBO(255, 255, 255, math.min(opacity, 1));
+      canvas.drawVertices(vertices, BlendMode.modulate, paint);
+      vertices.dispose();
+    }
+  }
+
+  @override
+  SemanticsBuilderCallback get semanticsBuilder =>
+      (size) => [
+        for (final cover in shown().reversed)
+          if (cover.node.opacity > 0.3)
+            CustomPainterSemantics(
+              key: ValueKey(cover.node),
+              rect: BentMesh.bounds(cover.projected),
+              properties: SemanticsProperties(
+                label: label(cover.cover),
+                textDirection: direction,
+                button: true,
+                onTap: () => onTap(cover.cover),
+              ),
+            ),
+      ];
+
+  @override
+  bool shouldRepaint(_BentPainter old) => true;
+
+  @override
+  bool shouldRebuildSemantics(_BentPainter old) => true;
+}

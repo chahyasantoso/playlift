@@ -203,6 +203,55 @@
     "call": "lift",
     "after": 600
    }
+  ],
+  [
+   {
+    "call": "rest"
+   },
+   {
+    "call": "look",
+    "args": [
+     1
+    ],
+    "after": 300
+   },
+   {
+    "call": "look",
+    "args": [
+     -1
+    ],
+    "after": 250
+   },
+   {
+    "call": "look",
+    "args": [
+     0
+    ],
+    "after": 400
+   }
+  ],
+  [
+   {
+    "call": "look",
+    "args": [
+     0.6
+    ]
+   },
+   {
+    "call": "lift",
+    "after": 100
+   },
+   {
+    "call": "look",
+    "args": [
+     0
+    ],
+    "after": 800
+   },
+   {
+    "call": "down",
+    "after": 900
+   }
   ]
  ],
  "settle": 5000

@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../look/look.dart';
 import '../../motion/moko_motion.dart';
-import '../../motion/player_stage.dart';
+import '../../motion/motion_stage.dart';
 
 /// Moko lifting its bar: the body, the two arms on their rigs, the bar and the hands, each on its
 /// own node (see `moko_motion.dart`). A placeholder of flat shapes until the real 3D Moko.
@@ -13,7 +13,7 @@ class MokoView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final stage = context.read<PlayerStage>();
+    final stage = context.read<MotionStage>();
     final look = Look.of(context);
     Widget at(
       String name,

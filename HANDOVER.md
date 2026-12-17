@@ -14,7 +14,14 @@ Read this first, then PLAN.md. Update this file at the end of every milestone.
   `gerak_flutter:check`; the scene check is clean on the regular phone in both looks and with
   reduced motion (the user asked for one phone size on Dec 17; `phones` keeps all three); the
   reel (58 s) renders the same twice. 25 tests pass, analyze clean. Committed and pushed to main.
-- Milestone 2, Library: started Dec 17. Stop with its reel and sheets for the user's yes.
+- Milestone 2, Library: built Dec 17 (PLAN.md, "As built"). The app opens on the Library; a cover
+  opens Now playing with a plain cut, and back returns. Shelf and Moko motion pass
+  `gerak_flutter:check`; the scene check is clean in both looks and calm; the reel (19 s) renders
+  the same twice. Every test passes, analyze clean. The user said yes on Dec 17 ("Push and start transitions"); committed and pushed.
+- Milestone 3, transitions: started Dec 17. Stop with its reel and sheets for the user's yes.
+- Each stage stops its own FrameClock in dispose before closing its writer, or a popped route's
+  still-moving Moko writes after dispose. The hidden live covers sit 4000 px off screen so their
+  text never lies under moving letters (the scene check counts it).
 - Known: in Gallery the queue's "Playing" label is lime on white (low contrast); the queue's
   done cards could read more clearly as done.
 

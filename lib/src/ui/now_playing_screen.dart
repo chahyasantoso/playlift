@@ -60,10 +60,18 @@ class _TopBar extends StatelessWidget {
     final look = Look.of(context);
     final player = context.read<PlayerController>();
     final looks = context.read<LookChoice>();
+    final back = Navigator.of(context).canPop();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 6, 6, 0),
+      padding: EdgeInsets.fromLTRB(back ? 4 : 20, 6, 6, 0),
       child: Row(
         children: [
+          if (back)
+            IconButton(
+              key: const ValueKey<String>('back'),
+              tooltip: 'Library',
+              icon: Icon(Icons.arrow_back, color: look.ink),
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

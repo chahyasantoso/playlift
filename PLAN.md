@@ -125,6 +125,12 @@ transition has one clear star.
 - Moko stands in a small stage at the top, its head turning to follow the focused album.
 - The workout title changes letter by letter with `splitText` as you swipe.
 - Long press to reorder: the covers shuffle into their new places (`relayout`).
+- As built (Dec 17): each cover has its own place on a spring instead of `relayout`, since
+  `relayout` only shifts in x and y and the drum needs depth and turn too. Swiping turns the drum
+  (a quick swipe coasts on), the covers lean with the swipe, and Moko's eyes and body look the
+  way you swipe. Hold the front cover to lift it; drag to move it along the shelf; let go or tap
+  to put it down, and Moko cheers. Tap the front cover to open it; tap a side cover to bring it
+  to the front. Now playing has a back button to the Library. Calm (reduced motion): a flat row.
 
 ### Transitions (milestone 3)
 

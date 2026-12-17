@@ -1,0 +1,10 @@
+{
+  "bursts": [
+    [{"call": "place", "args": [0, -1]}, {"call": "place", "args": [1, 0]}, {"call": "place", "args": [2, 1]}, {"call": "place", "args": [3, 2]}, {"call": "place", "args": [4, 3]}],
+    [{"call": "lean", "args": [-12]}, {"call": "place", "args": [0, -0.4]}, {"call": "place", "args": [1, 0.6]}, {"call": "place", "args": [2, 1.6]}, {"call": "place", "args": [3, 2.6]}, {"call": "place", "args": [4, 3.6]}, {"call": "lean", "args": [0], "after": 180}],
+    [{"call": "lift", "args": [0, 1]}, {"call": "place", "args": [0, 1], "after": 300}, {"call": "place", "args": [1, 0], "after": 300}, {"call": "lift", "args": [0, 0], "after": 600}],
+    [{"call": "lean", "args": [30]}, {"call": "lean", "args": [-30], "after": 120}, {"call": "lean", "args": [0], "after": 120}],
+    [{"call": "place", "args": [0, 0]}, {"call": "place", "args": [1, 1]}, {"call": "place", "args": [2, 2]}, {"call": "place", "args": [3, 3]}, {"call": "place", "args": [4, 4]}]
+  ],
+  "settle": 3000
+}

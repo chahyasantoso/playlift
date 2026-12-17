@@ -5,6 +5,8 @@ import 'package:gerak/moves.dart';
 import 'package:gerak/rig.dart';
 import 'package:gerak/tools.dart' show MotionInputs, MotionScene;
 
+import 'moves.dart';
+
 /// Moko's size on screen, in px, with its origin in the middle of this box.
 const mokoWidth = 210.0;
 const mokoHeight = 176.0;
@@ -67,6 +69,8 @@ MotionInputs moko<N>(MotionScene<N> scene) => mokoWith(scene);
 ///   is done.
 /// - `work()`: Moko stops breathing deep, ready for the next set.
 /// - `cheer()`: an exercise is done: Moko hops with the bar.
+/// - `look(dir)`: Moko looks to the side, -1 left to 1 right, its eyes and body turning that way;
+///   0 looks ahead again. It springs there.
 ///
 /// With [calm] (reduced motion) Moko does not blink or breathe, a rep, a rest and a cheer move
 /// the bar and body without bounce, and while lifting Moko holds the bar up rather than pumping.
@@ -81,8 +85,20 @@ MotionInputs mokoWith<N>(MotionScene<N> scene, {bool calm = false}) {
         })
         ..lane('squash', mode: LaneMode.add, order: 1)
         ..lane('breathe', mode: LaneMode.add, order: 2)
-        ..lane('hop', mode: LaneMode.add, order: 3);
-  final eyes = engine.element(scene.node('moko eyes'), const {'scaleY': 1});
+        ..lane('hop', mode: LaneMode.add, order: 3)
+        ..lane('turn', mode: LaneMode.add, order: 4);
+  final eyes = engine.element(scene.node('moko eyes'), const {
+    'x': 0,
+    'scaleY': 1,
+  })..lane('gaze', mode: LaneMode.add, order: 1);
+  final gaze = engine.value(0);
+  final gazed = engine.smooth(
+    gaze,
+    stiffness: calm ? 420 : 160,
+    damping: calm ? 42 : 18,
+  );
+  eyes.run(onValue, (double t) => {'x': t * 9}, lane: 'gaze', time: gazed);
+  body.run(onValue, (double t) => {'x': t * 4}, lane: 'turn', time: gazed);
   final bar = engine.element(scene.node('moko bar'), const {
     'x': 0,
     'y': barLow,
@@ -199,6 +215,7 @@ MotionInputs mokoWith<N>(MotionScene<N> scene, {bool calm = false}) {
     'work': () {
       if (!calm) body.release('breathe', ms: 400);
     },
+    'look': (num dir) => gaze.set(dir.toDouble().clamp(-1, 1)),
     'cheer': () {
       if (calm) return;
       const hop = KickParams(speed: {'y': -620}, stiffness: 260, damping: 13);

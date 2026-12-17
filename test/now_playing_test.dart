@@ -15,7 +15,7 @@ void main() {
         await loadAppFonts(tester);
         final report = await checkScene(
           tester,
-          () => PlayliftApp(look: look, reduced: false),
+          () => PlayliftApp(look: look, reduced: false, open: 'arm'),
           playWalk,
           size: phone.size,
           padding: EdgeInsets.only(top: phone.top, bottom: phone.bottom),
@@ -35,7 +35,7 @@ void main() {
     await loadAppFonts(tester);
     final report = await checkScene(
       tester,
-      () => const PlayliftApp(reduced: true),
+      () => const PlayliftApp(reduced: true, open: 'arm'),
       playWalk,
       size: phone.size,
       padding: EdgeInsets.only(top: phone.top, bottom: phone.bottom),
@@ -53,7 +53,7 @@ void main() {
     try {
       final report = await renderReel(
         tester,
-        () => const PlayliftApp(reduced: false),
+        () => const PlayliftApp(reduced: false, open: 'arm'),
         script: reelWalk,
         fps: reelAsked ? 30 : 10,
         out: paths.out,
