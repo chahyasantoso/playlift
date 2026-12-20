@@ -88,15 +88,7 @@ class _RecentShelfState extends State<RecentShelf> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-          child: Text(
-            look.loud('Recently played'),
-            style: look.body.copyWith(
-              color: look.dim,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.2,
-            ),
-          ),
+          child: Text(look.loud('Recently played'), style: look.eyebrow),
         ),
         SizedBox(
           height: recentCardHeight,
@@ -202,13 +194,13 @@ class _Card extends StatelessWidget {
                     '${dayOf(session.finishedAt, now)} · ${minutes(session.ms)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: look.body.copyWith(color: look.dim, fontSize: 11),
+                    style: look.caption,
                   ),
                   Text(
                     '${session.sets} sets · ${session.reps} reps',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: look.body.copyWith(color: look.dim, fontSize: 11),
+                    style: look.caption,
                   ),
                 ],
               ),
@@ -237,10 +229,7 @@ class _Empty extends StatelessWidget {
           borderRadius: BorderRadius.circular(look.radius),
           border: Border.all(color: look.line),
         ),
-        child: Text(
-          'Finish a workout and it shows up here.',
-          style: look.body.copyWith(color: look.dim, fontSize: 12),
-        ),
+        child: Text('Finish a workout and it shows up here.', style: look.note),
       ),
     );
   }
@@ -264,9 +253,3 @@ String dayOf(DateTime at, DateTime now) {
 
 /// [ms] as whole minutes, at least one: "24 min".
 String minutes(int ms) => '${(ms / 60000).round().clamp(1, 999)} min';
-
-/// [ms] as minutes and seconds: "0:41".
-String clock(int ms) {
-  final s = (ms / 1000).round();
-  return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
-}

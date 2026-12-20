@@ -148,10 +148,7 @@ class _Stepper extends StatelessWidget {
     );
     return Column(
       children: [
-        Text(
-          look.loud(label),
-          style: look.body.copyWith(color: look.dim, fontSize: 10),
-        ),
+        Text(look.loud(label), style: look.caption.copyWith(fontSize: 10)),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -195,19 +192,9 @@ class _Rest extends StatelessWidget {
   const _Rest(this.seconds);
 
   @override
-  Widget build(BuildContext context) {
-    final style = DefaultTextStyle.of(context).style;
-    return Semantics(
-      label: '$seconds seconds',
-      excludeSemantics: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          RollingNumber(seconds ~/ 60, style: style),
-          Text(':', style: style),
-          RollingNumber(seconds % 60, digits: 2, pad: true, style: style),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => RollingClock(
+    seconds,
+    style: DefaultTextStyle.of(context).style,
+    semanticsLabel: '$seconds seconds',
+  );
 }

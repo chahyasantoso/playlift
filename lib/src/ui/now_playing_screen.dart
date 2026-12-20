@@ -22,6 +22,7 @@ import 'parts/plate.dart';
 import 'parts/rolling_number.dart';
 import 'parts/set_controls.dart';
 import 'parts/split_title.dart';
+import 'parts/title_bar.dart';
 import 'trip_layer.dart';
 import 'queue_sheet.dart';
 
@@ -109,70 +110,40 @@ class _TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = Look.of(context);
     final player = context.read<PlayerController>();
-    final looks = context.read<LookChoice>();
     final feel = context.read<Feel>();
-    final back = Navigator.of(context).canPop();
-    return Padding(
-      padding: EdgeInsets.fromLTRB(back ? 4 : 20, 6, 6, 0),
-      child: Row(
-        children: [
-          if (back)
-            IconButton(
+    return TitleBar(
+      eyebrow: 'Playing from',
+      title: player.session.workout.title,
+      leading: Navigator.of(context).canPop()
+          ? IconButton(
               key: const ValueKey<String>('back'),
               tooltip: 'Library',
               icon: Icon(Icons.arrow_back, color: look.ink),
               onPressed: () => Navigator.of(context).maybePop(),
-            ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  look.loud('Playing from'),
-                  style: look.body.copyWith(color: look.dim, fontSize: 11),
-                ),
-                Text(
-                  look.loud(player.session.workout.title),
-                  style: look.display.copyWith(fontSize: 22, color: look.ink),
-                ),
-              ],
-            ),
+            )
+          : null,
+      menu: MoreMenu(
+        onSelected: (choice) => switch (choice) {
+          'end' => player.send(const EndPressed()),
+          'sound' => feel.sound = !feel.sound,
+          'guide' => player.showGuide(),
+          _ => null,
+        },
+        items: [
+          PopupMenuItem(
+            key: const ValueKey<String>('menu sound'),
+            value: 'sound',
+            child: Text('Click sound: ${feel.sound ? 'On' : 'Off'}'),
           ),
-          PopupMenuButton<String>(
-            key: const ValueKey<String>('menu'),
-            tooltip: 'More',
-            icon: Icon(Icons.more_horiz, color: look.ink),
-            onSelected: (choice) => switch (choice) {
-              'look' => looks.next(),
-              'end' => player.send(const EndPressed()),
-              'sound' => feel.sound = !feel.sound,
-              'guide' => player.showGuide(),
-              _ => null,
-            },
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                key: const ValueKey<String>('menu look'),
-                value: 'look',
-                child: Text(
-                  'Look: ${looks.looks[(looks.looks.indexOf(look) + 1) % looks.looks.length].name}',
-                ),
-              ),
-              PopupMenuItem(
-                key: const ValueKey<String>('menu sound'),
-                value: 'sound',
-                child: Text('Click sound: ${feel.sound ? 'On' : 'Off'}'),
-              ),
-              const PopupMenuItem(
-                key: ValueKey<String>('menu guide'),
-                value: 'guide',
-                child: Text('Show how it works'),
-              ),
-              const PopupMenuItem(
-                key: ValueKey<String>('menu end'),
-                value: 'end',
-                child: Text('End workout'),
-              ),
-            ],
+          const PopupMenuItem(
+            key: ValueKey<String>('menu guide'),
+            value: 'guide',
+            child: Text('Show how it works'),
+          ),
+          const PopupMenuItem(
+            key: ValueKey<String>('menu end'),
+            value: 'end',
+            child: Text('End workout'),
           ),
         ],
       ),
@@ -348,7 +319,7 @@ class _SoFar extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = Look.of(context);
     final session = context.watch<PlayerController>().session;
-    final style = look.body.copyWith(color: look.dim, fontSize: 12);
+    final style = look.note;
     final strong = style.copyWith(color: look.ink, fontWeight: FontWeight.w700);
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -387,14 +358,7 @@ class _UpNext extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Text(
-              look.loud('Up next'),
-              style: look.body.copyWith(
-                color: look.dim,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+            Text(look.loud('Up next'), style: look.label),
             const SizedBox(width: 12),
             Expanded(
               child: Text(

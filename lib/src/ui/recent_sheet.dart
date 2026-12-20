@@ -6,39 +6,27 @@ import '../domain/history.dart';
 import '../look/look.dart';
 import '../motion/library_stage.dart';
 import '../state/history_store.dart';
+import '../motion/motion_stage.dart';
+import 'look_sheet.dart';
 import 'parts/recent_shelf.dart';
+import 'parts/rolling_number.dart';
 
 /// Opens past [session]'s details in Flutter's own bottom sheet over the Library: when it was, how
 /// long it took, and each exercise's sets with their reps and times. It drags down to close, and
 /// the phone's back closes it too; gerak steps the Library back and brings the rows in, following
 /// the sheet.
-Future<void> showRecentSheet(BuildContext context, PastSession session) {
-  // Read, not watched: this runs from a tap.
-  final look = context.read<LookChoice>().look;
-  final stage = context.read<LibraryStage>();
-  final history = context.read<HistoryStore>();
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    backgroundColor: look.surface,
-    barrierColor: look.page.withValues(alpha: 0.6),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(look.radius + 10),
-      ),
-    ),
-    routeSettings: const RouteSettings(name: 'recent'),
-    builder: (_) => MultiProvider(
+Future<void> showRecentSheet(BuildContext context, PastSession session) =>
+    showLookSheet<void>(
+      context,
+      name: 'recent',
       providers: [
-        Provider<LibraryStage>.value(value: stage),
-        ChangeNotifierProvider<HistoryStore>.value(value: history),
+        Provider<LibraryStage>.value(value: context.read<LibraryStage>()),
+        ChangeNotifierProvider<HistoryStore>.value(
+          value: context.read<HistoryStore>(),
+        ),
       ],
       child: RecentSheet(session: session),
-    ),
-  );
-}
+    );
 
 /// What a past session's sheet holds.
 class RecentSheet extends StatefulWidget {
@@ -50,31 +38,15 @@ class RecentSheet extends StatefulWidget {
   State<RecentSheet> createState() => _RecentSheetState();
 }
 
-class _RecentSheetState extends State<RecentSheet> {
-  RouteValue? _route;
-  void Function()? _arrive;
-
+class _RecentSheetState extends State<RecentSheet> with SheetFollow {
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_route != null) return;
-    final stage = context.read<LibraryStage>();
-    final route = ModalRoute.of(context)!;
-    _route = routeValue(stage.engine, route);
-    // The header is row 0, then each exercise.
-    _arrive = stage.followRecent(
-      _route!.value,
-      route.animation?.value ?? 1,
-      widget.session.exercises.length + 1,
-    );
-  }
+  MotionStage get stage => context.read<LibraryStage>();
 
+  // The header is row 0, then each exercise.
   @override
-  void dispose() {
-    _arrive?.call();
-    _route?.stop();
-    super.dispose();
-  }
+  void Function() follow(Value sheet, double now) => context
+      .read<LibraryStage>()
+      .followRecent(sheet, now, widget.session.exercises.length + 1);
 
   @override
   Widget build(BuildContext context) => _Sheet(session: widget.session);
@@ -96,9 +68,9 @@ class _Sheet extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _Row(
+          SheetRow(
             stage: stage,
-            row: 0,
+            name: 'recent row 0',
             child: GestureDetector(
               key: const ValueKey<String>('recent close'),
               behavior: HitTestBehavior.opaque,
@@ -148,9 +120,9 @@ class _Sheet extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (final (i, e) in session.exercises.indexed)
-                    _Row(
+                    SheetRow(
                       stage: stage,
-                      row: i + 1,
+                      name: 'recent row ${i + 1}',
                       child: _Exercise(exercise: e),
                     ),
                 ],
@@ -161,22 +133,6 @@ class _Sheet extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Row [row] of the sheet: its outer node follows the sheet as the finger pulls it, and its inner
-/// one plays the row's way in.
-class _Row extends StatelessWidget {
-  final LibraryStage stage;
-  final int row;
-  final Widget child;
-
-  const _Row({required this.stage, required this.row, required this.child});
-
-  @override
-  Widget build(BuildContext context) => Moved(
-    node: stage.node('recent row $row'),
-    child: Moved(node: stage.node('recent row $row in'), child: child),
-  );
 }
 
 /// One exercise of the session: its name, then each set's reps over the time it took.
@@ -258,7 +214,7 @@ class _SetChip extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             switch (ms) {
-              final ms? => clock(ms),
+              final ms? => clockText((ms / 1000).round()),
               null => '–',
             },
             style: look.body.copyWith(

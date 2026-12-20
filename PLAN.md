@@ -501,6 +501,29 @@ the same card at half opacity, so its tick and text fade with it instead of read
   every look to the ratios above. Still lime on paper, as fills: Now playing's set dots and rest
   ring.
 
+## Shared widgets (Dec 20)
+
+The user asked whether Playlift needs reusable widgets. The same pieces were written out by hand
+on several screens, so a look or a sheet had to be changed in three places. Four are now shared,
+with nothing on screen changing:
+
+- **Text roles in the look:** `Look.caption` (quiet, 11), `label` (the same, bold), `eyebrow`
+  (a label spaced out) and `note` (quiet, 12), instead of spelling the style out each time.
+- **`AccentButton`** (`ui/parts/accent_button.dart`): the accent-filled button, disabled in the
+  line colour. Save, Add's Done, Edit, and Back to Library (`AccentButton.wide`).
+- **`RollingClock`** (in `ui/parts/rolling_number.dart`): minutes and padded seconds rolling, for
+  the set's clock, a track's rest and Done's time; `clockText` is the same in plain text.
+  `RollingNumber(after:)` waits before it rolls up, for Done's stats.
+- **`TitleBar` and `MoreMenu`** (`ui/parts/title_bar.dart`): the eyebrow, title and ⋯ menu of the
+  Library and Now playing, with the Look item built in. The editor's bar stays its own.
+- **`showLookSheet`, `SheetFollow` and `SheetRow`** (`ui/look_sheet.dart`): the look's bottom
+  sheet, the state that ties gerak to the sheet's route (`routeValue`) and stops it when the
+  sheet goes, and a row's two nodes (follow, then `in`). The queue, a past session and Add use
+  them. The three sheets' headers differ too much to share.
+- **Proof:** analyze clean, every test passes, and every contact sheet is the same pixel for
+  pixel, except Back to Library on Done: it is now a `TextButton` like Save and Edit, so its press
+  highlight is the button's own and Gallery's words sit about a pixel lower.
+
 ## Typed text as a part of its own (Dec 20)
 
 The user asked for the name field to be reusable. It becomes `TypedText`
