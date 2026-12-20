@@ -9,9 +9,11 @@ import '../motion/library_stage.dart';
 import '../state/library_controller.dart';
 import '../features/moko/moko_feature.dart';
 import '../features/moko/ui/moko_library_stage.dart';
+import 'parts/accent_button.dart';
 import 'parts/cover_flow.dart';
 import 'parts/recent_shelf.dart';
 import 'parts/split_title.dart';
+import 'parts/title_bar.dart';
 
 /// The Library: (when Moko is on, Moko on its small stage at the top,) the workouts as a 3D cover flow in the middle,
 /// the front workout's title, changing letter by letter as the covers go by, and the Recently
@@ -82,47 +84,11 @@ class _TopBar extends StatelessWidget {
   const _TopBar();
 
   @override
-  Widget build(BuildContext context) {
-    final look = Look.of(context);
-    final looks = context.read<LookChoice>();
-    final next =
-        looks.looks[(looks.looks.indexOf(look) + 1) % looks.looks.length];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 6, 6, 0),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  look.loud('Library'),
-                  style: look.body.copyWith(color: look.dim, fontSize: 11),
-                ),
-                Text(
-                  look.loud('Your workouts'),
-                  style: look.display.copyWith(fontSize: 22, color: look.ink),
-                ),
-              ],
-            ),
-          ),
-          PopupMenuButton<String>(
-            key: const ValueKey<String>('menu'),
-            tooltip: 'More',
-            icon: Icon(Icons.more_horiz, color: look.ink),
-            onSelected: (choice) => choice == 'look' ? looks.next() : null,
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                key: const ValueKey<String>('menu look'),
-                value: 'look',
-                child: Text('Look: ${next.name}'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const TitleBar(
+    eyebrow: 'Library',
+    title: 'Your workouts',
+    menu: MoreMenu(),
+  );
 }
 
 /// Edit, over the lifted cover: it opens that workout in the editor. It pops up while a cover is
@@ -156,20 +122,13 @@ class _EditButtonState extends State<_EditButton> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextButton.icon(
+              AccentButton(
                 key: const ValueKey<String>('edit workout'),
+                text: 'Edit',
+                icon: Icons.edit,
                 onPressed: library.edit,
-                style: TextButton.styleFrom(
-                  backgroundColor: look.accent,
-                  foregroundColor: look.onAccent,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  minimumSize: const Size(48, 40),
-                ),
-                icon: const Icon(Icons.edit, size: 16),
-                label: Text(
-                  look.loud('Edit'),
-                  style: style.copyWith(color: look.onAccent),
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                minimumSize: const Size(48, 40),
               ),
               const SizedBox(width: 8),
               TextButton.icon(

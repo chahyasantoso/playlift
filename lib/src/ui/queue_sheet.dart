@@ -8,6 +8,7 @@ import '../look/look.dart';
 import '../motion/motion_stage.dart';
 import '../motion/player_stage.dart';
 import '../state/player_controller.dart';
+import 'look_sheet.dart';
 
 /// How far a row is dragged sideways before letting go sends it to the end, in px.
 const sendOffDrag = 72.0;
@@ -15,31 +16,18 @@ const sendOffDrag = 72.0;
 /// Opens the queue in Flutter's own bottom sheet over Now playing: it drags down to close, and
 /// the phone's back closes it too. gerak moves what is in it and behind it, following the sheet.
 Future<void> showQueueSheet(BuildContext context) {
-  // Read, not watched: this runs from a tap.
-  final look = context.read<LookChoice>().look;
   final stage = context.read<PlayerStage>();
-  final player = context.read<PlayerController>();
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    backgroundColor: look.surface,
-    barrierColor: look.page.withValues(alpha: 0.6),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(look.radius + 10),
+  return showLookSheet<void>(
+    context,
+    name: 'queue',
+    providers: [
+      Provider<PlayerStage>.value(value: stage),
+      Provider<MotionStage>.value(value: stage),
+      ChangeNotifierProvider<PlayerController>.value(
+        value: context.read<PlayerController>(),
       ),
-    ),
-    routeSettings: const RouteSettings(name: 'queue'),
-    builder: (_) => MultiProvider(
-      providers: [
-        Provider<PlayerStage>.value(value: stage),
-        Provider<MotionStage>.value(value: stage),
-        ChangeNotifierProvider<PlayerController>.value(value: player),
-      ],
-      child: const QueueSheet(),
-    ),
+    ],
+    child: const QueueSheet(),
   );
 }
 
@@ -53,9 +41,7 @@ class QueueSheet extends StatefulWidget {
   State<QueueSheet> createState() => _QueueSheetState();
 }
 
-class _QueueSheetState extends State<QueueSheet> {
-  RouteValue? _route;
-  void Function()? _arrive;
+class _QueueSheetState extends State<QueueSheet> with SheetFollow {
   double _swipe = 0;
 
   /// The session the rows were last drawn from: once the sheet is on its way down, it keeps
@@ -66,32 +52,19 @@ class _QueueSheetState extends State<QueueSheet> {
   PlayerController get _player => context.read<PlayerController>();
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_route != null) return;
-    // The sheet's own route leads: as it opens, closes or follows the finger, so do the rows and
-    // Now playing behind it.
-    final route = ModalRoute.of(context)!;
-    _route = routeValue(_stage.engine, route);
-    _follow();
-    // Once the sheet is nearly up, its rows come in one after another.
-    _arrive = _stage.queue.arrive(
-      _route!.value,
-      now: route.animation?.value ?? 1,
-      order: _order(),
-    );
-  }
+  MotionStage get stage => _stage;
 
+  // As the sheet opens, closes or follows the finger, so do the rows and Now playing behind it;
+  // once it is nearly up, its rows come in one after another.
   @override
-  void dispose() {
-    _arrive?.call();
-    _route?.stop();
-    super.dispose();
+  void Function() follow(Value sheet, double now) {
+    _follow();
+    return _stage.queue.arrive(sheet, now: now, order: _order());
   }
 
   List<int> _order() => [for (final row in _rows(_player.session)) row.card];
 
-  void _follow() => _stage.queue.follow(_route!.value, order: _order());
+  void _follow() => _stage.queue.follow(sheet, order: _order());
 
   // The sheet goes down as it is, and the plate turns over to the picked exercise behind it.
   void _play(String id) {
@@ -116,11 +89,7 @@ class _QueueSheetState extends State<QueueSheet> {
     final session = closing ? _drawn ?? live : live;
     _drawn = session;
     final rows = _rows(session);
-    final label = look.body.copyWith(
-      color: look.dim,
-      fontSize: 11,
-      fontWeight: FontWeight.w700,
-    );
+    final label = look.label;
     final children = <Widget>[];
     String? section;
     for (final row in rows) {
@@ -164,7 +133,7 @@ class _QueueSheetState extends State<QueueSheet> {
           const SizedBox(height: 2),
           Text(
             'Tap one to play it. Swipe one aside to do it later.',
-            style: look.body.copyWith(color: look.dim, fontSize: 12),
+            style: look.note,
           ),
           const SizedBox(height: 6),
           Flexible(
@@ -196,7 +165,7 @@ class _QueueSheetState extends State<QueueSheet> {
         : progress.sets > 0
         ? '${progress.sets} of ${exercise.sets} sets'
         : '${exercise.sets} × ${exercise.reps}';
-    final statusStyle = look.body.copyWith(color: look.dim, fontSize: 12);
+    final statusStyle = look.note;
     // A done row lies flat on the sheet (no fill, no border) below the raised rows still to do;
     // its border stays, unseen, so nothing in it shifts.
     final face = Container(
@@ -277,66 +246,60 @@ class _QueueSheetState extends State<QueueSheet> {
         ],
       ),
     );
-    return Moved(
-      node: stage.node('queue row $card'),
-      child: Moved(
-        node: stage.node('queue row $card in'),
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Stack(
-            children: [
-              // What a swipe shows under the row: it goes to the end, to do later.
-              if (next)
-                Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: look.accent.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(look.radius * 0.7),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      child: Row(
-                        children: [
-                          for (final side in [0, 1]) ...[
-                            if (side == 1) const Spacer(),
-                            Icon(
-                              Icons.update,
+    return SheetRow(
+      stage: stage,
+      name: 'queue row $card',
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Stack(
+          children: [
+            // What a swipe shows under the row: it goes to the end, to do later.
+            if (next)
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: look.accent.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(look.radius * 0.7),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    child: Row(
+                      children: [
+                        for (final side in [0, 1]) ...[
+                          if (side == 1) const Spacer(),
+                          Icon(Icons.update, color: look.accentMark, size: 18),
+                          const SizedBox(width: 6),
+                          Text(
+                            look.loud('Later'),
+                            style: look.body.copyWith(
                               color: look.accentMark,
-                              size: 18,
+                              fontWeight: FontWeight.w800,
                             ),
-                            const SizedBox(width: 6),
-                            Text(
-                              look.loud('Later'),
-                              style: look.body.copyWith(
-                                color: look.accentMark,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ],
+                          ),
                         ],
-                      ),
+                      ],
                     ),
                   ),
                 ),
-              Moved(
-                node: stage.node('queue row $card swipe'),
-                child: GestureDetector(
-                  key: ValueKey<String>('queue card $id'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: next ? () => _play(id) : null,
-                  onHorizontalDragStart: next ? (_) => _swipe = 0 : null,
-                  onHorizontalDragUpdate: next
-                      ? (details) {
-                          _swipe += details.delta.dx;
-                          stage.queue.drag(card, _swipe);
-                        }
-                      : null,
-                  onHorizontalDragEnd: next ? (_) => _later(card, id) : null,
-                  child: face,
-                ),
               ),
-            ],
-          ),
+            Moved(
+              node: stage.node('queue row $card swipe'),
+              child: GestureDetector(
+                key: ValueKey<String>('queue card $id'),
+                behavior: HitTestBehavior.opaque,
+                onTap: next ? () => _play(id) : null,
+                onHorizontalDragStart: next ? (_) => _swipe = 0 : null,
+                onHorizontalDragUpdate: next
+                    ? (details) {
+                        _swipe += details.delta.dx;
+                        stage.queue.drag(card, _swipe);
+                      }
+                    : null,
+                onHorizontalDragEnd: next ? (_) => _later(card, id) : null,
+                child: face,
+              ),
+            ),
+          ],
         ),
       ),
     );

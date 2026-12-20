@@ -87,6 +87,18 @@ final class Look {
     required this.mokoBar,
   });
 
+  /// Small quiet text: a caption under or over something ("Reps", "Playing from").
+  TextStyle get caption => body.copyWith(color: dim, fontSize: 11);
+
+  /// A small bold heading over a group or a value ("Up next", "Done").
+  TextStyle get label => caption.copyWith(fontWeight: FontWeight.w700);
+
+  /// A label spaced out, over a shelf or a page ("Recently played", "Edit workout").
+  TextStyle get eyebrow => label.copyWith(letterSpacing: 1.2);
+
+  /// Quiet text a step bigger: hints, and the line under a row ("3 × 12").
+  TextStyle get note => body.copyWith(color: dim, fontSize: 12);
+
   /// [text] as the big type sets it.
   String loud(String text) => shout ? text.toUpperCase() : text;
 
@@ -147,6 +159,9 @@ class LookChoice extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The look after the one on show, round to the first: what the Look menu item offers.
+  Look get following => looks[(looks.indexOf(_look) + 1) % looks.length];
+
   /// Shows the look after this one, round to the first.
-  void next() => choose(looks[(looks.indexOf(_look) + 1) % looks.length]);
+  void next() => choose(following);
 }

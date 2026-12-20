@@ -203,9 +203,7 @@ class _SetClock extends StatelessWidget {
                 children: [
                   Icon(Icons.timer_outlined, size: 15, color: look.dim),
                   const SizedBox(width: 4),
-                  RollingNumber(secs ~/ 60, style: style),
-                  Text(':', style: style),
-                  RollingNumber(secs % 60, digits: 2, pad: true, style: style),
+                  RollingClock(secs, style: style),
                 ],
               ),
             ),
@@ -264,10 +262,7 @@ class _Nudge extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            caption,
-            style: look.body.copyWith(color: look.dim, fontSize: 11),
-          ),
+          Text(caption, style: look.caption),
         ],
       ),
     );
@@ -434,10 +429,7 @@ class _RestLeft extends StatelessWidget {
         '$seconds',
         style: look.display.copyWith(fontSize: 32, color: look.ink),
       ),
-      Text(
-        look.loud('Rest'),
-        style: look.body.copyWith(color: look.dim, fontSize: 11),
-      ),
+      Text(look.loud('Rest'), style: look.caption),
     ],
   );
 }

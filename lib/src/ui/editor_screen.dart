@@ -12,6 +12,7 @@ import '../motion/trip_stage.dart';
 import '../state/editor_controller.dart';
 import 'add_sheet.dart';
 import 'edit_route.dart';
+import 'parts/accent_button.dart';
 import 'parts/cover_face.dart';
 import 'parts/track_row.dart';
 import 'parts/typed_name.dart';
@@ -360,31 +361,14 @@ class _TopBar extends StatelessWidget {
             child: Text(
               look.loud(editing ? 'Edit workout' : 'New workout'),
               textAlign: TextAlign.center,
-              style: look.body.copyWith(
-                color: look.dim,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.2,
-              ),
+              style: look.eyebrow.copyWith(fontSize: 12),
             ),
           ),
-          // Disabled, Save wears the line colour; no fade, so the page's motion stays its own.
-          TextButton(
+          AccentButton(
             key: const ValueKey<String>('save workout'),
+            text: 'Save',
             onPressed: canSave ? onSave : null,
-            style: TextButton.styleFrom(
-              backgroundColor: look.accent,
-              foregroundColor: look.onAccent,
-              disabledBackgroundColor: look.line,
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-            ),
-            child: Text(
-              look.loud('Save'),
-              style: look.body.copyWith(
-                color: !canSave ? look.dim : look.onAccent,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 18),
           ),
         ],
       ),
@@ -460,10 +444,7 @@ class _Header extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  look.loud('Name'),
-                  style: look.body.copyWith(color: look.dim, fontSize: 11),
-                ),
+                Text(look.loud('Name'), style: look.caption),
                 const SizedBox(height: 4),
                 SizedBox(
                   height: 44,

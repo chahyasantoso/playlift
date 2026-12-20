@@ -7,6 +7,9 @@ import '../look/look.dart';
 import '../motion/editor_stage.dart';
 import '../motion/motion_stage.dart';
 import '../state/editor_controller.dart';
+import 'look_sheet.dart';
+import 'parts/accent_button.dart';
+import 'parts/rolling_number.dart';
 
 /// Opens Add's list of exercises in Flutter's own bottom sheet over the editor, [height] tall:
 /// it drags down to close, and the phone's back or a tap above it closes it too. The sheet's way
@@ -17,34 +20,22 @@ Future<void> showAddSheet(
   required double height,
   required AnimationController animation,
 }) {
-  // Read, not watched: this runs from a tap.
-  final look = context.read<LookChoice>().look;
   final stage = context.read<EditorStage>();
-  final editor = context.read<EditorController>();
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    transitionAnimationController: animation,
-    constraints: BoxConstraints.tightFor(height: height),
-    backgroundColor: look.surface,
+  return showLookSheet<void>(
+    context,
+    name: 'add',
+    height: height,
+    animation: animation,
     // Light, so the tracks above stay in view as each pick drops in.
-    barrierColor: look.page.withValues(alpha: 0.25),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(look.radius + 10),
+    veil: 0.25,
+    providers: [
+      Provider<EditorStage>.value(value: stage),
+      Provider<MotionStage>.value(value: stage),
+      ChangeNotifierProvider<EditorController>.value(
+        value: context.read<EditorController>(),
       ),
-    ),
-    routeSettings: const RouteSettings(name: 'add'),
-    builder: (_) => MultiProvider(
-      providers: [
-        Provider<EditorStage>.value(value: stage),
-        Provider<MotionStage>.value(value: stage),
-        ChangeNotifierProvider<EditorController>.value(value: editor),
-      ],
-      child: const AddSheet(),
-    ),
+    ],
+    child: const AddSheet(),
   );
 }
 
@@ -57,33 +48,17 @@ class AddSheet extends StatefulWidget {
   State<AddSheet> createState() => _AddSheetState();
 }
 
-class _AddSheetState extends State<AddSheet> {
-  RouteValue? _route;
-  void Function()? _arrive;
-
+class _AddSheetState extends State<AddSheet> with SheetFollow {
   EditorStage get _stage => context.read<EditorStage>();
   EditorController get _editor => context.read<EditorController>();
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_route != null) return;
-    // The sheet's own route leads: as it opens, closes or follows the finger, so do its rows.
-    final route = ModalRoute.of(context)!;
-    _route = routeValue(_stage.engine, route);
-    _arrive = _stage.followAdd(
-      _route!.value,
-      route.animation?.value ?? 1,
-      _order(_editor.draft.offered),
-    );
-  }
+  MotionStage get stage => _stage;
 
+  // As the sheet opens, closes or follows the finger, so do its rows.
   @override
-  void dispose() {
-    _arrive?.call();
-    _route?.stop();
-    super.dispose();
-  }
+  void Function() follow(Value sheet, double now) =>
+      _stage.followAdd(sheet, now, _order(_editor.draft.offered));
 
   /// Each exercise's row, by its place in the catalog, top to bottom.
   static List<int> _order(List<Exercise> offered) => [
@@ -100,7 +75,7 @@ class _AddSheetState extends State<AddSheet> {
     relayout([
       for (final row in _order(_editor.draft.offered)) rows.hold(row),
     ], () => _editor.add(exercise));
-    rows.follow(_route!.value, _order(_editor.draft.offered));
+    rows.follow(sheet, _order(_editor.draft.offered));
   }
 
   @override
@@ -121,20 +96,10 @@ class _AddSheetState extends State<AddSheet> {
                   style: look.display.copyWith(color: look.ink, fontSize: 22),
                 ),
               ),
-              TextButton(
+              AccentButton(
                 key: const ValueKey<String>('add done'),
+                text: 'Done',
                 onPressed: () => Navigator.of(context).pop(),
-                style: TextButton.styleFrom(
-                  backgroundColor: look.accent,
-                  foregroundColor: look.onAccent,
-                ),
-                child: Text(
-                  look.loud('Done'),
-                  style: look.body.copyWith(
-                    color: look.onAccent,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
               ),
             ],
           ),
@@ -149,35 +114,26 @@ class _AddSheetState extends State<AddSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final exercise in offered)
-                  Moved(
+                  SheetRow(
                     key: ValueKey<String>('add row ${exercise.id}'),
-                    node: stage.node('add row ${_card(exercise)}'),
-                    child: Moved(
-                      node: stage.node('add row ${_card(exercise)} in'),
-                      child: ListTile(
-                        key: ValueKey<String>('add ${exercise.id}'),
-                        onTap: () => _pick(exercise),
-                        title: Text(
-                          exercise.name,
-                          style: look.body.copyWith(
-                            color: look.ink,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        subtitle: Text(
-                          '${exercise.sets} × ${exercise.reps} · rest '
-                          '${exercise.restSeconds ~/ 60}:'
-                          '${'${exercise.restSeconds % 60}'.padLeft(2, '0')}',
-                          style: look.body.copyWith(
-                            color: look.dim,
-                            fontSize: 12,
-                          ),
-                        ),
-                        trailing: Icon(
-                          Icons.add_circle,
-                          color: look.accentMark,
+                    stage: stage,
+                    name: 'add row ${_card(exercise)}',
+                    child: ListTile(
+                      key: ValueKey<String>('add ${exercise.id}'),
+                      onTap: () => _pick(exercise),
+                      title: Text(
+                        exercise.name,
+                        style: look.body.copyWith(
+                          color: look.ink,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
+                      subtitle: Text(
+                        '${exercise.sets} × ${exercise.reps} · rest '
+                        '${clockText(exercise.restSeconds)}',
+                        style: look.note,
+                      ),
+                      trailing: Icon(Icons.add_circle, color: look.accentMark),
                     ),
                   ),
               ],

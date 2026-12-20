@@ -73,6 +73,10 @@ Read this first, then PLAN.md. Update this file at the end of every milestone.
 - Readable accent and clear done rows: Dec 20 (PLAN.md, same name). New look colour `accentMark`
   for the accent as text, icons and thin lines (Gallery: black ink); "Playing" is an accent pill;
   done rows lie flat with a filled tick. 100 tests pass, analyze clean.
+- Shared widgets: Dec 20 (PLAN.md, same name). Text roles on the look (`caption`, `label`,
+  `eyebrow`, `note`), `AccentButton`, `RollingClock`, `TitleBar`/`MoreMenu`, and `showLookSheet`
+  with `SheetFollow` and `SheetRow` for all three sheets. 102 tests pass, analyze clean, contact
+  sheets unchanged but for Back to Library's press highlight.
 - Known: in Gallery, Now playing's set dots and rest ring are lime on off-white (fills, faint).
 
 ## How the user works
