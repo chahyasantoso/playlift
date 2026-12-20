@@ -14,7 +14,7 @@ import 'add_sheet.dart';
 import 'edit_route.dart';
 import 'parts/cover_face.dart';
 import 'parts/track_row.dart';
-import 'parts/typed_name.dart';
+import 'parts/typed_text.dart';
 import 'trip_layer.dart';
 
 /// The workout editor, laid out like a playlist: the album's cover and name at the top, its
@@ -467,9 +467,15 @@ class _Header extends StatelessWidget {
                 const SizedBox(height: 4),
                 SizedBox(
                   height: 44,
-                  child: TypedName(
+                  child: TypedText(
                     text: draft.title,
                     onChanged: editor.name,
+                    engine: stage.engine,
+                    reduced: stage.reduced,
+                    letterName: 'name letter',
+                    fieldKey: const ValueKey<String>('workout name'),
+                    maxLength: 18,
+                    textCapitalization: TextCapitalization.words,
                     autofocus: !editor.editing,
                     caret: look.accent,
                     hint: 'Name it',

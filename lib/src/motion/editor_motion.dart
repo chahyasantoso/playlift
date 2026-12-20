@@ -16,36 +16,6 @@ const swipeOutPx = 440.0;
 /// How long a removed row takes to slide out, in ms.
 const rowOutMs = 280.0;
 
-/// How long a typed letter takes to drop in, and a deleted one to fall away, in ms.
-const typedMs = 520.0;
-const typedOutMs = 300.0;
-
-/// A typed letter drops into the name from above, swinging a little, and lands with a bounce;
-/// calm, it only fades in.
-final typedIn = Move<bool>((t, _, calm, _) {
-  final ms = calm ? 180.0 : typedMs;
-  if (t >= ms + 1) return null;
-  final u = (t / ms).clamp(0.0, 1.0);
-  if (calm) return {'opacity': u};
-  // A damped bounce: down past its place, back up, and still.
-  final fall = 1 - math.exp(-6 * u) * math.cos(9 * u);
-  return {
-    'y': -46 * (1 - fall),
-    'rotate': -14 * math.exp(-5 * u) * math.cos(7 * u),
-    'opacity': (u * 4).clamp(0.0, 1.0),
-  };
-}, name: 'typed in');
-
-/// A deleted letter falls away, tipping over and fading; calm, it only fades.
-final typedOut = Move<bool>((t, start, calm, _) {
-  final ms = calm ? 140.0 : typedOutMs;
-  if (t >= ms + 1) return null;
-  final u = (t / ms).clamp(0.0, 1.0);
-  if (calm) return {'opacity': 1 - u};
-  final from = start.pose['y'] ?? 0;
-  return {'y': from + 40 * u * u, 'rotate': 35 * u, 'opacity': 1 - u};
-}, name: 'typed out');
-
 /// A new row drops into the list from just above its place and settles; calm, it only fades in.
 final rowIn = Move<bool>((t, _, calm, _) {
   final ms = calm ? 200.0 : 560.0;
