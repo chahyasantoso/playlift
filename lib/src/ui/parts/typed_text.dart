@@ -1,41 +1,77 @@
 import 'package:flutter/services.dart';
 import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
-import '../../motion/editor_motion.dart';
-import '../../motion/motion_stage.dart';
+import '../../motion/typed_motion.dart';
 
-/// The workout's name as it is typed: each new letter drops in from above and lands with a
-/// bounce, and a deleted letter tips over and falls away. An unseen text field over it takes the
-/// typing, so the phone's keyboard, its cursor keys and pasting all work as usual; the letters
-/// show what it holds.
-class TypedName extends StatefulWidget {
+/// Text as it is typed, each letter moved on its own: by default a new letter drops in from above
+/// and lands with a bounce, and a deleted one tips over and falls away ([moves]). An unseen text
+/// field over it takes the typing, so the phone's keyboard, its cursor keys and pasting all work
+/// as usual; the letters show what it holds, with a caret of their own.
+///
+/// The letters move on [engine], the screen's own, and only fade when [reduced]. Text too long for
+/// the room shrinks to fit it ([fit]). Nothing in it is Playlift's: the look, the field's key and
+/// its rules all come from the caller.
+class TypedText extends StatefulWidget {
   final String text;
   final ValueChanged<String> onChanged;
   final TextStyle style;
+
+  /// The caret's colour.
   final Color caret;
 
-  /// What shows while the name is empty.
+  /// What shows while the text is empty.
   final String hint;
   final TextStyle hintStyle;
+
+  /// The engine the letters move on, and whether motion is reduced.
+  final Engine<GerakNode> engine;
+  final bool reduced;
+
+  /// How the letters come and go.
+  final TypedMoves moves;
+
+  /// What each letter's node is called, numbered: `<letterName> 0`, `<letterName> 1`, and on.
+  final String letterName;
+
+  /// The unseen field's key, for tests and scripts that type into it.
+  final Key? fieldKey;
 
   /// Whether the field takes the keyboard as soon as it shows.
   final bool autofocus;
 
-  const TypedName({
+  /// The most characters it takes; null for no limit.
+  final int? maxLength;
+  final TextCapitalization textCapitalization;
+  final TextInputAction textInputAction;
+  final ValueChanged<String>? onSubmitted;
+
+  /// Whether text too long for the room shrinks to fit; if not, it runs on past the edge.
+  final bool fit;
+
+  TypedText({
     super.key,
     required this.text,
     required this.onChanged,
     required this.style,
     required this.caret,
-    required this.hint,
-    required this.hintStyle,
+    required this.engine,
+    this.reduced = false,
+    TypedMoves? moves,
+    this.hint = '',
+    this.hintStyle = const TextStyle(),
+    this.letterName = 'letter',
+    this.fieldKey,
     this.autofocus = false,
-  });
+    this.maxLength,
+    this.textCapitalization = TextCapitalization.none,
+    this.textInputAction = TextInputAction.done,
+    this.onSubmitted,
+    this.fit = true,
+  }) : moves = moves ?? typedMoves;
 
   @override
-  State<TypedName> createState() => _TypedNameState();
+  State<TypedText> createState() => _TypedTextState();
 }
 
 /// One letter on show: its character, its node and the element moving it.
@@ -45,19 +81,18 @@ typedef _Letter = ({
   GerakElement<GerakNode> moving,
 });
 
-class _TypedNameState extends State<TypedName> {
-  late final MotionStage _stage = context.read<MotionStage>();
+class _TypedTextState extends State<TypedText> {
   late final TextEditingController _field = TextEditingController(
     text: widget.text,
   );
-  final FocusNode _focus = FocusNode(debugLabel: 'workout name');
+  final FocusNode _focus = FocusNode(debugLabel: 'typed text');
   final List<_Letter> _letters = [];
 
-  /// Letters falling away, each with how far from the start of the name it was, in px.
+  /// Letters falling away, each with how far from the start of the text it was, in px.
   final List<({_Letter letter, double x})> _falling = [];
   var _made = 0;
 
-  /// How many times the name has changed, so the caret steadies at each.
+  /// How many times the text has changed, so the caret steadies at each.
   var _changes = 0;
 
   @override
@@ -71,20 +106,18 @@ class _TypedNameState extends State<TypedName> {
   }
 
   _Letter _letter(String char, {required bool dropping}) {
-    final node = GerakNode(name: 'name letter ${_made++}');
-    final calm = _stage.reduced;
-    final moving = _stage.engine.element(
+    final node = GerakNode(name: '${widget.letterName} ${_made++}');
+    final calm = widget.reduced;
+    final moving = widget.engine.element(
       node,
-      dropping
-          ? (calm ? const {'opacity': 0} : const {'y': -46, 'opacity': 0})
-          : const {'opacity': 1},
+      dropping ? widget.moves.from(calm: calm) : const {'opacity': 1},
     );
-    if (dropping) moving.run(typedIn, calm);
+    if (dropping) moving.run(widget.moves.letterIn, calm);
     return (char: char, node: node, moving: moving);
   }
 
   @override
-  void didUpdateWidget(TypedName old) {
+  void didUpdateWidget(TypedText old) {
     super.didUpdateWidget(old);
     if (widget.text != _field.text) {
       _field.value = TextEditingValue(
@@ -118,7 +151,7 @@ class _TypedNameState extends State<TypedName> {
     }
   }
 
-  /// How wide [text] is drawn in the name's style: a letter stands on its own, so the name's
+  /// How wide [text] is drawn in the text's style: a letter stands on its own, so the text's
   /// width is the sum of its letters'.
   double _widthOf(String text) {
     if (text.isEmpty) return 0;
@@ -132,7 +165,7 @@ class _TypedNameState extends State<TypedName> {
     return width;
   }
 
-  /// [letter] falls away from where it stood, [x] px from the start of the name.
+  /// [letter] falls away from where it stood, [x] px from the start of the text.
   void _fall(_Letter letter, double x) {
     final falling = (letter: letter, x: x);
     _falling.add(falling);
@@ -147,10 +180,10 @@ class _TypedNameState extends State<TypedName> {
         setState(() => _falling.remove(falling));
       },
     );
-    letter.moving.removeWith(typedOut, _stage.reduced);
-    _stage.engine
+    letter.moving.removeWith(widget.moves.letterOut, widget.reduced);
+    widget.engine
         .element(stand, const {'opacity': 1})
-        .removeWith(typedOut, _stage.reduced);
+        .removeWith(widget.moves.letterOut, widget.reduced);
   }
 
   @override
@@ -177,10 +210,11 @@ class _TypedNameState extends State<TypedName> {
       children: [
         // The falling letters hang where they stood, taking no room, so the caret and the next
         // letter move up at once; then the letters. Empty, the caret stands before the hint, as
-        // in a plain field. A name too long for the field shrinks to fit it.
+        // in a plain field. With [fit], text too long for the room shrinks to fit it.
         FittedBox(
-          fit: BoxFit.scaleDown,
+          fit: widget.fit ? BoxFit.scaleDown : BoxFit.none,
           alignment: Alignment.centerLeft,
+          clipBehavior: Clip.none,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -217,15 +251,16 @@ class _TypedNameState extends State<TypedName> {
           child: Opacity(
             opacity: 0,
             child: TextField(
-              key: const ValueKey<String>('workout name'),
+              key: widget.fieldKey,
               controller: _field,
               focusNode: _focus,
               autofocus: widget.autofocus,
               onChanged: widget.onChanged,
-              maxLength: 18,
+              onSubmitted: widget.onSubmitted,
+              maxLength: widget.maxLength,
               maxLengthEnforcement: MaxLengthEnforcement.enforced,
-              textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.done,
+              textCapitalization: widget.textCapitalization,
+              textInputAction: widget.textInputAction,
               decoration: const InputDecoration(
                 border: InputBorder.none,
                 counterText: '',
@@ -240,7 +275,7 @@ class _TypedNameState extends State<TypedName> {
   }
 }
 
-/// A blinking bar at the end of the name, standing in for the hidden field's own cursor. It shows
+/// A blinking bar at the end of the text, standing in for the hidden field's own cursor. It shows
 /// steady the moment a letter comes or goes ([typed] changes), and blinks again after.
 class _Caret extends StatefulWidget {
   final Color color;
