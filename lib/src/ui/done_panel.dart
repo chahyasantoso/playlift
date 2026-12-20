@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:gerak_flutter/gerak_flutter.dart';
@@ -10,6 +9,7 @@ import '../motion/done_motion.dart';
 import '../motion/player_stage.dart';
 import '../features/moko/ui/moko_level.dart';
 import '../state/player_controller.dart';
+import 'parts/accent_button.dart';
 import 'parts/rolling_number.dart';
 
 /// The Done screen's panel, where the player's controls were: the workout's time, sets, reps and
@@ -38,36 +38,27 @@ class DonePanel extends StatelessWidget {
                 _Stat(
                   index: 0,
                   label: 'Time',
-                  value: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _CountUp(seconds ~/ 60, at: statCountAt(0), style: count),
-                      Text(':', style: count),
-                      _CountUp(
-                        seconds % 60,
-                        at: statCountAt(0),
-                        style: count,
-                        digits: 2,
-                        pad: true,
-                      ),
-                    ],
+                  value: RollingClock(
+                    seconds,
+                    after: statCountAt(0),
+                    style: count,
                   ),
                 ),
                 _Stat(
                   index: 1,
                   label: 'Sets',
-                  value: _CountUp(
+                  value: RollingNumber(
                     totals.sets,
-                    at: statCountAt(1),
+                    after: statCountAt(1),
                     style: count,
                   ),
                 ),
                 _Stat(
                   index: 2,
                   label: 'Reps',
-                  value: _CountUp(
+                  value: RollingNumber(
                     totals.reps,
-                    at: statCountAt(2),
+                    after: statCountAt(2),
                     style: count,
                   ),
                 ),
@@ -77,9 +68,9 @@ class DonePanel extends StatelessWidget {
                   value: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _CountUp(
+                      RollingNumber(
                         player.session.ticked,
-                        at: statCountAt(3),
+                        after: statCountAt(3),
                         style: count,
                       ),
                       Text(
@@ -126,77 +117,12 @@ class _Stat extends StatelessWidget {
           children: [
             SizedBox(height: 38, child: Center(child: value)),
             const SizedBox(height: 2),
-            Text(
-              look.loud(label),
-              style: look.body.copyWith(
-                color: look.dim,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+            Text(look.loud(label), style: look.label),
           ],
         ),
       ),
     );
   }
-}
-
-/// A count that shows 0 until [at] ms after it is built, then rolls up to [count]. With reduced
-/// motion it shows [count] from the start.
-class _CountUp extends StatefulWidget {
-  final int count;
-  final double at;
-  final TextStyle style;
-  final int digits;
-  final bool pad;
-
-  const _CountUp(
-    this.count, {
-    required this.at,
-    required this.style,
-    this.digits = 1,
-    this.pad = false,
-  });
-
-  @override
-  State<_CountUp> createState() => _CountUpState();
-}
-
-class _CountUpState extends State<_CountUp> {
-  late int _shown;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    final calm = context.read<PlayerStage>().reduced;
-    _shown = calm ? widget.count : 0;
-    if (!calm) {
-      _timer = Timer(Duration(milliseconds: widget.at.round()), () {
-        if (mounted) setState(() => _shown = widget.count);
-      });
-    }
-  }
-
-  @override
-  void didUpdateWidget(_CountUp old) {
-    super.didUpdateWidget(old);
-    if (_timer?.isActive != true) _shown = widget.count;
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => RollingNumber(
-    _shown,
-    style: widget.style,
-    digits: widget.digits,
-    pad: widget.pad,
-  );
 }
 
 class _BackButton extends StatelessWidget {
@@ -205,37 +131,13 @@ class _BackButton extends StatelessWidget {
   const _BackButton({required this.onTap});
 
   @override
-  Widget build(BuildContext context) {
-    final look = Look.of(context);
-    return Semantics(
-      button: true,
-      label: 'Back to Library',
-      excludeSemantics: true,
-      child: Material(
-        color: look.accent,
-        borderRadius: BorderRadius.circular(look.radius),
-        child: InkWell(
-          key: const ValueKey<String>('done back'),
-          borderRadius: BorderRadius.circular(look.radius),
-          onTap: onTap,
-          child: SizedBox(
-            height: 52,
-            width: double.infinity,
-            child: Center(
-              child: Text(
-                look.loud('Back to Library'),
-                style: look.body.copyWith(
-                  color: look.onAccent,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AccentButton.wide(
+    context,
+    key: const ValueKey<String>('done back'),
+    text: 'Back to Library',
+    semanticsLabel: 'Back to Library',
+    onPressed: onTap,
+  );
 }
 
 /// Confetti bursting up from the plate as the workout ends, falling and fading as `burst` runs

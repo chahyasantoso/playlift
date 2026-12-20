@@ -48,9 +48,9 @@ Pinned gerak-flutter: `6881245` (Dec 20, 2026).
   widget by its style so a look switch redraws the number instead of rolling it.
 - **Fix in gerak:** add `minDigits` (room kept, aligned to the end) and `pad` (leading zeros)
   to `RollingCount`, and redraw at once when the style changes. A start delay (`after:`) is the
-  third thing it needs: Done's count-up waits before it rolls. PR #6 (pending) folds the clock
-  into `RollingClock`, `clockText` and `RollingNumber(after:)` in Playlift; with these three
-  options in gerak all of that shrinks to one-liners.
+  third thing it needs: Done's count-up waits before it rolls. Playlift now folds the clock into
+  `RollingClock`, `clockText` and `RollingNumber(after:)`; with these three options in gerak all
+  of that shrinks to one-liners.
 
 ### 4. `GerakPageRoute` has no hook for "fully open" (gap, medium)
 
@@ -105,15 +105,15 @@ Pinned gerak-flutter: `6881245` (Dec 20, 2026).
   be handed the route's value: the queue keeps an `open(share)` input just for the check.
 - **Workaround here:** `QueueMotion.follow(share, order:)` and `LibraryStage.followRecent` re-run
   the elements on each opening; `queueWith` drives the same code from a plain value for the check.
-- **Also found building the editor's Add sheet (PR #3):** to make the track list slide down with
-  the sheet, finger included, the editor had to own the sheet's `AnimationController`
+- **Also found building the editor's Add sheet:** to make the track list slide down with the
+  sheet, finger included, the editor had to own the sheet's `AnimationController`
   (`transitionAnimationController`) and read the sheet's size itself; `routeValue` alone didn't
-  carry that. And the opening, following and stopping of the route's value is the same 25 lines
-  in every sheet (the queue, a past session, Add).
+  carry that. And opening, following and stopping the route's value was the same 25 lines in every
+  sheet (the queue, a past session, Add).
 - **Fix in gerak:** a value that can be re-pointed at another source (`engine.follow(value)` or a
   `Value.bind(source)`), so the motion is built once against it and the sheet only binds its
-  route on open and unbinds on close. PR #6 (pending) gathers the lifecycle in Playlift as
-  `SheetFollow` (a State mixin), `SheetRow` and `showLookSheet`; together they are a ready
+  route on open and unbinds on close. Playlift now gathers the lifecycle as `SheetFollow` (a State
+  mixin), `SheetRow` and `showLookSheet` in `ui/look_sheet.dart`; together they are a ready
   "list that follows a sheet route" to port, with #12.
 
 ### 10. A rotating node's box trips the overlap check (rough edge, medium)
