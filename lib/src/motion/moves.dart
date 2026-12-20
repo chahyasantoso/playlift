@@ -2,12 +2,8 @@ import 'dart:math' as math;
 
 import 'package:gerak/gerak.dart';
 
-/// A move whose pose is a function of its run's time, for a run on a value's signal: the pose
-/// follows the value wherever it goes, and never ends.
-final onValue = Move<Pose Function(double t)>(
-  (t, _, at, _) => at(t),
-  name: 'on value',
-);
+// gerak's own onValue (a pose as a function of a value's number), for the moves that import this.
+export 'package:gerak/moves.dart' show onValue;
 
 /// Parameters for [spin]: the turning speed to reach, in degrees a second, and how long it takes
 /// to get there from the speed it had.

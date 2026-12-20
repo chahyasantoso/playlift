@@ -1,5 +1,5 @@
 name: playlift
-description: "A workout tracker that feels like a music player, with a creature that grows with you. Moved by gerak."
+description: "A workout tracker that feels like a music player. Moved by gerak."
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -13,19 +13,19 @@ dependencies:
   gerak:
     git:
       url: https://github.com/chahyasantoso/gerak-flutter.git
-      ref: 9c5e246242bce93ac2c59d5c573246ebcea260a4
+      ref: 6881245c7ce4d7f6d3d26adce1e8619544705dcc
       path: packages/gerak
   gerak_flutter:
     git:
       url: https://github.com/chahyasantoso/gerak-flutter.git
-      ref: 9c5e246242bce93ac2c59d5c573246ebcea260a4
+      ref: 6881245c7ce4d7f6d3d26adce1e8619544705dcc
       path: packages/gerak_flutter
   # Moko's real-time 3D body. flutter_scene is pre-1.0, so it is pinned to gerak_scene's version.
   flutter_scene: 0.24.6
   gerak_scene:
     git:
       url: https://github.com/chahyasantoso/gerak-flutter.git
-      ref: 9c5e246242bce93ac2c59d5c573246ebcea260a4
+      ref: 6881245c7ce4d7f6d3d26adce1e8619544705dcc
       path: packages/gerak_scene
   material_ui: ^1.14.0
   provider: ^6.1.6
@@ -49,9 +49,10 @@ flutter:
   assets:
     # The plate's two clicks (tool/sound/click.py).
     - assets/sounds/
-    # Moko at each stage: the 3D models, and the 2.5D parts and turn frames (tool/moko/).
-    - assets/moko/
-    - assets/moko/stage1/
-    - assets/moko/stage2/
-    - assets/moko/stage3/
-    - assets/moko/stage4/
+    # Moko is dormant (lib/src/features/moko), so its models and pictures stay out of the app.
+    # To wake Moko, put these lines back and build with --dart-define=PLAYLIFT_CREATURE=true.
+    # - assets/moko/
+    # - assets/moko/stage1/
+    # - assets/moko/stage2/
+    # - assets/moko/stage3/
+    # - assets/moko/stage4/

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:playlift/src/state/moko_growth.dart';
+import 'package:playlift/src/features/moko/state/moko_growth.dart';
 import 'package:playlift/src/state/workout_store.dart';
 
 void main() {

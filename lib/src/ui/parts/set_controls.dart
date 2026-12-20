@@ -8,7 +8,7 @@ import '../../domain/session.dart';
 import '../../look/look.dart';
 import '../../motion/player_stage.dart';
 import '../../state/player_controller.dart';
-import 'rolling_count.dart';
+import 'rolling_number.dart';
 
 /// How long the big button takes to change face (Play, Done, the rest ring), in ms.
 const faceMs = 240;
@@ -203,9 +203,9 @@ class _SetClock extends StatelessWidget {
                 children: [
                   Icon(Icons.timer_outlined, size: 15, color: look.dim),
                   const SizedBox(width: 4),
-                  RollingCount(secs ~/ 60, style: style),
+                  RollingNumber(secs ~/ 60, style: style),
                   Text(':', style: style),
-                  RollingCount(secs % 60, digits: 2, pad: true, style: style),
+                  RollingNumber(secs % 60, digits: 2, pad: true, style: style),
                 ],
               ),
             ),
@@ -320,7 +320,7 @@ class _BigButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(look.loud('Done'), style: label),
-          RollingCount(
+          RollingNumber(
             reps,
             digits: 2,
             style: look.display.copyWith(fontSize: 40, color: look.onAccent),

@@ -410,6 +410,32 @@ Delete keeps the workout but marks it removed (`WorkoutStore.remove`/`restore`),
 its name, and a new workout reuses a removed cover's place. The cover falls on its own `gone`
 lane: an added lane multiplies scale and opacity, so 1 means unchanged. Undo stays 5 seconds.
 
+## Gerak update and Moko put to sleep (Dec 20)
+
+The user asked (Dec 20) to move Playlift onto the newest gerak-flutter, follow its newest ways, and
+drop the creature idea for now without deleting it: Moko becomes a dormant feature, in a folder of
+its own.
+
+- **gerak** pinned to `6881245` (all three git entries). What gerak now has, Playlift takes from it
+  instead of its own copies: `GerakPageRoute` (Now playing's, the editor's and the Library's
+  routes; `onRoute` and `onGone` replace the listeners), `HandSwipe`, `EdgeSwipe` and
+  `BackGesture` (`page_swipe.dart` is gone), `RollingCount` (wrapped by `RollingNumber`, which
+  keeps the room for a set number of digits), and `onValue` (re-exported by `motion/moves.dart`).
+  Every stage's `dispose` calls `engine.dispose()`, then stops its own clock.
+- **Moko is dormant.** Everything that is only Moko's lives in `lib/src/features/moko/` (domain,
+  state, motion, ui; see its README), with its tests in `test/features/moko/`. `PlayliftApp(moko:)`
+  turns it on; it defaults to `--dart-define=PLAYLIFT_CREATURE=true`, so off. While off:
+  - the Library has no stage or level badge, Now playing shows the plate alone, the trip flies
+    the cover alone, and Done shows the stats and Back to Library with no level bar or evolution;
+  - Moko's growth is frozen: it is neither read nor written (`playlift.moko` stays as it was);
+  - its models and pictures are left out of the app (the `assets/moko/` lines in pubspec.yaml are
+    commented out; `tool/moko/` and the files under `assets/moko/` stay).
+- **Kept working:** `test/features/moko/moko_app_test.dart` plays the whole trip to Done with Moko
+  on, so the dormant code is still built and checked.
+- **Found on the way:** the first-run guide's veil and caption showed over Now playing when no
+  guide was playing (its node had no element until a guide started; Moko's breathing had hidden
+  it). The stage now gives the guide layer its hidden rest pose from the start.
+
 ## Proof for every milestone
 
 - **Motion files:** each `lib/src/motion/<file>.dart` passes

@@ -3,13 +3,13 @@ import 'package:gerak/moves.dart';
 import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:provider/provider.dart';
 
-import '../../domain/moko_stage.dart';
-import '../../motion/moko_motion.dart';
-import '../../motion/motion_stage.dart';
-import '../../state/moko_growth.dart';
-import '../moko/moko_3d.dart';
-import '../moko/moko_art.dart';
-import '../moko/moko_flat.dart';
+import '../domain/moko_stage.dart';
+import '../motion/moko_motion.dart';
+import '../../../motion/motion_stage.dart';
+import '../state/moko_growth.dart';
+import 'moko_3d.dart';
+import 'moko_art.dart';
+import 'moko_flat.dart';
 
 /// Where Moko's feet meet the floor in the Moko box, as an alignment: each form grows from there.
 const mokoFloor = Alignment(0, 63 / (mokoHeight / 2));

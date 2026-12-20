@@ -17,7 +17,8 @@ import 'src/state/feel.dart';
 import 'src/state/editor_controller.dart';
 import 'src/state/library_controller.dart';
 import 'src/state/history_store.dart';
-import 'src/state/moko_growth.dart';
+import 'src/features/moko/moko_feature.dart';
+import 'src/features/moko/state/moko_growth.dart';
 import 'src/state/player_controller.dart';
 import 'src/state/workout_store.dart';
 import 'src/ui/edit_route.dart';
@@ -28,7 +29,8 @@ import 'src/ui/play_route.dart';
 import 'src/ui/trip_layer.dart';
 
 /// Playlift: the Library, and a workout's Now playing on top of it. Between the two runs the trip
-/// ([TripStage]): the workout's cover flies onto the plate and Moko hops across, over both pages.
+/// ([TripStage]): the workout's cover flies onto the plate (and Moko hops across, when it is on),
+/// over both pages.
 class PlayliftApp extends StatefulWidget {
   /// The clock the motion runs on; a test passes one on its fake time.
   final FrameClock? clock;
@@ -46,7 +48,12 @@ class PlayliftApp extends StatefulWidget {
   /// The workouts, kept between runs; null starts afresh from the made-up library each time.
   final WorkoutStore? store;
 
-  /// How far Moko has grown, kept between runs; null starts it afresh each time.
+  /// Whether Moko is on. It is a dormant feature (`lib/src/features/moko`): off unless the build
+  /// defines `PLAYLIFT_CREATURE=true`.
+  final bool moko;
+
+  /// How far Moko has grown, kept between runs; null starts it afresh each time. Unused, and
+  /// left as it is, while Moko is off.
   final MokoGrowth? growth;
 
   /// The finished sessions and best sets, kept between runs; null starts with none each time.
@@ -63,6 +70,7 @@ class PlayliftApp extends StatefulWidget {
     this.look,
     this.open,
     this.store,
+    this.moko = mokoOnByDefault,
     this.growth,
     this.history,
     this.feel,
@@ -76,7 +84,11 @@ class _PlayliftAppState extends State<PlayliftApp> {
   FrameClock? get clock => widget.clock;
   bool? get reduced => widget.reduced;
   late final WorkoutStore _store = widget.store ?? WorkoutStore();
-  late final MokoGrowth _growth = widget.growth ?? MokoGrowth();
+
+  /// Moko's growth, or null while Moko is off: then nothing grows, and nothing is saved.
+  late final MokoGrowth? _growth = widget.moko
+      ? widget.growth ?? MokoGrowth()
+      : null;
   late final HistoryStore _history = widget.history ?? HistoryStore();
   late final Feel _feel = widget.feel ?? Feel(guided: true);
 
@@ -88,6 +100,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
     clock: clock,
     reduced: reduced ?? reducedMotion(context),
     route: widget.open == null ? 0 : 1,
+    moko: widget.moko,
   );
 
   @override
@@ -102,7 +115,9 @@ class _PlayliftAppState extends State<PlayliftApp> {
       ChangeNotifierProvider<LookChoice>(
         create: (_) => LookChoice(looks, initial: widget.look),
       ),
-      ChangeNotifierProvider<MokoGrowth>.value(value: _growth),
+      Provider<MokoFeature>.value(value: MokoFeature(widget.moko)),
+      if (_growth case final growth?)
+        ChangeNotifierProvider<MokoGrowth>.value(value: growth),
       ChangeNotifierProvider<WorkoutStore>.value(value: _store),
       ChangeNotifierProvider<HistoryStore>.value(value: _history),
       ChangeNotifierProvider<Feel>.value(value: _feel),
@@ -136,16 +151,17 @@ class _PlayliftAppState extends State<PlayliftApp> {
     ),
   );
 
-  Route<void> _libraryRoute() => PageRouteBuilder<void>(
+  Route<void> _libraryRoute() => GerakPageRoute<void>(
     settings: const RouteSettings(name: '/'),
     transitionDuration: Duration.zero,
-    reverseTransitionDuration: Duration.zero,
-    pageBuilder: (context, _, _) {
+    opaque: true,
+    builder: (context) {
       final calm = reduced ?? reducedMotion(context);
       return MultiProvider(
         providers: [
           Provider<LibraryStage>(
-            create: (_) => LibraryStage(clock: clock, reduced: calm),
+            create: (_) =>
+                LibraryStage(clock: clock, reduced: calm, moko: widget.moko),
             dispose: (_, stage) => stage.dispose(),
           ),
           Provider<MotionStage>(create: (c) => c.read<LibraryStage>()),
@@ -163,14 +179,14 @@ class _PlayliftAppState extends State<PlayliftApp> {
             final library = context.read<LibraryController>();
             library.onOpen = (workout) {
               final route = _playRoute(context, workout);
-              final growth = context.read<MokoGrowth>();
-              final before = growth.finished;
+              // A workout played to its end is kept in the history.
+              final before = _history.sessions.length;
               route.trip.begin(route.cover, workout);
               Navigator.of(context).push(route).then((_) {
                 final after = route.trip.reduced ? 0.0 : tripCloseMs;
                 // A finished session slides onto Recently played as its cover lands.
                 _history.reveal(after: after);
-                if (growth.finished == before) return;
+                if (_history.sessions.length == before) return;
                 library.newest(workout.id, after: after);
               });
             };
@@ -207,7 +223,8 @@ class _PlayliftAppState extends State<PlayliftApp> {
   );
 
   /// The editor's route for [draft], flying from the drum's [cover]. On saving, a new workout
-  /// flies home as its own new cover at the start of the drum, and Moko cheers once it lands.
+  /// flies home as its own new cover at the start of the drum, and Moko (when on) cheers once it
+  /// lands.
   EditRoute _editRoute(
     BuildContext context,
     Draft draft, {
@@ -268,6 +285,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
               clock: clock,
               reduced: calm,
               cards: workout.exercises.length,
+              moko: widget.moko,
             ),
             dispose: (_, stage) => stage.dispose(),
           ),
@@ -276,7 +294,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
             create: (context) => PlayerController(
               stage: context.read<PlayerStage>(),
               workout: workout,
-              growth: context.read<MokoGrowth>(),
+              growth: _growth,
               history: _history,
               store: _store,
               feel: _feel,

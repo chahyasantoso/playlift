@@ -4,12 +4,12 @@ import 'package:flutter/widgets.dart';
 import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:provider/provider.dart';
 
-import '../../domain/moko_stage.dart';
-import '../../look/look.dart';
-import '../../motion/moko_motion.dart';
-import '../../motion/motion_stage.dart';
-import '../parts/moko_view.dart';
-import '../parts/split_title.dart';
+import '../domain/moko_stage.dart';
+import '../../../look/look.dart';
+import '../motion/moko_motion.dart';
+import '../../../motion/motion_stage.dart';
+import 'moko_view.dart';
+import '../../../ui/parts/split_title.dart';
 import 'moko_3d.dart';
 import 'moko_art.dart';
 

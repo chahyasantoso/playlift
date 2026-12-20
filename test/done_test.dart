@@ -2,6 +2,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gerak_flutter/testing.dart';
 import 'package:playlift/app.dart';
+
+import 'support/every_frame.dart';
+
 import 'package:playlift/src/look/looks.dart';
 
 import 'support/done_tests.dart';
@@ -25,7 +28,13 @@ void main() {
       await loadAppFonts(tester);
       final report = await checkScene(
         tester,
-        () => PlayliftApp(look: look, reduced: false, history: seededHistory()),
+        () => EveryFrame(
+          child: PlayliftApp(
+            look: look,
+            reduced: false,
+            history: seededHistory(),
+          ),
+        ),
         doneWalk,
         size: phone.size,
         padding: padding,
@@ -41,7 +50,9 @@ void main() {
     await loadAppFonts(tester);
     final report = await checkScene(
       tester,
-      () => PlayliftApp(reduced: true, history: seededHistory()),
+      () => EveryFrame(
+        child: PlayliftApp(reduced: true, history: seededHistory()),
+      ),
       doneWalk,
       size: phone.size,
       padding: padding,
@@ -58,7 +69,9 @@ void main() {
     try {
       final report = await renderReel(
         tester,
-        () => PlayliftApp(reduced: false, history: seededHistory()),
+        () => EveryFrame(
+          child: PlayliftApp(reduced: false, history: seededHistory()),
+        ),
         script: doneReel,
         fps: reelAsked ? 30 : 10,
         out: paths.out,

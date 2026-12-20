@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:gerak_flutter/gerak_flutter.dart';
 
-import '../../motion/moko_motion.dart';
+import '../motion/moko_motion.dart';
 import 'moko_art.dart';
 
 /// The 2.5D Moko: each part's rendered picture drawn at its rig node's pose, inside the Moko box

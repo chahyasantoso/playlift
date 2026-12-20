@@ -3,12 +3,12 @@ import 'package:flutter/foundation.dart';
 import '../domain/history.dart';
 import '../domain/session.dart';
 import '../domain/workout.dart';
-import '../domain/moko_stage.dart';
+import '../features/moko/domain/moko_stage.dart';
 import '../motion/player_stage.dart';
-import '../ui/moko/moko_art.dart';
+import '../features/moko/ui/moko_art.dart';
 import 'feel.dart';
 import 'history_store.dart';
-import 'moko_growth.dart';
+import '../features/moko/state/moko_growth.dart';
 import 'workout_store.dart';
 
 /// Now playing's state: the session, and what the plate shows on each of its sides. Each tap goes
@@ -24,14 +24,15 @@ class PlayerController extends ChangeNotifier {
   /// Whether the queue's sheet is up.
   bool queueOpen = false;
 
-  /// Moko as it grows: a finished workout adds its reps to Moko's points.
-  final MokoGrowth growth;
+  /// Moko as it grows: a finished workout adds its reps to Moko's points. Null while Moko is
+  /// off, and then nothing grows.
+  final MokoGrowth? growth;
 
   /// When the workout's first set started (or was logged), and when it ended, on the app's clock.
   int? _startedAt;
   int? _endedAt;
 
-  /// What the finished workout gave Moko; null until it is finished.
+  /// What the finished workout gave Moko; null until it is finished, and while Moko is off.
   Gain? gain;
 
   /// The finished sessions and each exercise's best set; a finished workout is kept here.
@@ -49,12 +50,11 @@ class PlayerController extends ChangeNotifier {
   PlayerController({
     required this.stage,
     required Workout workout,
-    MokoGrowth? growth,
+    this.growth,
     this.history,
     this.store,
     this.feel,
   }) : _session = Session.start(workout),
-       growth = growth ?? MokoGrowth(),
        faces = [workout.exercises.first.id] {
     stage
       ..onRestOver = (() => send(RestOver(stage.now)))
@@ -162,11 +162,15 @@ class PlayerController extends ChangeNotifier {
     return (_endedAt ?? stage.now) - start;
   }
 
-  /// The workout is over: Moko gets its points (if any set was logged), and Done plays.
+  /// The workout is over: Moko gets its points (if any set was logged, and Moko is on), and Done
+  /// plays.
   void _finish() {
     _endedAt = stage.now;
     final totals = _session.totals;
-    final won = totals.sets > 0
+    final growth = this.growth;
+    final won = growth == null
+        ? null
+        : totals.sets > 0
         ? growth.add(_session.workout.id, totals.reps)
         : (
             fromLevel: growth.level,
@@ -179,12 +183,12 @@ class PlayerController extends ChangeNotifier {
       beaten = history?.record(_session, ms: workoutMs) ?? const [];
       store?.rememberRests(_session.rests);
     }
-    final evolves = won.evolves;
+    final evolves = won?.evolves ?? false;
     // The new form's turn is needed a couple of seconds from now.
-    if (evolves) MokoArt.loadTurn(MokoStage.at(won.toLevel));
+    if (won != null && evolves) MokoArt.loadTurn(MokoStage.at(won.toLevel));
     stage.showDone(
-      won.fromFill,
-      won.toFill,
+      won?.fromFill ?? 0,
+      won?.toFill ?? 0,
       evolves: evolves,
       best: beaten.isNotEmpty,
     );

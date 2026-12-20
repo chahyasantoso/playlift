@@ -7,8 +7,8 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:gerak_scene/gerak_scene.dart';
 import 'package:vector_math/vector_math.dart' as vm;
 
-import '../../domain/moko_stage.dart';
-import '../../motion/moko_motion.dart';
+import '../domain/moko_stage.dart';
+import '../motion/moko_motion.dart';
 import 'moko_art.dart';
 import 'moko_pose.dart';
 

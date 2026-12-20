@@ -6,7 +6,7 @@ import 'package:gerak/tools.dart' show motionScene;
 import 'package:gerak_flutter/gerak_flutter.dart';
 
 import '../domain/workout.dart';
-import 'moko_motion.dart';
+import '../features/moko/motion/moko_motion.dart';
 import 'motion_stage.dart';
 import 'moves.dart';
 import 'plate_motion.dart';
@@ -102,14 +102,21 @@ final class TripStage implements MotionStage {
   gerak.Element<GerakNode>? _coverFlyer;
   gerak.Element<GerakNode>? _mokoFlyer;
 
+  /// Whether Moko is on (see `features/moko`): only then does Moko hop across with the cover.
+  final bool moko;
+
   /// [route] is where the trip starts: 1 when the app opens straight into Now playing.
-  TripStage({FrameClock? clock, required this.reduced, double route = 0})
-    : _ownClock = clock == null,
-      clock = clock ?? FrameClock() {
+  TripStage({
+    FrameClock? clock,
+    required this.reduced,
+    double route = 0,
+    this.moko = false,
+  }) : _ownClock = clock == null,
+       clock = clock ?? FrameClock() {
     _route.set(route, jump: true);
     final scene = motionScene<GerakNode>(engine, (name, _) => node(name));
     // The Moko that flies stands breathing, bar down, as it does on both screens.
-    mokoWith(scene, calm: reduced)['rest']!();
+    if (moko) mokoWith(scene, calm: reduced)['rest']!();
     engine
         .element(node('library page'), libraryPageAt(route, calm: reduced))
         .run(
@@ -157,12 +164,14 @@ final class TripStage implements MotionStage {
       mokoTo: () => _boxOf(playerMoko),
     );
     final coverAt = coverFollow(ends, tilt: plateTilt);
-    final mokoAt = mokoFollow(ends);
     final p = _route.current;
     _coverFlyer = engine.element(next.coverNode, coverAt(p))
       ..run(onValue, coverAt, time: _route);
-    _mokoFlyer = engine.element(next.mokoNode, mokoAt(p))
-      ..run(onValue, mokoAt, time: _route);
+    if (moko) {
+      final mokoAt = mokoFollow(ends);
+      _mokoFlyer = engine.element(next.mokoNode, mokoAt(p))
+        ..run(onValue, mokoAt, time: _route);
+    }
     trip.value = next;
   }
 
@@ -204,10 +213,10 @@ final class TripStage implements MotionStage {
     );
   }
 
-  /// Stops the clock first, so nothing still moving writes to the closed writer.
+  /// The engine stops for good and closes its writer; then the clock stops, if this stage made it.
   void dispose() {
+    engine.dispose();
     if (_ownClock) clock.stop();
-    _widgets.dispose();
     trip.dispose();
   }
 }

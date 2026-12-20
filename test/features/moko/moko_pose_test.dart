@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:playlift/src/ui/moko/moko_art.dart';
-import 'package:playlift/src/ui/moko/moko_pose.dart';
+import 'package:playlift/src/features/moko/ui/moko_art.dart';
+import 'package:playlift/src/features/moko/ui/moko_pose.dart';
 
 void main() {
   const body = MokoPart(

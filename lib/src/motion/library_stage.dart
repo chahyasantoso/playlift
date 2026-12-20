@@ -1,7 +1,7 @@
 import 'package:gerak/tools.dart' show MotionInputs, motionScene;
 import 'package:gerak_flutter/gerak_flutter.dart';
 
-import 'moko_motion.dart';
+import '../features/moko/motion/moko_motion.dart';
 import 'moves.dart';
 import 'recent_motion.dart';
 import '../state/history_store.dart';
@@ -40,12 +40,15 @@ final class LibraryStage implements MotionStage {
   late final MotionInputs _moko;
   late final MotionInputs _recent;
 
-  LibraryStage({FrameClock? clock, required this.reduced})
+  /// Whether Moko is on (see `features/moko`); while it is off, Moko's inputs do nothing.
+  final bool moko;
+
+  LibraryStage({FrameClock? clock, required this.reduced, this.moko = false})
     : _ownClock = clock == null,
       clock = clock ?? FrameClock() {
     final scene = motionScene<GerakNode>(engine, (name, _) => node(name));
     _shelf = shelfWith(scene, covers: covers, calm: reduced);
-    _moko = mokoWith(scene, calm: reduced);
+    _moko = moko ? mokoWith(scene, calm: reduced) : mokoAsleep;
     _recent = recentWith(scene, cards: shelfSessions, calm: reduced);
     // On the Library Moko stands breathing, bar down, watching the covers go by.
     _moko['rest']!();
@@ -119,10 +122,10 @@ final class LibraryStage implements MotionStage {
   /// The sheet with a past session's details comes up, or goes down.
   void showRecent(bool open) => _recent['open']!(open ? 1.0 : 0.0);
 
-  /// Stops the clock first, so nothing still moving writes to the closed writer.
+  /// The engine stops for good and closes its writer; then the clock stops, if this stage made it.
   void dispose() {
+    engine.dispose();
     if (_ownClock) clock.stop();
-    _widgets.dispose();
   }
 }
 

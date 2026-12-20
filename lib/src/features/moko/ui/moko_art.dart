@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import '../../domain/moko_stage.dart';
+import '../domain/moko_stage.dart';
 
 /// Reads one asset's bytes: the app's bundle, or the files on disk in a test.
 typedef MokoBytes = Future<ByteData> Function(String path);

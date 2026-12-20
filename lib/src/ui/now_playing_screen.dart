@@ -4,29 +4,31 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../domain/moko_stage.dart';
+import '../features/moko/domain/moko_stage.dart';
 import '../domain/session.dart';
 import '../look/look.dart';
-import '../motion/moko_motion.dart';
+import '../features/moko/motion/moko_motion.dart';
 import '../motion/player_stage.dart';
 import '../state/feel.dart';
-import '../state/moko_growth.dart';
+import '../features/moko/moko_feature.dart';
+import '../features/moko/state/moko_growth.dart';
+import '../features/moko/ui/moko_level.dart';
 import '../state/player_controller.dart';
 import '../motion/trip_stage.dart';
 import 'done_panel.dart';
 import 'guide_layer.dart';
-import 'moko/moko_evolve.dart';
+import '../features/moko/ui/moko_evolve.dart';
 import 'parts/plate.dart';
-import 'parts/rolling_count.dart';
+import 'parts/rolling_number.dart';
 import 'parts/set_controls.dart';
 import 'parts/split_title.dart';
 import 'trip_layer.dart';
 import 'queue_sheet.dart';
 
-/// Now playing: the workout's plate with Moko lifting in front of it, the playing exercise with
+/// Now playing: the workout's plate (with Moko lifting in front of it, when Moko is on), the playing exercise with
 /// its sets and the workout's count so far, the Done button with − and + and its rest ring, and
 /// what's up next, which opens the queue. When the workout ends, Done plays here: confetti bursts
-/// from the plate and the controls give way to the workout's stats and Moko's level.
+/// from the plate and the controls give way to the workout's stats (and Moko's level).
 class NowPlayingScreen extends StatelessWidget {
   const NowPlayingScreen({super.key});
 
@@ -175,7 +177,7 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-/// The plate, with Moko standing in front of its lower edge, breaking out of it.
+/// The plate, with Moko (when on) standing in front of its lower edge, breaking out of it.
 class _Stage extends StatelessWidget {
   final Size size;
 
@@ -183,11 +185,18 @@ class _Stage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final moko = MokoFeature.of(context);
     final mokoScale = (size.height / 330).clamp(0.72, 1.0);
     final plate = math.min(
       size.width - 72,
-      size.height - mokoHeight * mokoScale * 0.5,
+      moko ? size.height - mokoHeight * mokoScale * 0.5 : size.height - 12,
     );
+    if (!moko) {
+      return Stack(
+        alignment: Alignment.topCenter,
+        children: [Positioned(top: 6, child: Plate(size: plate))],
+      );
+    }
     final finished = context.select<PlayerController, bool>(
       (player) => player.session.phase == Phase.finished,
     );
@@ -341,7 +350,7 @@ class _SoFar extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        RollingCount(session.totals.reps, style: strong, digits: 3),
+        RollingNumber(session.totals.reps, style: strong, digits: 3),
         Text(look.loud(' reps  ·  '), style: style),
         Text('${session.ticked}/${session.queue.length}', style: strong),
         Text(look.loud(' done'), style: style),

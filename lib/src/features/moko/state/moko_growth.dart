@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../domain/moko_stage.dart';
-import 'workout_store.dart';
+import '../../../state/workout_store.dart';
 
 /// Points Moko needs to go up one level: one point a rep.
 const pointsPerLevel = 100;

@@ -11,7 +11,6 @@ import '../motion/editor_stage.dart';
 import '../motion/trip_stage.dart';
 import '../state/editor_controller.dart';
 import 'edit_route.dart';
-import 'page_swipe.dart';
 import 'parts/cover_face.dart';
 import 'parts/track_row.dart';
 import 'parts/typed_name.dart';

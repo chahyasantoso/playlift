@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/draft.dart';
 import '../../domain/workout.dart';
 import '../../look/look.dart';
-import 'rolling_count.dart';
+import 'rolling_number.dart';
 
 /// One exercise in the editor's list, as a track: its number, its name, and its sets, reps and
 /// rest, each with a minus and a plus. The numbers roll as they change.
@@ -53,7 +53,7 @@ class TrackRow extends StatelessWidget {
         children: [
           Row(
             children: [
-              RollingCount(
+              RollingNumber(
                 number,
                 digits: 2,
                 pad: true,
@@ -172,8 +172,11 @@ class _Count extends StatelessWidget {
   const _Count(this.count);
 
   @override
-  Widget build(BuildContext context) =>
-      RollingCount(count, digits: 2, style: DefaultTextStyle.of(context).style);
+  Widget build(BuildContext context) => RollingNumber(
+    count,
+    digits: 2,
+    style: DefaultTextStyle.of(context).style,
+  );
 }
 
 /// A rest, as minutes and seconds, each rolling as it changes.
@@ -191,9 +194,9 @@ class _Rest extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          RollingCount(seconds ~/ 60, style: style),
+          RollingNumber(seconds ~/ 60, style: style),
           Text(':', style: style),
-          RollingCount(seconds % 60, digits: 2, pad: true, style: style),
+          RollingNumber(seconds % 60, digits: 2, pad: true, style: style),
         ],
       ),
     );

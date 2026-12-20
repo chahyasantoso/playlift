@@ -56,7 +56,13 @@ Read this first, then PLAN.md. Update this file at the end of every milestone.
   was seen), the first-run guide (tests pass `Feel(guided: true)` by default so older walks never
   see it), and deleting a workout with Undo. Guide and delete reels added. 90 tests pass, analyze
   clean. The user said yes on Dec 17 ("Push it"); committed and pushed.
-- Each stage stops its own FrameClock in dispose before closing its writer, or a popped route's
+- Gerak update and Moko asleep: Dec 20, on the user's ask (PLAN.md, "Gerak update and Moko put
+  to sleep"). gerak pinned to `6881245`; routes are `GerakPageRoute`s; swipe-back and rolling digits
+  come from gerak; stages call `engine.dispose()`. Moko lives in `lib/src/features/moko/` (its
+  README says how to wake it) and is off by default; its growth is frozen and its assets are out of
+  the app. The guide's veil no longer shows when no guide plays. 91 tests pass, analyze clean.
+  Not committed yet.
+- Each stage disposes its engine (`engine.dispose()`), then stops its own FrameClock before closing its writer, or a popped route's
   still-moving Moko writes after dispose. The hidden live covers sit 4000 px off screen so their
   text never lies under moving letters (the scene check counts it).
 - Known: in Gallery the queue's "Playing" label is lime on white (low contrast); the queue's
@@ -82,7 +88,8 @@ flutter run                     # Android phone, or -d windows for the 412x892 w
 flutter test                    # unit, widget, scene check and reel tests
 flutter analyze
 dart run gerak_flutter:check lib/src/motion/<file>.dart tool/<file>.json --name <entry> --text
-# entries: plate, moko, queue (the *With functions take options the CLI can't pass)
+# entries: plate, moko, queue (the *With functions take options the CLI can't pass);
+# Moko's is lib/src/features/moko/motion/moko_motion.dart
 flutter test --dart-define=SHEETS=true # contact sheets into build/sheets/
 flutter test --dart-define=REEL=true   # 30 fps reels into build/reel/
 ```
@@ -99,13 +106,22 @@ dependency_overrides:
 
 ## Notes for the next session
 
-- gerak-flutter is a git dependency pinned to `9c5e246` (newest `main`, shop work merged). Pub
-  needs the same commit on both entries, so change both to update.
+- What Playlift needs from gerak-flutter (bugs, gaps, workarounds kept here) is tracked in
+  `docs/gerak-feedback.md`. Add to it whenever gerak gets in the way, and drop the workaround when
+  a fix lands.
+
+- gerak-flutter is a git dependency pinned to `6881245` (newest `main`, Dec 20). Pub needs the
+  same commit on all three entries (gerak, gerak_flutter, gerak_scene), so change them together.
+  The examples now sit at the top of that repo (`examples/shop`, `examples/lists`).
+- The scene checks wrap the app in `EveryFrame` (`test/support/every_frame.dart`): gerak's
+  `checkScene` times each frame from the last one Flutter drew, so when every engine sleeps (no
+  Moko breathing any more) its fake clock runs tens of seconds ahead. Drop the wrapper once
+  `checkScene` times frames from the test's fake clock.
 - The look is modular (PLAN.md, "Looks"): screens read `Look.of(context)`, motion never does.
   The user asked for this on Dec 17 so they can keep exploring the look.
 - Tests run through the Very Good CLI test tool in this environment; a hook blocks
   `flutter test` and `flutter create` in the shell.
-- The shop example (`packages/gerak_flutter/examples/shop` on `main`) is the model for
+- The shop example (`examples/shop` on `main`) is the model for
   structure, test helpers (`test/support/shop_tests.dart`: the three phones, `checkScene` walks,
   `expectTripReel`) and the rolling digits (`ui/parts/rolling_price.dart`).
 - The helix example has the bent-mesh curved cards (`ui/curved/curved_card_layer.dart`) and the

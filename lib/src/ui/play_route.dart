@@ -4,7 +4,6 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 import '../domain/workout.dart';
 import '../motion/trip_motion.dart';
 import '../motion/trip_stage.dart';
-import 'page_swipe.dart';
 
 /// Now playing's route, for [workout], whose cover on the Library's drum is [cover]. It draws no
 /// transition of its own: its animation is the value the [TripStage] moves everything by, the
@@ -13,7 +12,7 @@ import 'page_swipe.dart';
 /// A finger drags it back by hand ([HandSwipe]): a swipe from the screen's left edge, or on a
 /// phone that keeps that edge for its own back gesture, as Android's gesture navigation does, that
 /// gesture ([BackGesture]). The trip plays back as far as the finger goes.
-class PlayRoute extends PageRoute<void> with HandSwipe<void> {
+class PlayRoute extends GerakPageRoute<void> with HandSwipe<void> {
   final Workout workout;
   final int cover;
   final TripStage trip;
@@ -26,19 +25,10 @@ class PlayRoute extends PageRoute<void> with HandSwipe<void> {
     required this.cover,
     required this.trip,
     required this.builder,
-  }) : super(settings: RouteSettings(name: '/play/${workout.id}'));
-
-  @override
-  bool get opaque => true;
-
-  @override
-  Color? get barrierColor => null;
-
-  @override
-  String? get barrierLabel => null;
-
-  @override
-  bool get maintainState => true;
+  }) : super(
+         settings: RouteSettings(name: '/play/${workout.id}'),
+         opaque: true,
+       );
 
   @override
   Duration get transitionDuration =>
@@ -48,38 +38,18 @@ class PlayRoute extends PageRoute<void> with HandSwipe<void> {
   Duration get reverseTransitionDuration =>
       Duration(milliseconds: (trip.reduced ? tripCalmMs : tripCloseMs).round());
 
+  // The navigator never calls this while it lays the page out offstage: the trip keeps the last
+  // real value.
   @override
-  void install() {
-    super.install();
-    animation!
-      ..addListener(_moved)
-      ..addStatusListener(_status);
-  }
-
-  // While offstage, the navigator lays the new page out with the animation at 1 for a frame: not
-  // where the page is, so the trip keeps the last real value.
-  void _moved() {
-    if (offstage) return;
-    final p = animation!.value;
-    trip.routeTo(p);
+  void onRoute(double t) {
+    trip.routeTo(t);
     // A drag back by hand, or a close, starts the trip back from the plate.
-    if (p < 1 && p > 0) trip.begin(cover, workout);
-  }
-
-  void _status(AnimationStatus status) {
-    if (status == AnimationStatus.completed ||
-        status == AnimationStatus.dismissed) {
-      trip.end();
-    }
+    if (t < 1 && t > 0) trip.begin(cover, workout);
+    if (t >= 1) trip.end();
   }
 
   @override
-  void dispose() {
-    animation
-      ?..removeListener(_moved)
-      ..removeStatusListener(_status);
-    super.dispose();
-  }
+  void onGone() => trip.end();
 
   @override
   Widget buildPage(

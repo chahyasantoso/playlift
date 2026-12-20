@@ -121,9 +121,9 @@ final class EditorStage implements MotionStage {
   /// The add panel slides up, or back down.
   void panel(bool open) => _panel.set(open ? 1 : 0);
 
-  /// Stops the clock first, so nothing still moving writes to the closed writer.
+  /// The engine stops for good and closes its writer; then the clock stops, if this stage made it.
   void dispose() {
+    engine.dispose();
     if (_ownClock) clock.stop();
-    _widgets.dispose();
   }
 }

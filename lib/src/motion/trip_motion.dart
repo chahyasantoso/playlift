@@ -4,8 +4,7 @@ import 'package:gerak/gerak.dart';
 import 'package:gerak/moves.dart';
 import 'package:gerak/tools.dart' show MotionInputs, MotionScene;
 
-import 'moko_motion.dart';
-import 'moves.dart';
+import '../features/moko/motion/moko_motion.dart';
 
 /// How long the trip from the Library into Now playing takes, and back; and both ways with
 /// reduced motion, a plain cross-fade.

@@ -5,10 +5,10 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 
 import '../domain/workout.dart';
 import '../look/look.dart';
-import '../motion/moko_motion.dart';
+import '../features/moko/motion/moko_motion.dart';
 import '../motion/trip_motion.dart';
 import '../motion/trip_stage.dart';
-import 'parts/moko_view.dart';
+import '../features/moko/ui/moko_view.dart';
 import 'parts/plate.dart';
 
 /// The layer over every page where the trip's flyers go: the workout's cover on its way to the
@@ -55,7 +55,7 @@ class TripLayer extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (on.kind == TripKind.play)
+                if (on.kind == TripKind.play && trip.moko)
                   Positioned(
                     left: 0,
                     top: 0,

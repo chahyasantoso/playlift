@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gerak_flutter/testing.dart';
-import 'package:playlift/src/domain/moko_stage.dart';
-import 'package:playlift/src/ui/moko/moko_art.dart';
+import 'package:playlift/src/features/moko/domain/moko_stage.dart';
+import 'package:playlift/src/features/moko/ui/moko_art.dart';
 
 /// Phones to check on, in logical px, with the status bar's and the home bar's room.
 const phones = [

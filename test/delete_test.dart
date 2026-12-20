@@ -2,6 +2,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gerak_flutter/testing.dart';
 import 'package:playlift/app.dart';
+
+import 'support/every_frame.dart';
+
 import 'package:playlift/src/state/workout_store.dart';
 
 import 'support/history_tests.dart';
@@ -56,10 +59,12 @@ void main() {
         tester,
         () {
           store = WorkoutStore();
-          return PlayliftApp(
-            reduced: calm,
-            store: store,
-            history: seededHistory(),
+          return EveryFrame(
+            child: PlayliftApp(
+              reduced: calm,
+              store: store,
+              history: seededHistory(),
+            ),
           );
         },
         deleteWalk,
@@ -88,7 +93,9 @@ void main() {
     try {
       final report = await renderReel(
         tester,
-        () => PlayliftApp(reduced: false, history: seededHistory()),
+        () => EveryFrame(
+          child: PlayliftApp(reduced: false, history: seededHistory()),
+        ),
         script: deleteWalk,
         fps: reelAsked ? 30 : 10,
         out: paths.out,

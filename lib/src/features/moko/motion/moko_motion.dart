@@ -5,8 +5,6 @@ import 'package:gerak/moves.dart';
 import 'package:gerak/rig.dart';
 import 'package:gerak/tools.dart' show MotionInputs, MotionScene;
 
-import 'moves.dart';
-
 /// Moko's size on screen, in px, with its origin in the middle of this box.
 const mokoWidth = 210.0;
 const mokoHeight = 176.0;
@@ -340,3 +338,18 @@ Pose _fromStart(double t, Start start, double s) {
           (start.pose[key] ?? value) + (value - (start.pose[key] ?? value)) * e,
   };
 }
+
+/// Moko's inputs while Moko is off: each takes what [mokoWith]'s does and does nothing, so a stage
+/// calls them the same way either way.
+final MotionInputs mokoAsleep = {
+  for (final input in const [
+    'rest',
+    'work',
+    'lift',
+    'down',
+    'set',
+    'cheer',
+    'look',
+  ])
+    input: ([Object? _]) {},
+};

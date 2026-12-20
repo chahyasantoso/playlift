@@ -8,8 +8,7 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 import '../domain/session.dart';
 import 'done_motion.dart';
 import 'guide_motion.dart';
-import 'moko_motion.dart';
-import 'moves.dart';
+import '../features/moko/motion/moko_motion.dart';
 import 'motion_stage.dart';
 import 'plate_motion.dart';
 import 'queue_motion.dart';
@@ -58,12 +57,19 @@ final class PlayerStage implements MotionStage {
   /// How far the queue is scrolled from the playing exercise, in cards.
   double _browse = 0;
 
-  PlayerStage({FrameClock? clock, required this.reduced, required int cards})
-    : _ownClock = clock == null,
-      clock = clock ?? FrameClock() {
+  /// Whether Moko is on (see `features/moko`); while it is off, Moko's inputs do nothing.
+  final bool moko;
+
+  PlayerStage({
+    FrameClock? clock,
+    required this.reduced,
+    required int cards,
+    this.moko = false,
+  }) : _ownClock = clock == null,
+       clock = clock ?? FrameClock() {
     final scene = motionScene<GerakNode>(engine, (name, _) => node(name));
     _plate = plateWith(scene, calm: reduced);
-    _moko = mokoWith(scene, calm: reduced);
+    _moko = moko ? mokoWith(scene, calm: reduced) : mokoAsleep;
     _queue = queueWith(scene, cards: cards, calm: reduced);
     _done = doneWith(scene, calm: reduced);
     _button = engine.element(node('done button'), const {'scale': 1})
@@ -71,6 +77,8 @@ final class PlayerStage implements MotionStage {
     _clock = engine.element(node('set time'), const {'ms': 0, 'opacity': 0});
     // A new exercise waits on Play: Moko stands breathing with the bar down.
     _moko['rest']!();
+    // The guide's layer rests hidden from the start, so it never shows before a guide plays.
+    _guideLayer;
   }
 
   late final GerakElement<GerakNode> _clock;
@@ -387,13 +395,14 @@ final class PlayerStage implements MotionStage {
     }
   }
 
-  /// Stops the clock first, so nothing still moving writes to the closed writer.
+  /// The engine stops for good and closes its writer, so nothing still moving writes after the
+  /// screen goes; then the clock stops, if this stage made it.
   void dispose() {
     _guideTimeline?.dispose();
     _endSet();
     _endRest();
+    engine.dispose();
     if (_ownClock) clock.stop();
-    _widgets.dispose();
   }
 }
 

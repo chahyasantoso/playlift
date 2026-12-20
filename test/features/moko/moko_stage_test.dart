@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:playlift/src/domain/moko_stage.dart';
+import 'package:playlift/src/features/moko/domain/moko_stage.dart';
 
 void main() {
   test('each form starts at its level', () {
