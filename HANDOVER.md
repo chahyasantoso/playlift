@@ -70,8 +70,10 @@ Read this first, then PLAN.md. Update this file at the end of every milestone.
 - Each stage disposes its engine (`engine.dispose()`), then stops its own FrameClock before closing its writer, or a popped route's
   still-moving Moko writes after dispose. The hidden live covers sit 4000 px off screen so their
   text never lies under moving letters (the scene check counts it).
-- Known: in Gallery the queue's "Playing" label is lime on white (low contrast); the queue's
-  done cards could read more clearly as done.
+- Readable accent and clear done rows: Dec 20 (PLAN.md, same name). New look colour `accentMark`
+  for the accent as text, icons and thin lines (Gallery: black ink); "Playing" is an accent pill;
+  done rows lie flat with a filled tick. 100 tests pass, analyze clean.
+- Known: in Gallery, Now playing's set dots and rest ring are lime on off-white (fills, faint).
 
 ## How the user works
 

@@ -190,20 +190,27 @@ class _QueueSheetState extends State<QueueSheet> {
     final done = row.kind == _Kind.done;
     final progress = session.progressOf(id);
     final status = playing
-        ? '${look.loud('Playing')} · set ${(progress.sets + 1).clamp(1, exercise.sets)} of ${exercise.sets}'
+        ? 'set ${(progress.sets + 1).clamp(1, exercise.sets)} of ${exercise.sets}'
         : done
-        ? '${exercise.sets} sets done'
+        ? 'Done · ${progress.sets} sets · ${progress.reps} reps'
         : progress.sets > 0
         ? '${progress.sets} of ${exercise.sets} sets'
         : '${exercise.sets} × ${exercise.reps}';
+    final statusStyle = look.body.copyWith(color: look.dim, fontSize: 12);
+    // A done row lies flat on the sheet (no fill, no border) below the raised rows still to do;
+    // its border stays, unseen, so nothing in it shifts.
     final face = Container(
       height: playing ? 72 : 58,
       padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
-        color: look.card,
+        color: done ? null : look.card,
         borderRadius: BorderRadius.circular(look.radius * 0.7),
         border: Border.all(
-          color: playing ? look.accent : look.line,
+          color: playing
+              ? look.accentMark
+              : done
+              ? const Color(0x00000000)
+              : look.line,
           width: playing ? 2 : 1,
         ),
       ),
@@ -221,12 +228,17 @@ class _QueueSheetState extends State<QueueSheet> {
                 '${row.number}',
                 style: look.display.copyWith(color: look.dim, fontSize: 18),
               ),
-              _Kind.done => Text(
-                '✓',
-                style: look.body.copyWith(
-                  color: look.tick,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
+              _Kind.done => Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  key: ValueKey<String>('queue tick $id'),
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: look.tick,
+                  ),
+                  child: Icon(Icons.check, size: 18, color: look.card),
                 ),
               ),
             },
@@ -242,20 +254,23 @@ class _QueueSheetState extends State<QueueSheet> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: look.body.copyWith(
-                    color: look.cardInk,
+                    color: done ? look.dim : look.cardInk,
                     fontSize: playing ? 17 : 15,
                     fontWeight: FontWeight.w700,
                     decoration: done ? TextDecoration.lineThrough : null,
+                    decorationColor: look.dim,
                   ),
                 ),
-                Text(
-                  status,
-                  maxLines: 1,
-                  style: look.body.copyWith(
-                    color: playing ? look.accent : look.dim,
-                    fontSize: 12,
-                  ),
-                ),
+                if (playing)
+                  Row(
+                    children: [
+                      _Pill(look: look, text: look.loud('Playing')),
+                      const SizedBox(width: 6),
+                      Text(status, maxLines: 1, style: statusStyle),
+                    ],
+                  )
+                else
+                  Text(status, maxLines: 1, style: statusStyle),
               ],
             ),
           ),
@@ -284,12 +299,16 @@ class _QueueSheetState extends State<QueueSheet> {
                         children: [
                           for (final side in [0, 1]) ...[
                             if (side == 1) const Spacer(),
-                            Icon(Icons.update, color: look.accent, size: 18),
+                            Icon(
+                              Icons.update,
+                              color: look.accentMark,
+                              size: 18,
+                            ),
                             const SizedBox(width: 6),
                             Text(
                               look.loud('Later'),
                               style: look.body.copyWith(
-                                color: look.accent,
+                                color: look.accentMark,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
@@ -313,7 +332,7 @@ class _QueueSheetState extends State<QueueSheet> {
                         }
                       : null,
                   onHorizontalDragEnd: next ? (_) => _later(card, id) : null,
-                  child: Opacity(opacity: done ? 0.5 : 1, child: face),
+                  child: face,
                 ),
               ),
             ],
@@ -325,6 +344,33 @@ class _QueueSheetState extends State<QueueSheet> {
 }
 
 enum _Kind { playing, next, done }
+
+/// "Playing" as a small pill in the accent, with [Look.onAccent] text, so it reads in every look.
+class _Pill extends StatelessWidget {
+  final Look look;
+  final String text;
+
+  const _Pill({required this.look, required this.text});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const ValueKey<String>('queue playing pill'),
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+    decoration: BoxDecoration(
+      color: look.accent,
+      borderRadius: BorderRadius.circular(99),
+    ),
+    child: Text(
+      text,
+      style: look.body.copyWith(
+        color: look.onAccent,
+        fontSize: 11,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 0.4,
+      ),
+    ),
+  );
+}
 
 /// One row of the sheet: exercise [card] of the workout, which section it is in, and its number
 /// up next.

@@ -240,11 +240,11 @@ class _UndoBar extends StatelessWidget {
               TextButton(
                 key: const ValueKey<String>('undo delete'),
                 onPressed: library.undo,
-                style: TextButton.styleFrom(foregroundColor: look.accent),
+                style: TextButton.styleFrom(foregroundColor: look.accentMark),
                 child: Text(
                   look.loud('Undo'),
                   style: look.body.copyWith(
-                    color: look.accent,
+                    color: look.accentMark,
                     fontWeight: FontWeight.w800,
                   ),
                 ),

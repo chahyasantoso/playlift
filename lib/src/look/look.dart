@@ -21,6 +21,11 @@ final class Look {
   /// The one accent colour, and text or icons drawn on it.
   final Color accent, onAccent;
 
+  /// The accent where it is text, an icon or a thin line on the page or a card. A look whose
+  /// accent is too pale to read on its paper sets a darker colour here and keeps [accent] for
+  /// fills.
+  final Color accentMark;
+
   /// Thin lines, empty set dots and the rest ring's track.
   final Color line;
 
@@ -60,6 +65,7 @@ final class Look {
     required this.dim,
     required this.accent,
     required this.onAccent,
+    required this.accentMark,
     required this.line,
     required this.bars,
     required this.display,

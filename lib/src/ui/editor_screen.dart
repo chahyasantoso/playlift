@@ -122,7 +122,10 @@ class _EditorScreenState extends State<EditorScreen> {
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(
               'Discard',
-              style: TextStyle(color: look.accent, fontWeight: FontWeight.w800),
+              style: TextStyle(
+                color: look.accentMark,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ],
@@ -215,12 +218,14 @@ class _EditorScreenState extends State<EditorScreen> {
                       editor.putDown();
                       editor.showAdd(true);
                     },
-                    style: TextButton.styleFrom(foregroundColor: look.accent),
+                    style: TextButton.styleFrom(
+                      foregroundColor: look.accentMark,
+                    ),
                     icon: const Icon(Icons.add, size: 18),
                     label: Text(
                       look.loud('Add'),
                       style: look.body.copyWith(
-                        color: look.accent,
+                        color: look.accentMark,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -616,7 +621,10 @@ class _AddPanel extends StatelessWidget {
                             fontSize: 12,
                           ),
                         ),
-                        trailing: Icon(Icons.add_circle, color: look.accent),
+                        trailing: Icon(
+                          Icons.add_circle,
+                          color: look.accentMark,
+                        ),
                       ),
                   ],
                 ),

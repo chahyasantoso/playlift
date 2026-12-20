@@ -36,7 +36,7 @@ class TrackRow extends StatelessWidget {
         color: look.surface,
         borderRadius: BorderRadius.circular(look.radius.clamp(0, 16)),
         border: Border.all(
-          color: lifted ? look.accent : look.line,
+          color: lifted ? look.accentMark : look.line,
           width: lifted ? 2 : 1,
         ),
         boxShadow: [
@@ -57,7 +57,10 @@ class TrackRow extends StatelessWidget {
                 number,
                 digits: 2,
                 pad: true,
-                style: look.display.copyWith(color: look.accent, fontSize: 18),
+                style: look.display.copyWith(
+                  color: look.accentMark,
+                  fontSize: 18,
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
