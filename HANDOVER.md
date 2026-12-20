@@ -2,7 +2,11 @@
 
 Read this first, then PLAN.md. Update this file at the end of every milestone.
 
-## Status (2026-12-17, Jakarta)
+## Status (2026-12-20, Jakarta)
+
+Summary: milestones 1 to 8 are done and on main, Moko is dormant (off by default), and the queue,
+past-session and Add panels are real bottom sheets. Open for review: PR #5 (TypedText) and PR #6
+(shared widgets, pending). The dated entries below are the log.
 
 - Done: the private repo, PLAN.md, this file, the README. The user agreed the plan on Dec 17
   ("push the plan and start").
@@ -73,6 +77,21 @@ Read this first, then PLAN.md. Update this file at the end of every milestone.
 - Readable accent and clear done rows: Dec 20 (PLAN.md, same name). New look colour `accentMark`
   for the accent as text, icons and thin lines (Gallery: black ink); "Playing" is an accent pill;
   done rows lie flat with a filled tick. 100 tests pass, analyze clean.
+- CI (PRs #1 and #4, merged): `.github/workflows/ci.yml` pins Flutter 3.50.3 and runs `analyze`
+  and `test` as parallel jobs. On PRs the dormant Moko tests (`test/features/moko`) run only if the
+  PR touches Moko code, tests, assets, pubspec or workflows; pushes to main run everything.
+- Editor's Add as a real bottom sheet (PR #3, merged): `showModalBottomSheet` with `SheetRows`
+  rows, a list that gives the sheet room and follows it, picks that drop in at the end of the list.
+  The fake `_AddPanel` and `EditorController.showAdd` are gone.
+- TypedText (PR #5, open): the workout name field is `lib/src/ui/parts/typed_text.dart`, with its
+  moves in `lib/src/motion/typed_motion.dart`. It takes the engine, reduced flag and moves, and
+  reads nothing of Playlift's. `tool/queue.json` drives the queue check with `open` and `drag`.
+  105 tests pass, analyze clean.
+- Shared widgets (PR #6, open, pending): `Look.caption/label/eyebrow/note`, `AccentButton`,
+  `RollingClock`/`clockText`, `TitleBar`/`MoreMenu`, `showLookSheet`/`SheetFollow`/`SheetRow`.
+  Nothing should change on screen (the only pixel difference is Done's Back to Library, now a
+  `TextButton`). Until it merges, screens still carry their own copies. It may need a small rebase
+  against PR #5 in the editor.
 - Known: in Gallery, Now playing's set dots and rest ring are lime on off-white (fills, faint).
 
 ## How the user works
@@ -87,7 +106,7 @@ Read this first, then PLAN.md. Update this file at the end of every milestone.
 - They run the app on their PC (Windows) and an Android phone; gerak-flutter is cloned at
   `C:\Data\dev\gerak-flutter`.
 
-## How to run (once milestone 1 lands)
+## How to run
 
 ```sh
 flutter pub get
@@ -117,12 +136,14 @@ dependency_overrides:
   session's details are real modal bottom sheets (`showQueueSheet`, `showRecentSheet`); each
   sheet ties its rows and the page behind to its route with `routeValue` (rows via `SheetRows`:
   a drag-following node plus a timed cascade, not the slide itself), and re-provides the
-  stage and controller it needs, since the sheet's route sits above the page's providers. Next
-  candidate: the editor's Add panel (PLAN.md, "Real bottom sheets").
+  stage and controller it needs, since the sheet's route sits above the page's providers. The
+  editor's Add sheet follows the same rule (PR #3). Anything new that is a container should be
+  a Flutter widget first, with gerak moving what is inside and behind it.
 
 - What Playlift needs from gerak-flutter (bugs, gaps, workarounds kept here) is tracked in
-  `docs/gerak-feedback.md`. Add to it whenever gerak gets in the way, and drop the workaround when
-  a fix lands.
+  `docs/gerak-feedback.md` (19 entries: bugs and gaps, performance to measure, and upstream
+  candidates such as `TypedText`, `SplitTitle`, `BentMesh`/`Snapshot` and the sheet row cascade).
+  Add to it whenever gerak gets in the way, and drop the workaround when a fix lands.
 
 - gerak-flutter is a git dependency pinned to `6881245` (newest `main`, Dec 20). Pub needs the
   same commit on all three entries (gerak, gerak_flutter, gerak_scene), so change them together.

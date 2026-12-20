@@ -47,7 +47,10 @@ Pinned gerak-flutter: `6881245` (Dec 20, 2026).
   widest digit itself, wraps `RollingCount` in a fixed-width box, pads the text, and keys the
   widget by its style so a look switch redraws the number instead of rolling it.
 - **Fix in gerak:** add `minDigits` (room kept, aligned to the end) and `pad` (leading zeros)
-  to `RollingCount`, and redraw at once when the style changes.
+  to `RollingCount`, and redraw at once when the style changes. A start delay (`after:`) is the
+  third thing it needs: Done's count-up waits before it rolls. PR #6 (pending) folds the clock
+  into `RollingClock`, `clockText` and `RollingNumber(after:)` in Playlift; with these three
+  options in gerak all of that shrinks to one-liners.
 
 ### 4. `GerakPageRoute` has no hook for "fully open" (gap, medium)
 
@@ -102,9 +105,16 @@ Pinned gerak-flutter: `6881245` (Dec 20, 2026).
   be handed the route's value: the queue keeps an `open(share)` input just for the check.
 - **Workaround here:** `QueueMotion.follow(share, order:)` and `LibraryStage.followRecent` re-run
   the elements on each opening; `queueWith` drives the same code from a plain value for the check.
+- **Also found building the editor's Add sheet (PR #3):** to make the track list slide down with
+  the sheet, finger included, the editor had to own the sheet's `AnimationController`
+  (`transitionAnimationController`) and read the sheet's size itself; `routeValue` alone didn't
+  carry that. And the opening, following and stopping of the route's value is the same 25 lines
+  in every sheet (the queue, a past session, Add).
 - **Fix in gerak:** a value that can be re-pointed at another source (`engine.follow(value)` or a
   `Value.bind(source)`), so the motion is built once against it and the sheet only binds its
-  route on open and unbinds on close.
+  route on open and unbinds on close. PR #6 (pending) gathers the lifecycle in Playlift as
+  `SheetFollow` (a State mixin), `SheetRow` and `showLookSheet`; together they are a ready
+  "list that follows a sheet route" to port, with #12.
 
 ### 10. A rotating node's box trips the overlap check (rough edge, medium)
 
@@ -181,6 +191,35 @@ Pinned gerak-flutter: `6881245` (Dec 20, 2026).
   Finding it took bisecting.
 - **Fix in gerak:** let `RollingCount` take a name (`RollingCount(name: 'track 3 reps')`) that its
   digit nodes carry, and have findings name the nearest named ancestor node.
+
+### 17. The cover flow's `BentMesh` and `Snapshot` are copied from an example (export, medium)
+
+- **What happens:** the Library's curved covers (`lib/src/ui/curved/`, `BentMesh` and
+  `Snapshot`, a live picture of a widget drawn on a bent mesh) are copied from the helix example's
+  `curved_card_layer.dart`, with a header saying so. Each app that wants curved cards copies the same
+  pair, and a fix in one never reaches the other.
+- **What stays in Playlift:** `CoverFlow` itself (it is tied to the Library and the trip).
+- **Fix in gerak:** export `BentMesh` and `Snapshot` from gerak_flutter (or a `CurvedCard`
+  that wraps both) with the helix example using it too. Then Playlift deletes its copies and bumps
+  the pin.
+
+### 18. `SplitTitle`: letters that swap out and in (idea, medium)
+
+- **What happens:** Playlift's `SplitTitle` (the Library's front title, and Moko's `EvolveName`
+  while dormant) is a title whose old letters lift out and new ones rise in, on gerak's `splitText`.
+  It reads `MotionStage` from Provider and its moves are fixed, so it's Playlift's only.
+- **Fix in gerak:** a transition for `SplitText` that takes an engine and moves (as
+  `TypedMoves` does), shipped with an example and tests. It pairs with `TypedText` (#13) as one
+  "letter motion" family.
+
+### 19. A swipe-aside row (idea, low)
+
+- **What happens:** a row dragged sideways shows what will happen under it, then commits past a
+  threshold: the queue's rows (send to Later, spring back) and the editor's tracks (swipe to
+  remove) both do it, each with its own code, and they behave differently after the commit. Only the
+  drag, the reveal and the threshold are common.
+- **Fix in gerak:** a `SwipeReveal(background, threshold, onCommit)` helper, if more than one app
+  needs it. Low value on its own.
 
 ## Done
 
