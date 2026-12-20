@@ -56,23 +56,36 @@ class _EditorScreenState extends State<EditorScreen>
     _added = _editor.added;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scroll.hasClients) return;
+      // Eased in as well as out: the list starts from still, under a row that is dropping in
+      // where it can be seen.
       _scroll.animateTo(
         _scroll.position.maxScrollExtent,
         duration: const Duration(milliseconds: 320),
-        curve: Curves.easeOutCubic,
+        curve: Curves.easeInOutCubic,
       );
     });
   }
 
-  /// Add opens its sheet, about half the screen tall, over the tracks. The name field lets go
-  /// first, so the keyboard goes down and doesn't come back when the sheet closes.
+  /// Where the tracks start on screen, so Add's sheet can leave a row of them in view.
+  final _tracks = GlobalKey();
+
+  /// Add opens its sheet over the tracks: about half the screen tall, short enough that a row of
+  /// tracks shows above it, to watch each pick drop in. The name field lets go first, so the
+  /// keyboard goes down and doesn't come back when the sheet closes.
   void _openAdd() {
     _editor.putDown();
     FocusManager.instance.primaryFocus?.unfocus();
     final media = MediaQuery.of(context);
     final inset = media.padding.bottom;
-    final body = media.size.height - media.padding.top - inset;
-    final room = math.min(body * 0.52, 430.0) + 48;
+    final box = _tracks.currentContext?.findRenderObject() as RenderBox?;
+    final top = box == null || !box.hasSize
+        ? media.size.height / 2
+        : box.localToGlobal(Offset.zero).dy;
+    final tall = (media.size.height - top - rowHeight - 16).clamp(
+      300.0 + inset,
+      480.0 + inset,
+    );
+    final room = tall - inset;
     // A sheet still closing keeps its own animation until it is gone.
     _sheets.removeWhere((old) {
       if (old == _sheet || !old.isDismissed) return false;
@@ -232,6 +245,7 @@ class _EditorScreenState extends State<EditorScreen>
               ),
             ),
             Expanded(
+              key: _tracks,
               child: rows.isEmpty && leaving.isEmpty
                   ? Center(
                       child: Text(
