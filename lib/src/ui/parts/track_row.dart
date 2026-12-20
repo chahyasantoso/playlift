@@ -156,9 +156,15 @@ class _Stepper extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             button('-', -1, Icons.remove),
-            DefaultTextStyle.merge(
-              style: look.display.copyWith(color: look.ink, fontSize: 18),
-              child: value,
+            // On a narrow phone a long value (a rest of 1:30) shrinks to fit between − and +.
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: DefaultTextStyle.merge(
+                  style: look.display.copyWith(color: look.ink, fontSize: 18),
+                  child: value,
+                ),
+              ),
             ),
             button('+', 1, Icons.add),
           ],

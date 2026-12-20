@@ -152,28 +152,33 @@ class _TypedNameState extends State<TypedName> {
     return Stack(
       alignment: Alignment.centerLeft,
       children: [
-        // The letters, then the falling ones laid over the end, where they were.
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (empty && _falling.isEmpty)
-              Text(widget.hint, style: widget.hintStyle),
-            for (final letter in _letters) _drawn(letter),
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [for (final letter in _falling) _drawn(letter)],
-                ),
-              ],
-            ),
-            if (_focus.hasFocus)
-              _Caret(
-                color: widget.caret,
-                height: (widget.style.fontSize ?? 30) * 0.9,
+        // The letters, then the falling ones laid over the end, where they were. A name too long
+        // for the field shrinks to fit it.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (empty && _falling.isEmpty)
+                Text(widget.hint, style: widget.hintStyle),
+              for (final letter in _letters) _drawn(letter),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [for (final letter in _falling) _drawn(letter)],
+                  ),
+                ],
               ),
-          ],
+              if (_focus.hasFocus)
+                _Caret(
+                  color: widget.caret,
+                  height: (widget.style.fontSize ?? 30) * 0.9,
+                ),
+            ],
+          ),
         ),
         Positioned.fill(
           child: Opacity(

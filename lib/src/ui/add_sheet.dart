@@ -173,7 +173,10 @@ class _AddSheetState extends State<AddSheet> {
                             fontSize: 12,
                           ),
                         ),
-                        trailing: Icon(Icons.add_circle, color: look.accentMark),
+                        trailing: Icon(
+                          Icons.add_circle,
+                          color: look.accentMark,
+                        ),
                       ),
                     ),
                   ),

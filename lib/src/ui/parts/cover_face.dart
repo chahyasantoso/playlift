@@ -56,13 +56,18 @@ class CoverFace extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          look.loud('Playlift'),
-                          style: look.body.copyWith(
-                            color: ink.withValues(alpha: 0.7),
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.4,
+                        Flexible(
+                          child: Text(
+                            look.loud('Playlift'),
+                            maxLines: 1,
+                            overflow: TextOverflow.clip,
+                            softWrap: false,
+                            style: look.body.copyWith(
+                              color: ink.withValues(alpha: 0.7),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.4,
+                            ),
                           ),
                         ),
                         const Spacer(),
@@ -75,14 +80,18 @@ class CoverFace extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const Spacer(),
-                    Text(
-                      look.loud(workout.title),
-                      maxLines: 2,
-                      style: look.display.copyWith(
-                        color: ink,
-                        fontSize: size * 0.2,
-                        height: 0.95,
+                    // A long name keeps to two lines, breaking between words, and shrinks to fit.
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.bottomLeft,
+                        child: _Title(
+                          look.loud(workout.title),
+                          style: look.display.copyWith(
+                            color: ink,
+                            fontSize: size * 0.2,
+                            height: 0.95,
+                          ),
+                        ),
                       ),
                     ),
                     SizedBox(height: size * 0.03),
@@ -103,6 +112,57 @@ class CoverFace extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// A cover's title in at most two lines, each word whole: at its own size when it fits, or as
+/// much smaller as it takes for its longest word to fit a line and the whole to fit the room.
+class _Title extends StatelessWidget {
+  final String text;
+  final TextStyle style;
+
+  const _Title(this.text, {required this.style});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final scaler = MediaQuery.textScalerOf(context);
+      final full = style.fontSize ?? 14;
+      var size = full;
+      for (var i = 0; i < 12; i++) {
+        if (_fits(style.copyWith(fontSize: size), scaler, box)) break;
+        size = full * (0.92 - i * 0.06).clamp(0.3, 1.0);
+      }
+      return Text(
+        text,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: style.copyWith(fontSize: size),
+      );
+    },
+  );
+
+  bool _fits(TextStyle style, TextScaler scaler, BoxConstraints box) {
+    for (final word in text.split(' ')) {
+      final one = TextPainter(
+        text: TextSpan(text: word, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final wide = one.width > box.maxWidth;
+      one.dispose();
+      if (wide) return false;
+    }
+    final all = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+      maxLines: 2,
+    )..layout(maxWidth: box.maxWidth);
+    final fits = !all.didExceedMaxLines && all.height <= box.maxHeight;
+    all.dispose();
+    return fits;
   }
 }
 

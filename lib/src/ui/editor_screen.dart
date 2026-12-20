@@ -101,6 +101,31 @@ class _EditorScreenState extends State<EditorScreen>
     showAddSheet(context, height: room + inset, animation: sheet);
   }
 
+  /// Each track's row as last built, and what it was built from.
+  final Map<String, ({Exercise exercise, int number, String? held, _Row row})>
+  _built = {};
+
+  /// Track [exercise]'s row at [number]: the very same widget as before while nothing it shows
+  /// has changed, so a row dragged past others rebuilds only the rows whose numbers change, not
+  /// every row on the list.
+  _Row _rowFor(EditorController editor, Exercise exercise, int number) {
+    final had = _built[exercise.id];
+    if (had != null &&
+        identical(had.exercise, exercise) &&
+        had.number == number &&
+        had.held == editor.held) {
+      return had.row;
+    }
+    final row = _Row(editor, exercise, number);
+    _built[exercise.id] = (
+      exercise: exercise,
+      number: number,
+      held: editor.held,
+      row: row,
+    );
+    return row;
+  }
+
   @override
   void dispose() {
     _editor.removeListener(_follow);
@@ -161,10 +186,11 @@ class _EditorScreenState extends State<EditorScreen>
   @override
   Widget build(BuildContext context) {
     final look = Look.of(context);
-    final editor = context.watch<EditorController>();
+    // The page itself only follows whether anything changed; the parts below each follow only
+    // what they show, so a row dragged past another rebuilds the list and not the page.
+    final changed = context.select<EditorController, bool>((e) => e.changed);
     final route = ModalRoute.of(context);
     final swipe = route is EditRoute ? route : null;
-    final changed = editor.changed;
     return PopScope<void>(
       canPop: !changed,
       onPopInvokedWithResult: (didPop, _) => _leave(didPop),
@@ -174,9 +200,7 @@ class _EditorScreenState extends State<EditorScreen>
           children: [
             Positioned.fill(
               child: SafeArea(
-                child: LayoutBuilder(
-                  builder: (context, box) => _body(context, editor, box),
-                ),
+                child: LayoutBuilder(builder: (context, box) => _body(context)),
               ),
             ),
             if (swipe != null && !changed)
@@ -196,21 +220,14 @@ class _EditorScreenState extends State<EditorScreen>
     );
   }
 
-  Widget _body(
-    BuildContext context,
-    EditorController editor,
-    BoxConstraints box,
-  ) {
+  Widget _body(BuildContext context) {
     final look = Look.of(context);
-    final rows = editor.draft.exercises;
-    final leaving = editor.leaving;
-    final held = editor.held;
     return Stack(
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _TopBar(onSave: editor.canSave ? _save : null),
+            _TopBar(onSave: _save),
             const _Header(),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 14, 12, 2),
@@ -221,9 +238,11 @@ class _EditorScreenState extends State<EditorScreen>
                     style: look.display.copyWith(color: look.ink, fontSize: 20),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    '${rows.length}',
-                    style: look.body.copyWith(color: look.dim),
+                  Builder(
+                    builder: (context) => Text(
+                      '${context.select<EditorController, int>((e) => e.draft.exercises.length)}',
+                      style: look.body.copyWith(color: look.dim),
+                    ),
                   ),
                   const Spacer(),
                   TextButton.icon(
@@ -246,77 +265,78 @@ class _EditorScreenState extends State<EditorScreen>
             ),
             Expanded(
               key: _tracks,
-              child: rows.isEmpty && leaving.isEmpty
-                  ? Center(
-                      child: Text(
-                        'No exercises yet. Tap Add to pick some.',
-                        style: look.body.copyWith(color: look.dim),
-                      ),
-                    )
-                  : GestureDetector(
-                      // While a row is lifted, a drag anywhere on the list moves it.
-                      onVerticalDragStart: held == null
-                          ? null
-                          : (_) => _dragged = 0,
-                      onVerticalDragUpdate: held == null
-                          ? null
-                          : (d) => editor.dragHeld(_dragged += d.delta.dy),
-                      onVerticalDragEnd: held == null
-                          ? null
-                          : (_) => editor.putDown(),
-                      onTap: held == null ? null : editor.putDown,
-                      // While Add's sheet is up, the list keeps room under its last row as tall
-                      // as the sheet, following the sheet's way up: pulled down, a list
-                      // scrolled to its end slides down with it, as the room shrinks.
-                      child: ListenableBuilder(
-                        listenable: _sheet ?? const AlwaysStoppedAnimation(0.0),
-                        builder: (context, child) => SingleChildScrollView(
-                          key: const ValueKey<String>('tracks'),
-                          controller: _scroll,
-                          physics: held == null
-                              ? const ClampingScrollPhysics()
-                              : const NeverScrollableScrollPhysics(),
-                          padding: EdgeInsets.only(
-                            bottom: math.max(
-                              24.0,
-                              _sheetRoom * (_sheet?.value ?? 0) + 12,
-                            ),
-                          ),
-                          child: child,
-                        ),
-                        child: SizedBox(
-                          height: rows.length * rowHeight,
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              for (final row in leaving)
-                                _Row.leaving(
-                                  row.name,
-                                  row.exercise,
-                                  row.number,
-                                ),
-                              for (final (i, exercise) in rows.indexed)
-                                if (exercise.id != held)
-                                  _Row(editor, exercise, i + 1),
-                              for (final (i, exercise) in rows.indexed)
-                                if (exercise.id == held)
-                                  _Row(editor, exercise, i + 1),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
+              child: Builder(builder: _list),
             ),
           ],
         ),
       ],
     );
   }
+
+  /// The tracks: each row at its place, the held one over the others, and rows swiped away on
+  /// their way out.
+  Widget _list(BuildContext context) {
+    final look = Look.of(context);
+    final editor = context.watch<EditorController>();
+    final rows = editor.draft.exercises;
+    final leaving = editor.leaving;
+    final held = editor.held;
+    return rows.isEmpty && leaving.isEmpty
+        ? Center(
+            child: Text(
+              'No exercises yet. Tap Add to pick some.',
+              style: look.body.copyWith(color: look.dim),
+            ),
+          )
+        : GestureDetector(
+            // While a row is lifted, a drag anywhere on the list moves it.
+            onVerticalDragStart: held == null ? null : (_) => _dragged = 0,
+            onVerticalDragUpdate: held == null
+                ? null
+                : (d) => editor.dragHeld(_dragged += d.delta.dy),
+            onVerticalDragEnd: held == null ? null : (_) => editor.putDown(),
+            onTap: held == null ? null : editor.putDown,
+            // While Add's sheet is up, the list keeps room under its last row as tall
+            // as the sheet, following the sheet's way up: pulled down, a list
+            // scrolled to its end slides down with it, as the room shrinks.
+            child: ListenableBuilder(
+              listenable: _sheet ?? const AlwaysStoppedAnimation(0.0),
+              builder: (context, child) => SingleChildScrollView(
+                key: const ValueKey<String>('tracks'),
+                controller: _scroll,
+                physics: held == null
+                    ? const ClampingScrollPhysics()
+                    : const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.only(
+                  bottom: math.max(
+                    24.0,
+                    _sheetRoom * (_sheet?.value ?? 0) + 12,
+                  ),
+                ),
+                child: child,
+              ),
+              child: SizedBox(
+                height: rows.length * rowHeight,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    for (final row in leaving)
+                      _Row.leaving(row.name, row.exercise, row.number),
+                    for (final (i, exercise) in rows.indexed)
+                      if (exercise.id != held) _rowFor(editor, exercise, i + 1),
+                    for (final (i, exercise) in rows.indexed)
+                      if (exercise.id == held) _rowFor(editor, exercise, i + 1),
+                  ],
+                ),
+              ),
+            ),
+          );
+  }
 }
 
 /// Close on the left, Save on the right, and whether it makes or edits a workout between them.
 class _TopBar extends StatelessWidget {
-  final VoidCallback? onSave;
+  final VoidCallback onSave;
 
   const _TopBar({required this.onSave});
 
@@ -324,6 +344,7 @@ class _TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = Look.of(context);
     final editing = context.read<EditorController>().editing;
+    final canSave = context.select<EditorController, bool>((e) => e.canSave);
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, 4, 14, 0),
       child: Row(
@@ -350,7 +371,7 @@ class _TopBar extends StatelessWidget {
           // Disabled, Save wears the line colour; no fade, so the page's motion stays its own.
           TextButton(
             key: const ValueKey<String>('save workout'),
-            onPressed: onSave,
+            onPressed: canSave ? onSave : null,
             style: TextButton.styleFrom(
               backgroundColor: look.accent,
               foregroundColor: look.onAccent,
@@ -360,7 +381,7 @@ class _TopBar extends StatelessWidget {
             child: Text(
               look.loud('Save'),
               style: look.body.copyWith(
-                color: onSave == null ? look.dim : look.onAccent,
+                color: !canSave ? look.dim : look.onAccent,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -380,7 +401,17 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = Look.of(context);
-    final editor = context.watch<EditorController>();
+    // Only what the header shows: a row moved or a number changed leaves it as it is.
+    context.select<EditorController, (String, int, int, int)>((editor) {
+      final draft = editor.draft;
+      return (
+        draft.title,
+        draft.cover,
+        draft.exercises.length,
+        draft.exercises.fold(0, (sum, e) => sum + e.sets),
+      );
+    });
+    final editor = context.read<EditorController>();
     final stage = context.read<EditorStage>();
     final trip = context.read<TripStage>();
     final draft = editor.draft;
