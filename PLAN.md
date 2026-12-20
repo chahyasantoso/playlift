@@ -461,6 +461,28 @@ and for real bottom sheets, the first case of "Flutter owns the container" above
 - **A past session's details** in the Library are the same kind of sheet, with the same moves.
 - The helix is gone from the queue (`queue_motion.dart` now has the row and page moves).
 
+## Readable accent and clear done rows (Dec 20, proposed)
+
+Two known polish items. In Gallery the lime accent is drawn as text and thin lines on white
+(1.3:1, where text needs 4.5:1), most visibly the queue's "Playing". And a done row in the queue is
+the same card at half opacity, so its tick and text fade with it instead of reading as done.
+
+- **A new look colour, `accentMark`:** the accent where it is text, an icon or a thin line on the
+  page or a card. Player keeps its orange (5.3:1 on its cards). Gallery uses its black ink, so lime
+  is only ever a fill, with black on it (14.7:1). The accent stays as it is for fills.
+- **"Playing" becomes a small pill** in the accent with `onAccent` text, in both looks, followed by
+  "set 2 of 3" in the quiet text. The playing row's 2 px border uses `accentMark`.
+- **Every other accent-as-text spot uses `accentMark` too:** the swipe's "Later" (on its pale
+  accent wash), the Library's Undo, the editor's Add, Discard, track numbers and add icons.
+- **A done row reads as done, not faded:** no whole-row fade; the row lies flat (page colour, no
+  border) so it sits below the raised rows still to do; a filled tick disc in the tick colour with
+  a check in the card colour replaces the bare ✓; the name stays struck through in the quiet text;
+  the line under it says "Done · 3 sets · 36 reps".
+- Nothing moves differently: rows, cascade and swipe keep their nodes and moves.
+- **Proof:** a test that `accentMark` on the page and on a card, and `onAccent` on the accent,
+  reach 4.5:1 in every look; the queue scene check clean in both looks and calm; queue contact
+  sheets in both looks; every test passes, analyze clean.
+
 ## Proof for every milestone
 
 - **Motion files:** each `lib/src/motion/<file>.dart` passes
