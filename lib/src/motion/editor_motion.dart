@@ -4,6 +4,7 @@ import 'package:gerak/gerak.dart';
 import 'package:gerak/tools.dart' show MotionInputs, MotionScene;
 
 import 'moves.dart';
+import 'queue_motion.dart';
 
 /// A track row's height in the editor, in px: each row's place is its number times this.
 const rowHeight = 104.0;
@@ -80,11 +81,6 @@ Pose rowSwiped(double x) => {
   'opacity': 1 - (x.abs() / swipeOutPx).clamp(0.0, 1.0),
 };
 
-/// The add panel, from 0 (down, out of sight) to 1 (up): `shown`, which the panel turns into
-/// its slide; calm, it only fades.
-Pose panelAt(double t, {bool calm = false}) =>
-    calm ? {'shown': 1, 'opacity': t} : {'shown': t, 'opacity': 1};
-
 /// The editor's cover turned by [flips] half turns' worth of colour changes: each colour change
 /// turns it over once on its upright axis.
 Pose coverFlipped(double flips) => {'rotateY': 180 * flips};
@@ -145,7 +141,9 @@ RowValues rowWith<N>(
 
 /// The editor's rows, for `dart run gerak_flutter:check`: four rows, `at(row, place)` gliding a
 /// row to a place, `lift(row, up)` lifting it, `swipe(row, px)` sliding it, and `add()` dropping
-/// in a fifth.
+/// in a fifth. `sheet(t)` puts Add's sheet [t] of the way up, with five rows in it, as its route
+/// would (the finger included); `picked()` takes its third row out, and the rows follow in their
+/// new order.
 MotionInputs rows<N>(MotionScene<N> scene) {
   final engine = scene.engine;
   final rows = [
@@ -165,14 +163,12 @@ MotionInputs rows<N>(MotionScene<N> scene) {
         coverFlipped,
         time: engine.smooth(flips, stiffness: 120, damping: 14),
       );
-  final panel = engine.value(0);
-  engine
-      .element(scene.node('add panel'), panelAt(0))
-      .run(
-        onValue,
-        panelAt,
-        time: engine.smooth(panel, stiffness: 260, damping: 26),
-      );
+  final share = engine.value(0);
+  final sheet = SheetRows(engine, scene.node, 'add row', layout: true);
+  final order = [for (var i = 0; i < 5; i++) i];
+  sheet
+    ..follow(share, order)
+    ..arrive(share, 0, order);
   return {
     'at': (double row, double place) =>
         rows[row.round()].y.set(place * rowHeight),
@@ -186,6 +182,7 @@ MotionInputs rows<N>(MotionScene<N> scene) {
       dropping: true,
     ),
     'flip': (double n) => flips.set(n),
-    'panel': (double open) => panel.set(open),
+    'sheet': (double t) => share.set(t, jump: true),
+    'picked': () => sheet.follow(share, [0, 1, 3, 4]),
   };
 }

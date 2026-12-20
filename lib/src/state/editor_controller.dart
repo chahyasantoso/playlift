@@ -40,7 +40,6 @@ class EditorController extends ChangeNotifier {
   bool _heldMoved = false;
   final Map<String, double> _swiped = {};
   final List<LeavingRow> _leaving = [];
-  bool _adding = false;
   int _flips = 0;
   int _added = 0;
   Timer? _typing;
@@ -73,9 +72,6 @@ class EditorController extends ChangeNotifier {
 
   /// Rows swiped out and still sliding away.
   List<LeavingRow> get leaving => List.unmodifiable(_leaving);
-
-  /// Whether the add panel is up.
-  bool get adding => _adding;
 
   /// How many exercises have been added since the editor opened: the list scrolls to its end
   /// each time it goes up.
@@ -110,15 +106,7 @@ class EditorController extends ChangeNotifier {
     _set(_draft.nextCover());
   }
 
-  /// The add panel slides up, or down.
-  void showAdd(bool open) {
-    if (open == _adding) return;
-    _adding = open;
-    stage.panel(open);
-    notifyListeners();
-  }
-
-  /// [exercise] leaves the add panel and drops in at the end of the list.
+  /// [exercise] leaves Add's sheet and drops in at the end of the list.
   void add(Exercise exercise) {
     // A rest changed during a workout carries over to a new track of the same exercise.
     final rest = store.restOf(exercise.id);

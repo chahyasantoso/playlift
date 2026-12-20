@@ -460,6 +460,19 @@ and for real bottom sheets, the first case of "Flutter owns the container" above
   behind rises a little. With reduced motion the rows only fade.
 - **A past session's details** in the Library are the same kind of sheet, with the same moves.
 - The helix is gone from the queue (`queue_motion.dart` now has the row and page moves).
+- **The editor's Add** (Dec 20, at the user's ask) opens in the same kind of sheet, about half
+  the screen tall as the panel was: drag or fling it down, back or a tap above it closes it, and
+  Done stays. A light veil, not the queue's dark one, keeps the tracks above it in view.
+- **Tap an exercise:** it leaves the sheet, the rows under it glide up to close the gap
+  (`relayout`), and it drops in at the end of the tracks; the list scrolls so it lands just above
+  the sheet. The sheet stays open to pick several.
+- **The list around the sheet:** while the sheet is up, the tracks keep room under their last row
+  as tall as the sheet, and that room follows the sheet's way up, finger included. Pulled down,
+  a list scrolled to its end slides down with the sheet instead of jumping once it has gone.
+- **gerak follows it** as it does the queue: the sheet's rows come in one after another once it
+  is nearly up and gather away over the first 35% of a pull; with reduced motion they only fade.
+  The old panel's slide (`add panel`) is gone.
+- Modal, like the queue: while it is up the tracks behind can't be scrolled or changed.
 
 ## Readable accent and clear done rows (Dec 20)
 
