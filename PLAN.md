@@ -21,6 +21,12 @@ then the code.
   Dec 9: black, one orange accent, bold condensed type, the creature breaking out of its frame.
 - Every move has a reduced motion version (`reducedMotion(context)`): cut or fade, never fly.
 - No `Random()` in a move; scattered things use `seeded(seed)`.
+- **Flutter owns the container, gerak owns the motion** (Dec 20, at the user's ask). Where
+  Flutter has a real component for a piece of UI (a bottom sheet, a dialog, a page route), use
+  it, so dragging, back, predictive back, screen readers and focus work as people expect. Then
+  let gerak move what is inside and behind it, following the component's own animation
+  (`routeValue`), finger included. Only what is Playlift's own (the cover flow, the plate, the
+  cover's trip, Done) is pure gerak.
 
 ## Dependencies
 
@@ -65,7 +71,8 @@ A workout plays like an album with a queue you can change at any time.
 - Tap any exercise in the queue to play it now. The one that was playing keeps its progress.
 - Swipe an exercise (for example its machine is busy) to send it to the end of the queue.
 - Partial sets keep their progress: 2 of 3 sets done stays 2 of 3 when you come back to it.
-- A finished exercise is ticked and dimmed, and stays in the queue where it was.
+- A finished exercise is ticked and dimmed, and moves to the queue's Done section (Dec 20; it
+  used to stay where it was).
 - The workout ends when every exercise is ticked. Then the Done screen plays.
 - "End workout" in the player's menu ends it early; Done counts only what was ticked.
 
@@ -435,6 +442,24 @@ its own.
 - **Found on the way:** the first-run guide's veil and caption showed over Now playing when no
   guide was playing (its node had no element until a guide started; Moko's breathing had hidden
   it). The stage now gives the guide layer its hidden rest pose from the start.
+
+## Real bottom sheets (Dec 20)
+
+The user found the queue's helix odd to read and the sheet would not drag down: it was a panel
+drawn inside Now playing, not a real sheet. Asked for a better queue that still shows gerak off,
+and for real bottom sheets, the first case of "Flutter owns the container" above.
+
+- **The queue** opens in Flutter's `showModalBottomSheet` (drag handle, drag or fling down, back
+  closes it). It lists **Now playing** (the exercise playing, a small plate beside it spinning
+  with the big one), **Up next** (numbered, in the queue's order) and **Done** (ticked, dimmed,
+  at the bottom). Tap a row up next to play it: the sheet goes down as it was, and the plate
+  turns over behind it. Swipe a row aside: "Later" shows under it, and when let go the rows glide
+  to their new places (`relayout`). No reorder (the user's choice).
+- **gerak follows the sheet** (`routeValue` on the sheet's route): the rows fade and rise in one
+  after another as it comes up, and gather away in the same order as it is dragged down; the page
+  behind rises a little. With reduced motion the rows only fade.
+- **A past session's details** in the Library are the same kind of sheet, with the same moves.
+- The helix is gone from the queue (`queue_motion.dart` now has the row and page moves).
 
 ## Proof for every milestone
 

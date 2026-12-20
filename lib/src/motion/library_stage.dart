@@ -3,6 +3,7 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 
 import '../features/moko/motion/moko_motion.dart';
 import 'moves.dart';
+import 'queue_motion.dart';
 import 'recent_motion.dart';
 import '../state/history_store.dart';
 import '../state/workout_store.dart';
@@ -50,6 +51,8 @@ final class LibraryStage implements MotionStage {
     _shelf = shelfWith(scene, covers: covers, calm: reduced);
     _moko = moko ? mokoWith(scene, calm: reduced) : mokoAsleep;
     _recent = recentWith(scene, cards: shelfSessions, calm: reduced);
+    // The Library stands still under no sheet from the start.
+    _recentBehind;
     // On the Library Moko stands breathing, bar down, watching the covers go by.
     _moko['rest']!();
     engine
@@ -119,8 +122,31 @@ final class LibraryStage implements MotionStage {
   void recentEnter(int card, int place, double after) =>
       _recent['enter']!(card.toDouble(), place.toDouble(), after);
 
-  /// The sheet with a past session's details comes up, or goes down.
-  void showRecent(bool open) => _recent['open']!(open ? 1.0 : 0.0);
+  late final GerakElement<GerakNode> _recentBehind = engine.element(
+    node('recent behind'),
+    queueBehindPose(0),
+  );
+  late final SheetRows<GerakNode> _recentRows = SheetRows(
+    engine,
+    node,
+    'recent row',
+    calm: reduced,
+  );
+
+  /// A past session's details are up in their sheet, [now] of the way up: the Library steps back
+  /// following [share], the sheet's way up, and the details' first [rows] rows come in one after
+  /// another once it is nearly up, and gather away as the finger pulls it down. Returns what
+  /// stops the wait for the sheet to be nearly up.
+  void Function() followRecent(Value share, double now, int rows) {
+    _recentBehind.run(
+      onValue,
+      (double t) => queueBehindPose(t, calm: reduced),
+      time: share,
+    );
+    final order = [for (var i = 0; i < rows; i++) i];
+    _recentRows.follow(share, order);
+    return _recentRows.arrive(share, now, order);
+  }
 
   /// The engine stops for good and closes its writer; then the clock stops, if this stage made it.
   void dispose() {

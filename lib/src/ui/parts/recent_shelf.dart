@@ -9,6 +9,7 @@ import '../../motion/recent_motion.dart';
 import '../../state/history_store.dart';
 import '../../state/library_controller.dart';
 import 'cover_face.dart';
+import '../recent_sheet.dart';
 
 /// How tall a Recently played card is, in px.
 const recentCardHeight = 62.0;
@@ -154,7 +155,7 @@ class _Card extends StatelessWidget {
     return GestureDetector(
       key: ValueKey<String>('recent ${session.serial}'),
       behavior: HitTestBehavior.opaque,
-      onTap: () => context.read<LibraryController>().view(session),
+      onTap: () => showRecentSheet(context, session),
       child: Container(
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(

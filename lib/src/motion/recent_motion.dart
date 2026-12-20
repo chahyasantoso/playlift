@@ -16,13 +16,12 @@ const recentSlideMs = 520.0;
 /// The Recently played shelf, for `dart run gerak_flutter:check`: four cards; see [recentWith].
 MotionInputs recent<N>(MotionScene<N> scene) => recentWith(scene, cards: 4);
 
-/// The Library's Recently played shelf and the sheet with one session's details.
+/// The Library's Recently played shelf.
 ///
 /// Each card has two nodes: `recent card i` is its place along the shelf (`x`), and
 /// `recent card i in` is how far it has come in (`opacity`, `scale`, and a short `x` from the
 /// left). A card keeps its node while it is on the shelf, so a session that slides on moves the
-/// others along rather than taking their places. `recent scrim` darkens the Library behind the
-/// details, and `recent sheet` is the details sheet (`down` is its share below the screen).
+/// others along rather than taking their places.
 ///
 /// The inputs:
 /// - `put(card, place)`: card [card] stands at [place], all the way in, at once. Only for a card
@@ -30,9 +29,8 @@ MotionInputs recent<N>(MotionScene<N> scene) => recentWith(scene, cards: 4);
 /// - `move(card, place, after)`: card [card] glides to [place], starting [after] ms from now.
 /// - `enter(card, place, after)`: card [card] is put at [place], out of sight, and slides on
 ///   [after] ms from now.
-/// - `open(share)`: the details sheet's share of the way up, 0 (hidden) to 1; it springs there.
 ///
-/// With [calm] (reduced motion) cards fade out and back in at their new place, and the sheet comes up firm.
+/// With [calm] (reduced motion) cards fade out and back in at their new place.
 MotionInputs recentWith<N>(
   MotionScene<N> scene, {
   required int cards,
@@ -50,19 +48,6 @@ MotionInputs recentWith<N>(
     for (var i = 0; i < cards; i++)
       engine.element(scene.node('recent card $i in'), _inPose),
   ];
-
-  final open = engine.value(0);
-  final opened = engine.smooth(
-    open,
-    stiffness: calm ? 420 : 210,
-    damping: calm ? 42 : 26,
-  );
-  engine
-      .element(scene.node('recent scrim'), const {'opacity': 0})
-      .run(onValue, (double t) => {'opacity': t.clamp(0.0, 1.0)}, time: opened);
-  engine
-      .element(scene.node('recent sheet'), const {'down': 1})
-      .run(onValue, (double t) => {'down': 1 - t}, time: opened);
 
   return {
     'put': (num card, num place) {
@@ -99,7 +84,6 @@ MotionInputs recentWith<N>(
         ms: calm ? 160.0 : recentSlideMs,
       ));
     },
-    'open': (num share) => open.set(share.toDouble()),
   };
 }
 

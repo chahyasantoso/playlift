@@ -62,4 +62,24 @@ PastSession _session(
 );
 
 /// What may rest over the Library's text while a past session's details are up.
-const recentOverlap = {'recent scrim', 'recent sheet'};
+const recentOverlap = {
+  'recent behind',
+  'recent row 0',
+  'recent row 1',
+  'recent row 2',
+  'recent row 3',
+  'recent row 4',
+  'recent row 5',
+  'recent row 6',
+  'recent row 7',
+  'recent row 8',
+  'recent row 0 in',
+  'recent row 1 in',
+  'recent row 2 in',
+  'recent row 3 in',
+  'recent row 4 in',
+  'recent row 5 in',
+  'recent row 6 in',
+  'recent row 7 in',
+  'recent row 8 in',
+};

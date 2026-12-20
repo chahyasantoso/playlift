@@ -44,24 +44,27 @@ class NowPlayingScreen extends StatelessWidget {
       color: look.page,
       child: Stack(
         children: [
-          SafeArea(
-            child: Column(
-              children: [
-                const _TopBar(),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, box) => _Stage(size: box.biggest),
+          // Steps back while the queue's sheet is up.
+          Moved(
+            node: context.read<PlayerStage>().node('queue behind'),
+            child: SafeArea(
+              child: Column(
+                children: [
+                  const _TopBar(),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, box) => _Stage(size: box.biggest),
+                    ),
                   ),
-                ),
-                const _Exercise(),
-                const SizedBox(height: 8),
-                _Bottom(finished: finished),
-              ],
+                  const _Exercise(),
+                  const SizedBox(height: 8),
+                  _Bottom(finished: finished),
+                ],
+              ),
             ),
           ),
           if (finished && !calm) const Positioned.fill(child: Confetti()),
           const Positioned.fill(child: GuideLayer()),
-          const Positioned.fill(child: QueueSheet()),
         ],
       ),
     );
@@ -371,9 +374,9 @@ class _UpNext extends StatelessWidget {
     return GestureDetector(
       key: const ValueKey<String>('up next'),
       behavior: HitTestBehavior.opaque,
-      onTap: () => player.showQueue(true),
+      onTap: () => showQueueSheet(context),
       onVerticalDragEnd: (details) {
-        if ((details.primaryVelocity ?? 0) < -200) player.showQueue(true);
+        if ((details.primaryVelocity ?? 0) < -200) showQueueSheet(context);
       },
       child: Container(
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),

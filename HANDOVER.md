@@ -61,7 +61,12 @@ Read this first, then PLAN.md. Update this file at the end of every milestone.
   come from gerak; stages call `engine.dispose()`. Moko lives in `lib/src/features/moko/` (its
   README says how to wake it) and is off by default; its growth is frozen and its assets are out of
   the app. The guide's veil no longer shows when no guide plays. 91 tests pass, analyze clean.
-  Not committed yet.
+  Committed and pushed (95b0821).
+- Real bottom sheets: Dec 20. The queue and a past session's details are Flutter modal bottom
+  sheets. Their rows first followed the sheet's 250 ms slide one to one, which hid the stagger on
+  the phone; now `SheetRows` (queue_motion.dart) gives each row two nodes: `<name> i` follows the
+  route over the first 35% of a drag down (bottom row first), `<name> i in` plays a timed cascade
+  once the sheet is 80% up. Checked on the phone (23122PCD1G). 91 tests pass, analyze clean.
 - Each stage disposes its engine (`engine.dispose()`), then stops its own FrameClock before closing its writer, or a popped route's
   still-moving Moko writes after dispose. The hidden live covers sit 4000 px off screen so their
   text never lies under moving letters (the scene check counts it).
@@ -105,6 +110,13 @@ dependency_overrides:
 ```
 
 ## Notes for the next session
+
+- Rule (Dec 20): Flutter owns the container, gerak owns the motion. The queue and a past
+  session's details are real modal bottom sheets (`showQueueSheet`, `showRecentSheet`); each
+  sheet ties its rows and the page behind to its route with `routeValue` (rows via `SheetRows`:
+  a drag-following node plus a timed cascade, not the slide itself), and re-provides the
+  stage and controller it needs, since the sheet's route sits above the page's providers. Next
+  candidate: the editor's Add panel (PLAN.md, "Real bottom sheets").
 
 - What Playlift needs from gerak-flutter (bugs, gaps, workarounds kept here) is tracked in
   `docs/gerak-feedback.md`. Add to it whenever gerak gets in the way, and drop the workaround when

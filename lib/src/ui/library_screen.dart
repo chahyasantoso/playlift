@@ -5,12 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../look/look.dart';
+import '../motion/library_stage.dart';
 import '../state/library_controller.dart';
 import '../features/moko/moko_feature.dart';
 import '../features/moko/ui/moko_library_stage.dart';
 import 'parts/cover_flow.dart';
 import 'parts/recent_shelf.dart';
-import 'recent_sheet.dart';
 import 'parts/split_title.dart';
 
 /// The Library: (when Moko is on, Moko on its small stage at the top,) the workouts as a 3D cover flow in the middle,
@@ -26,40 +26,44 @@ class LibraryScreen extends StatelessWidget {
       color: look.page,
       child: Stack(
         children: [
-          SafeArea(
-            child: Column(
-              children: [
-                const _TopBar(),
-                // Moko on its stage, when Moko is on (a dormant feature).
-                if (MokoFeature.of(context)) const MokoLibraryStage(),
-                Expanded(
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: LayoutBuilder(
-                          builder: (context, box) => CoverFlow(
-                            size: math.min(
-                              math.min(
-                                box.maxWidth * 0.6,
-                                box.maxHeight * 0.82,
+          // Steps back while a past session's details are up.
+          Moved(
+            node: context.read<LibraryStage>().node('recent behind'),
+            child: SafeArea(
+              child: Column(
+                children: [
+                  const _TopBar(),
+                  // Moko on its stage, when Moko is on (a dormant feature).
+                  if (MokoFeature.of(context)) const MokoLibraryStage(),
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: LayoutBuilder(
+                            builder: (context, box) => CoverFlow(
+                              size: math.min(
+                                math.min(
+                                  box.maxWidth * 0.6,
+                                  box.maxHeight * 0.82,
+                                ),
+                                250,
                               ),
-                              250,
                             ),
                           ),
                         ),
-                      ),
-                      const Align(
-                        alignment: Alignment.topCenter,
-                        child: _EditButton(),
-                      ),
-                    ],
+                        const Align(
+                          alignment: Alignment.topCenter,
+                          child: _EditButton(),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const _FrontTitle(),
-                const SizedBox(height: 18),
-                const RecentShelf(),
-                const SizedBox(height: 18),
-              ],
+                  const _FrontTitle(),
+                  const SizedBox(height: 18),
+                  const RecentShelf(),
+                  const SizedBox(height: 18),
+                ],
+              ),
             ),
           ),
           const Positioned(
@@ -68,7 +72,6 @@ class LibraryScreen extends StatelessWidget {
             bottom: 0,
             child: SafeArea(top: false, child: _UndoBar()),
           ),
-          const Positioned.fill(child: RecentSheet()),
         ],
       ),
     );

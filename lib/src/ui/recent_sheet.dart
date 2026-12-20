@@ -1,74 +1,83 @@
-import 'package:flutter/widgets.dart';
 import 'package:gerak_flutter/gerak_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../domain/history.dart';
 import '../look/look.dart';
+import '../motion/library_stage.dart';
 import '../state/history_store.dart';
-import '../state/library_controller.dart';
 import 'parts/recent_shelf.dart';
 
-/// A past session's details, in a sheet that comes up over the Library: when it was, how long it
-/// took, and each exercise's sets with their reps and times. Tap outside it or its handle to put
-/// it away.
-class RecentSheet extends StatelessWidget {
-  const RecentSheet({super.key});
+/// Opens past [session]'s details in Flutter's own bottom sheet over the Library: when it was, how
+/// long it took, and each exercise's sets with their reps and times. It drags down to close, and
+/// the phone's back closes it too; gerak steps the Library back and brings the rows in, following
+/// the sheet.
+Future<void> showRecentSheet(BuildContext context, PastSession session) {
+  // Read, not watched: this runs from a tap.
+  final look = context.read<LookChoice>().look;
+  final stage = context.read<LibraryStage>();
+  final history = context.read<HistoryStore>();
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    backgroundColor: look.surface,
+    barrierColor: look.page.withValues(alpha: 0.6),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(look.radius + 10),
+      ),
+    ),
+    routeSettings: const RouteSettings(name: 'recent'),
+    builder: (_) => MultiProvider(
+      providers: [
+        Provider<LibraryStage>.value(value: stage),
+        ChangeNotifierProvider<HistoryStore>.value(value: history),
+      ],
+      child: RecentSheet(session: session),
+    ),
+  );
+}
+
+/// What a past session's sheet holds.
+class RecentSheet extends StatefulWidget {
+  final PastSession session;
+
+  const RecentSheet({super.key, required this.session});
 
   @override
-  Widget build(BuildContext context) {
-    final look = Look.of(context);
-    final library = context.watch<LibraryController>();
-    final stage = library.stage;
-    final open = library.viewing;
-    final session = library.shown;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final height = constraints.maxHeight * 0.62;
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: IgnorePointer(
-                ignoring: !open,
-                child: GestureDetector(
-                  key: const ValueKey<String>('recent scrim'),
-                  onTap: () => library.view(null),
-                  child: Moved(
-                    node: stage.node('recent scrim'),
-                    child: ColoredBox(color: look.page.withValues(alpha: 0.72)),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: height,
-              child: IgnorePointer(
-                ignoring: !open,
-                // `down` is the share of the sheet below the screen's edge.
-                child: Moved(
-                  node: stage.node('recent sheet'),
-                  // All the way down it isn't drawn at all.
-                  builder: (context, pose, child) =>
-                      switch (pose['down'] ?? 1) {
-                        >= 1 => const SizedBox.shrink(),
-                        final down => FractionalTranslation(
-                          translation: Offset(0, down),
-                          child: child,
-                        ),
-                      },
-                  child: session == null
-                      ? const SizedBox.shrink()
-                      : _Sheet(session: session),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+  State<RecentSheet> createState() => _RecentSheetState();
+}
+
+class _RecentSheetState extends State<RecentSheet> {
+  RouteValue? _route;
+  void Function()? _arrive;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_route != null) return;
+    final stage = context.read<LibraryStage>();
+    final route = ModalRoute.of(context)!;
+    _route = routeValue(stage.engine, route);
+    // The header is row 0, then each exercise.
+    _arrive = stage.followRecent(
+      _route!.value,
+      route.animation?.value ?? 1,
+      widget.session.exercises.length + 1,
     );
   }
+
+  @override
+  void dispose() {
+    _arrive?.call();
+    _route?.stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _Sheet(session: widget.session);
 }
 
 class _Sheet extends StatelessWidget {
@@ -80,39 +89,23 @@ class _Sheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = Look.of(context);
     final history = context.read<HistoryStore>();
-    final library = context.read<LibraryController>();
-    final bottom = MediaQuery.paddingOf(context).bottom;
-    return Container(
-      decoration: BoxDecoration(
-        color: look.surface,
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(look.radius + 10),
-        ),
-      ),
-      padding: EdgeInsets.only(bottom: bottom),
+    final stage = context.read<LibraryStage>();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          GestureDetector(
-            key: const ValueKey<String>('recent close'),
-            behavior: HitTestBehavior.opaque,
-            onTap: () => library.view(null),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 10, 24, 6),
+          _Row(
+            stage: stage,
+            row: 0,
+            child: GestureDetector(
+              key: const ValueKey<String>('recent close'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.of(context).pop(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: look.line,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
                   Row(
                     children: [
                       Container(
@@ -148,18 +141,42 @@ class _Sheet extends StatelessWidget {
               ),
             ),
           ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-              children: [
-                for (final e in session.exercises) _Exercise(exercise: e),
-              ],
+          const SizedBox(height: 14),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, e) in session.exercises.indexed)
+                    _Row(
+                      stage: stage,
+                      row: i + 1,
+                      child: _Exercise(exercise: e),
+                    ),
+                ],
+              ),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+/// Row [row] of the sheet: its outer node follows the sheet as the finger pulls it, and its inner
+/// one plays the row's way in.
+class _Row extends StatelessWidget {
+  final LibraryStage stage;
+  final int row;
+  final Widget child;
+
+  const _Row({required this.stage, required this.row, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Moved(
+    node: stage.node('recent row $row'),
+    child: Moved(node: stage.node('recent row $row in'), child: child),
+  );
 }
 
 /// One exercise of the session: its name, then each set's reps over the time it took.

@@ -36,7 +36,8 @@ final class PlayerStage implements MotionStage {
 
   late final MotionInputs _plate;
   late final MotionInputs _moko;
-  late final MotionInputs _queue;
+  /// The queue sheet's rows and what is behind it.
+  late final QueueMotion<GerakNode> queue;
   late final MotionInputs _done;
   late final GerakElement<GerakNode> _button;
 
@@ -54,9 +55,6 @@ final class PlayerStage implements MotionStage {
   Timeline? _set;
   final List<void Function()> _afterSet = [];
 
-  /// How far the queue is scrolled from the playing exercise, in cards.
-  double _browse = 0;
-
   /// Whether Moko is on (see `features/moko`); while it is off, Moko's inputs do nothing.
   final bool moko;
 
@@ -70,7 +68,7 @@ final class PlayerStage implements MotionStage {
     final scene = motionScene<GerakNode>(engine, (name, _) => node(name));
     _plate = plateWith(scene, calm: reduced);
     _moko = moko ? mokoWith(scene, calm: reduced) : mokoAsleep;
-    _queue = queueWith(scene, cards: cards, calm: reduced);
+    queue = QueueMotion(scene, rows: cards, calm: reduced);
     _done = doneWith(scene, calm: reduced);
     _button = engine.element(node('done button'), const {'scale': 1})
       ..lane('press', mode: LaneMode.add, order: 1);
@@ -159,7 +157,6 @@ final class PlayerStage implements MotionStage {
           _whenSetDone(() => _moko['rest']!());
       }
     }
-    placeQueue(session);
   }
 
   /// The workout is over: the Done screen plays, Moko's bar filling from [from] to [to] (in
@@ -180,25 +177,6 @@ final class PlayerStage implements MotionStage {
       _moko['cheer']!(levelAt);
     }
   }
-
-  /// Puts each queue card at its place round the playing exercise, less [browse] cards.
-  void placeQueue(Session session, {double? browse}) {
-    _browse = browse ?? _browse;
-    final ids = [for (final e in session.workout.exercises) e.id];
-    final front = session.playing == null
-        ? session.queue.length.toDouble()
-        : session.queue.indexOf(session.playing!).toDouble();
-    for (final (card, id) in ids.indexed) {
-      final q = session.queue.indexOf(id) - front - _browse;
-      _queue['place']!(card.toDouble(), q);
-    }
-  }
-
-  /// The queue's sheet: its share of the way up.
-  void openQueue(double share) => _queue['open']!(share);
-
-  /// Card [card] (in the workout's order) is dragged sideways by [dx].
-  void dragCard(int card, double dx) => _queue['drag']!(card.toDouble(), dx);
 
   void _startSet(double ms) {
     _endSet();

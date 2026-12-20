@@ -93,6 +93,38 @@ Pinned gerak-flutter: `6881245` (Dec 20, 2026).
 - **Fix in gerak:** move gerak_scene to 0.25.x and check the shop and arm examples on a phone.
   This matters again only once Moko wakes.
 
+### 9. Nothing ties a gerak element to a route's value in one call (gap, medium)
+
+- **What happens:** `routeValue` gives a `Value` that follows a bottom sheet beautifully, finger
+  included. But motion is built once, in a stage, and a sheet's route exists only while it is
+  open, so each opening has to re-run every element's `onValue` with the new `Value` as its
+  time. And `MotionInputs` can only take numbers, so the scene check (`gerak_flutter:check`) can't
+  be handed the route's value: the queue keeps an `open(share)` input just for the check.
+- **Workaround here:** `QueueMotion.follow(share, order:)` and `LibraryStage.followRecent` re-run
+  the elements on each opening; `queueWith` drives the same code from a plain value for the check.
+- **Fix in gerak:** a value that can be re-pointed at another source (`engine.follow(value)` or a
+  `Value.bind(source)`), so the motion is built once against it and the sheet only binds its
+  route on open and unbinds on close.
+
+### 10. A rotating node's box trips the overlap check (rough edge, medium)
+
+- **What happens:** the overlap check takes a node's drawn bounding box. A round plate that spins
+  has a square box that grows to about 1.4× at 45°, so its corners "rest over" the top bar and
+  the plate's own labels, though nothing visible overlaps. It only showed once the page moved
+  under the queue's sheet (a still node isn't checked for resting).
+- **Workaround here:** `'plate spin'` is in `playOverlap`, with a comment.
+- **Fix in gerak:** let a `Moved` say its shape is round (`hitShape: circle`), or test overlap
+  on the box before rotation about its own centre.
+
+### 11. One node can't be shown in two places (gap, low)
+
+- **What happens:** the queue's small plate should spin exactly as the big plate does. Drawing it
+  with a `Moved` of the big plate's node made the check report a jump and a transform it
+  didn't own. So it has its own node, `queue plate`, and `plate_motion` runs the same spin on
+  both elements.
+- **Fix in gerak:** a mirror (`Moved.mirror(node)`) that draws another node's pose without
+  owning it, which the check knows to skip.
+
 ## Done
 
 (none yet)

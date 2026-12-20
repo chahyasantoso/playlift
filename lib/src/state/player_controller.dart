@@ -21,9 +21,6 @@ class PlayerController extends ChangeNotifier {
   /// `n` where it has turned `n` half turns.
   final List<String> faces;
 
-  /// Whether the queue's sheet is up.
-  bool queueOpen = false;
-
   /// Moko as it grows: a finished workout adds its reps to Moko's points. Null while Moko is
   /// off, and then nothing grows.
   final MokoGrowth? growth;
@@ -56,9 +53,7 @@ class PlayerController extends ChangeNotifier {
     this.feel,
   }) : _session = Session.start(workout),
        faces = [workout.exercises.first.id] {
-    stage
-      ..onRestOver = (() => send(RestOver(stage.now)))
-      ..placeQueue(_session);
+    stage.onRestOver = (() => send(RestOver(stage.now)));
     // The first time Now playing opens, the guide shows how Play and Done work, once the cover
     // has landed on the plate.
     if (feel != null && !feel!.guided && _session.phase != Phase.finished) {
@@ -192,15 +187,6 @@ class PlayerController extends ChangeNotifier {
       evolves: evolves,
       best: beaten.isNotEmpty,
     );
-  }
-
-  /// Opens or closes the queue's sheet; closing it scrolls it back to the playing exercise.
-  void showQueue(bool open) {
-    if (open == queueOpen) return;
-    queueOpen = open;
-    stage.openQueue(open ? 1 : 0);
-    if (!open) stage.placeQueue(_session, browse: 0);
-    notifyListeners();
   }
 
   @override

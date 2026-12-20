@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
-import '../domain/history.dart';
 import '../domain/shelf.dart';
 import '../domain/workout.dart';
 import '../motion/library_stage.dart';
@@ -145,24 +144,6 @@ class LibraryController extends ChangeNotifier {
   /// stays lifted for a drag to move it, or a tap to put it down.
   void holdEnded() {
     if (holding && _heldMoved) drop();
-  }
-
-  PastSession? _shown;
-  bool _viewing = false;
-
-  /// The past session whose details are up, or were up last (the sheet keeps it while it goes
-  /// down).
-  PastSession? get shown => _shown;
-
-  /// Whether a past session's details are up.
-  bool get viewing => _viewing;
-
-  /// A Recently played card was tapped: its session's details come up. Null puts them away.
-  void view(PastSession? session) {
-    if (session != null) _shown = session;
-    _viewing = session != null;
-    stage.showRecent(_viewing);
-    notifyListeners();
   }
 
   /// The held cover's Edit was tapped: it is put down, quietly, and its workout opens in the
