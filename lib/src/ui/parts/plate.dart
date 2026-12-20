@@ -91,8 +91,11 @@ class PlatePainter extends CustomPainter {
     final c = size.center(Offset.zero);
     final r = size.shortestSide / 2;
     canvas.drawCircle(c, r, Paint()..color = look.plateRim);
-    final face = look.plateTinted ? Color(workout.cover) : look.plateFace;
-    canvas.drawCircle(c, r * 0.9, Paint()..color = face);
+    canvas.drawCircle(
+      c,
+      r * 0.9,
+      Paint()..color = plateFaceOf(look, workout.cover),
+    );
     final grooves = Paint()
       ..color = look.plateGrooves
       ..style = PaintingStyle.stroke
@@ -148,6 +151,64 @@ class PlatePainter extends CustomPainter {
   @override
   bool shouldRepaint(PlatePainter old) =>
       old.look != look || old.workout != workout || old.exercise != exercise;
+}
+
+/// The colour of a plate's face in [look], for a workout whose cover is [cover].
+Color plateFaceOf(Look look, int cover) =>
+    look.plateTinted ? Color(cover) : look.plateFace;
+
+/// The plate in small, [size] across, as the queue shows it beside the exercise playing: the
+/// rim, the face, the hub, and a mark near the edge so its turn shows. [spin] turns it, as it
+/// turns the big plate.
+class MiniPlate extends StatelessWidget {
+  final Look look;
+  final int cover;
+  final GerakNode spin;
+  final double size;
+
+  const MiniPlate({
+    super.key,
+    required this.look,
+    required this.cover,
+    required this.spin,
+    this.size = 40,
+  });
+
+  @override
+  Widget build(BuildContext context) => Moved(
+    node: spin,
+    child: CustomPaint(
+      size: Size.square(size),
+      painter: _MiniPlatePainter(look, plateFaceOf(look, cover)),
+    ),
+  );
+}
+
+class _MiniPlatePainter extends CustomPainter {
+  final Look look;
+  final Color face;
+
+  _MiniPlatePainter(this.look, this.face);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide / 2;
+    // The rim, a tenth of the plate wide, round the face.
+    final rim = r * 0.2;
+    canvas.drawCircle(c, r, Paint()..color = look.plateRim);
+    canvas.drawCircle(c, r - rim, Paint()..color = face);
+    canvas.drawCircle(c, r * 0.25, Paint()..color = look.plateRim);
+    canvas.drawCircle(
+      c.translate(0, -(r - rim - r * 0.1) * 0.72),
+      r * 0.1,
+      Paint()..color = look.accent,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_MiniPlatePainter old) =>
+      old.look != look || old.face != face;
 }
 
 class PlateSheen extends CustomPainter {

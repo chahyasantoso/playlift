@@ -14,6 +14,7 @@ import 'add_sheet.dart';
 import 'edit_route.dart';
 import 'parts/accent_button.dart';
 import 'parts/cover_face.dart';
+import 'parts/swipe_aside.dart';
 import 'parts/track_row.dart';
 import 'parts/typed_text.dart';
 import 'trip_layer.dart';
@@ -546,21 +547,23 @@ class _Row extends StatelessWidget {
           // The same widgets live or leaving, so a row swiped away keeps its digits as they are.
           child: IgnorePointer(
             ignoring: editor == null,
-            child: GestureDetector(
-              key: ValueKey<String>('track $id'),
-              onLongPressStart: editor == null ? null : (_) => editor.hold(id),
-              onLongPressMoveUpdate: editor == null
+            child: SwipeAside(
+              onMove: editor == null ? null : (by) => editor.swipeBy(id, by),
+              onLetGo: editor == null
                   ? null
-                  : (d) => editor.dragHeld(d.offsetFromOrigin.dy),
-              onLongPressEnd: editor == null ? null : (_) => editor.letGo(),
-              onTap: editor?.held == null ? null : editor!.putDown,
-              onHorizontalDragUpdate: editor == null
-                  ? null
-                  : (d) => editor.swipeBy(id, d.delta.dx),
-              onHorizontalDragEnd: editor == null
-                  ? null
-                  : (d) => editor.swipeEnd(id, d.velocity.pixelsPerSecond.dx),
-              child: row,
+                  : (speed) => editor.swipeEnd(id, speed),
+              child: GestureDetector(
+                key: ValueKey<String>('track $id'),
+                onLongPressStart: editor == null
+                    ? null
+                    : (_) => editor.hold(id),
+                onLongPressMoveUpdate: editor == null
+                    ? null
+                    : (d) => editor.dragHeld(d.offsetFromOrigin.dy),
+                onLongPressEnd: editor == null ? null : (_) => editor.letGo(),
+                onTap: editor?.held == null ? null : editor!.putDown,
+                child: row,
+              ),
             ),
           ),
         ),

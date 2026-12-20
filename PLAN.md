@@ -523,6 +523,16 @@ with nothing on screen changing:
 - **Proof:** analyze clean, every test passes, and every contact sheet is the same pixel for
   pixel, except Back to Library on Done: it is now a `TextButton` like Save and Edit, so its press
   highlight is the button's own and Gallery's words sit about a pixel lower.
+- **Later the same day, two more** (the user's OK on Dec 21):
+  - **`SwipeAside`** (`ui/parts/swipe_aside.dart`): a row that can be swiped sideways, with what
+    shows under it. It only passes on the finger's steps and its speed at let go; the owner moves
+    the row and decides. The queue's Later swipe and the editor's swipe-to-remove use it.
+  - **`MiniPlate`** (in `ui/parts/plate.dart`): the queue's small spinning plate, now drawn next
+    to the big one, both taking their face from `plateFaceOf`.
+  - **Proof:** analyze clean, every test passes, contact sheets the same but for the mini plate's
+    edge pixels (it is painted now, not built from boxes).
+- The gerak-flutter candidates (the split title, the cover flow's mesh and snapshot) wait for the
+  gerak-flutter repo.
 
 ## Typed text as a part of its own (Dec 20)
 
