@@ -4,8 +4,9 @@ import 'library_tests.dart';
 
 /// A walk through the editor: a fling turns the drum to its end, where the blank cover makes a new
 /// workout and flies into the editor. A name idea types itself in letter by letter, the cover
-/// turns over to its next colour, and Add drops in three exercises. Pull-up gets more reps, Face
-/// pull is lifted and dragged to the top, and Seated row is swiped away. Save flies the new album
+/// turns over to its next colour, and Add's sheet drops in three exercises and goes down with
+/// Done. Pull-up gets more reps, Face pull is lifted and dragged to the top, and Seated row is
+/// swiped away. Save flies the new album
 /// home to the front of the drum. Held, it shows Edit, which opens it again; a change and Close
 /// ask whether to discard it, and Discard flies it home unchanged.
 final editorWalk = SceneScript.parse('''{"steps": [
@@ -29,7 +30,7 @@ final editorWalk = SceneScript.parse('''{"steps": [
   {"frame": "next colour"},
   {"tap": {"key": "add exercise"}},
   {"wait": 700},
-  {"frame": "add panel"},
+  {"frame": "add sheet"},
   {"tap": {"key": "add pullup"}},
   {"wait": 450},
   {"tap": {"key": "add seatedrow"}},
@@ -38,7 +39,9 @@ final editorWalk = SceneScript.parse('''{"steps": [
   {"wait": 900},
   {"frame": "three added"},
   {"tap": {"key": "add done"}},
-  {"wait": 700},
+  {"wait": 120},
+  {"frame": "sheet going down"},
+  {"wait": 580},
   {"tap": {"key": "pullup reps +"}},
   {"wait": 700},
   {"frame": "more reps"},
@@ -73,9 +76,9 @@ final editorWalk = SceneScript.parse('''{"steps": [
 ]}''');
 
 /// The editor's reel: the drum turns to the blank cover, which flies into the editor; a name types
-/// itself in, the cover turns over twice, three exercises drop in, reps and rest go up, one track
-/// is dragged to the top and another swiped away, and Save flies the album home to the front as
-/// Moko cheers.
+/// itself in, the cover turns over twice, three exercises drop in from Add's sheet, which is
+/// pulled down, reps and rest go up, one track is dragged to the top and another swiped away, and
+/// Save flies the album home to the front as Moko cheers.
 final editorReel = SceneScript.parse('''{"steps": [
   {"wait": 1200},
   {"drag": {"key": "cover flow"}, "by": [-900, 0], "ms": 240},
@@ -100,7 +103,7 @@ final editorReel = SceneScript.parse('''{"steps": [
   {"wait": 600},
   {"tap": {"key": "add facepull"}},
   {"wait": 1000},
-  {"tap": {"key": "add done"}},
+  {"drag": {"key": "add done"}, "by": [0, 520], "ms": 300},
   {"wait": 900},
   {"tap": {"key": "pullup reps +"}},
   {"wait": 350},
@@ -121,7 +124,8 @@ final editorReel = SceneScript.parse('''{"steps": [
 /// What may rest over the editor's text: the Library and its Moko stay behind it.
 const editorOverlap = {
   'editor page',
-  'add panel',
+  'add row',
+  'add row in',
   // The editor page is opaque over the Library, and the rows live in a list that clips them
   // under its header; the check sees through both.
   'editor cover',

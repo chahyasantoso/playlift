@@ -52,8 +52,13 @@ class _TypedNameState extends State<TypedName> {
   );
   final FocusNode _focus = FocusNode(debugLabel: 'workout name');
   final List<_Letter> _letters = [];
-  final List<_Letter> _falling = [];
+
+  /// Letters falling away, each with how far from the start of the name it was, in px.
+  final List<({_Letter letter, double x})> _falling = [];
   var _made = 0;
+
+  /// How many times the name has changed, so the caret steadies at each.
+  var _changes = 0;
 
   @override
   void initState() {
@@ -101,18 +106,36 @@ class _TypedNameState extends State<TypedName> {
       same++;
     }
     if (same == chars.length && same == _letters.length) return;
+    _changes++;
     final gone = _letters.sublist(same);
+    final before = _letters.map((letter) => letter.char).toList();
     _letters.removeRange(same, _letters.length);
-    for (final letter in gone) {
-      _fall(letter);
+    for (final (i, letter) in gone.indexed) {
+      _fall(letter, before.take(same + i).fold(0.0, (x, c) => x + _widthOf(c)));
     }
     for (final char in chars.skip(same)) {
       _letters.add(_letter(char, dropping: true));
     }
   }
 
-  void _fall(_Letter letter) {
-    _falling.add(letter);
+  /// How wide [text] is drawn in the name's style: a letter stands on its own, so the name's
+  /// width is the sum of its letters'.
+  double _widthOf(String text) {
+    if (text.isEmpty) return 0;
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: widget.style),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  /// [letter] falls away from where it stood, [x] px from the start of the name.
+  void _fall(_Letter letter, double x) {
+    final falling = (letter: letter, x: x);
+    _falling.add(falling);
     final stand = GerakNode(
       name: '${letter.node.name} out',
       onRemoved: (node) {
@@ -121,7 +144,7 @@ class _TypedNameState extends State<TypedName> {
           (_) => letter.node.dispose(),
         );
         if (!mounted) return;
-        setState(() => _falling.remove(letter));
+        setState(() => _falling.remove(falling));
       },
     );
     letter.moving.removeWith(typedOut, _stage.reduced);
@@ -132,7 +155,7 @@ class _TypedNameState extends State<TypedName> {
 
   @override
   void dispose() {
-    for (final letter in [..._letters, ..._falling]) {
+    for (final letter in [..._letters, for (final f in _falling) f.letter]) {
       letter.moving.remove(now: true);
     }
     _field.dispose();
@@ -152,28 +175,43 @@ class _TypedNameState extends State<TypedName> {
     return Stack(
       alignment: Alignment.centerLeft,
       children: [
-        // The letters, then the falling ones laid over the end, where they were.
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (empty && _falling.isEmpty)
-              Text(widget.hint, style: widget.hintStyle),
-            for (final letter in _letters) _drawn(letter),
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [for (final letter in _falling) _drawn(letter)],
+        // The falling letters hang where they stood, taking no room, so the caret and the next
+        // letter move up at once; then the letters. Empty, the caret stands before the hint, as
+        // in a plain field. A name too long for the field shrinks to fit it.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox.shrink(
+                child: OverflowBox(
+                  alignment: Alignment.centerLeft,
+                  maxWidth: double.infinity,
+                  maxHeight: double.infinity,
+                  child: Stack(
+                    alignment: Alignment.centerLeft,
+                    clipBehavior: Clip.none,
+                    children: [
+                      for (final f in _falling)
+                        Transform.translate(
+                          offset: Offset(f.x, 0),
+                          child: _drawn(f.letter),
+                        ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
-            if (_focus.hasFocus)
-              _Caret(
-                color: widget.caret,
-                height: (widget.style.fontSize ?? 30) * 0.9,
               ),
-          ],
+              for (final letter in _letters) _drawn(letter),
+              if (_focus.hasFocus)
+                _Caret(
+                  color: widget.caret,
+                  height: (widget.style.fontSize ?? 30) * 0.9,
+                  typed: _changes,
+                ),
+              if (empty) Text(widget.hint, style: widget.hintStyle),
+            ],
+          ),
         ),
         Positioned.fill(
           child: Opacity(
@@ -202,12 +240,18 @@ class _TypedNameState extends State<TypedName> {
   }
 }
 
-/// A blinking bar at the end of the name, standing in for the hidden field's own cursor.
+/// A blinking bar at the end of the name, standing in for the hidden field's own cursor. It shows
+/// steady the moment a letter comes or goes ([typed] changes), and blinks again after.
 class _Caret extends StatefulWidget {
   final Color color;
   final double height;
+  final int typed;
 
-  const _Caret({required this.color, required this.height});
+  const _Caret({
+    required this.color,
+    required this.height,
+    required this.typed,
+  });
 
   @override
   State<_Caret> createState() => _CaretState();
@@ -218,6 +262,16 @@ class _CaretState extends State<_Caret> with SingleTickerProviderStateMixin {
     vsync: this,
     duration: const Duration(milliseconds: 1000),
   )..repeat();
+
+  @override
+  void didUpdateWidget(_Caret old) {
+    super.didUpdateWidget(old);
+    if (old.typed != widget.typed) {
+      _blink
+        ..value = 0
+        ..repeat();
+    }
+  }
 
   @override
   void dispose() {

@@ -3,9 +3,11 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 import 'editor_motion.dart';
 import 'motion_stage.dart';
 import 'moves.dart';
+import 'queue_motion.dart';
 
-/// The editor's motion: the cover turning over as its colour changes, the add panel sliding up,
-/// and each track row gliding to its place, lifting to be moved, swiping out, or dropping in.
+/// The editor's motion: the cover turning over as its colour changes, each track row gliding to
+/// its place, lifting to be moved, swiping out, or dropping in, and the rows of Add's sheet
+/// following the sheet as the queue's do.
 ///
 /// Rows come and go as the draft changes, so each row's motion is made when the row first shows
 /// ([row]), under a name of its own that is never used again: a row swiped out keeps moving on
@@ -29,7 +31,17 @@ final class EditorStage implements MotionStage {
   var _made = 0;
 
   late final _flips = engine.value(0);
-  late final _panel = engine.value(0);
+
+  /// The rows of Add's sheet, one for each exercise of the catalog, by its place in it. Every
+  /// row's motion carries one label, so checks can speak of them as one.
+  late final SheetRows<GerakNode> addRows = SheetRows(
+    engine,
+    (name) =>
+        node(name, label: name.endsWith(' in') ? 'add row in' : 'add row'),
+    'add row',
+    calm: reduced,
+    layout: true,
+  );
   late final _ideas = engine.value(1);
 
   EditorStage({FrameClock? clock, required this.reduced})
@@ -41,13 +53,6 @@ final class EditorStage implements MotionStage {
           onValue,
           coverFlipped,
           time: engine.smooth(_flips, stiffness: 120, damping: 14),
-        );
-    engine
-        .element(node('add panel'), panelAt(0, calm: reduced))
-        .run(
-          onValue,
-          (double t) => panelAt(t, calm: reduced),
-          time: engine.smooth(_panel, stiffness: 260, damping: 26),
         );
     engine
         .element(node('name ideas'), ideasShown(1))
@@ -118,8 +123,13 @@ final class EditorStage implements MotionStage {
   /// The cover has turned [flips] times, once for each colour change.
   void flip(int flips) => _flips.set(flips.toDouble());
 
-  /// The add panel slides up, or back down.
-  void panel(bool open) => _panel.set(open ? 1 : 0);
+  /// Add's sheet has just opened, [now] of the way up: its rows, `order[i]` the i-th down the
+  /// sheet, follow [share], the sheet's way up, and come in one after another once it is nearly
+  /// up. Returns what stops the wait; see [SheetRows.arrive].
+  void Function() followAdd(Value share, double now, List<int> order) {
+    addRows.follow(share, order);
+    return addRows.arrive(share, now, order);
+  }
 
   /// The engine stops for good and closes its writer; then the clock stops, if this stage made it.
   void dispose() {
