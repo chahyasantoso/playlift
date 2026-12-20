@@ -119,7 +119,7 @@ class _Caption extends StatelessWidget {
                     Text(
                       look.loud('How a set goes'),
                       style: look.body.copyWith(
-                        color: look.accent,
+                        color: look.accentMark,
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                       ),

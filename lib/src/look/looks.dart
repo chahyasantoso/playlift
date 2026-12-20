@@ -15,6 +15,7 @@ const player = Look(
   dim: Color(0xFF8D8A85),
   accent: Color(0xFFFF5A1F),
   onAccent: Color(0xFF0B0B0C),
+  accentMark: Color(0xFFFF5A1F),
   line: Color(0xFF2A2A2E),
   bars: Brightness.light,
   display: TextStyle(fontFamily: 'Anton', height: 1.0, letterSpacing: 0.5),
@@ -52,6 +53,8 @@ const gallery = Look(
   dim: Color(0xFF77746E),
   accent: Color(0xFFC6F432),
   onAccent: Color(0xFF111111),
+  // Lime is too pale to read on paper (1.3:1), so text and lines take the ink and lime stays a fill.
+  accentMark: Color(0xFF111111),
   line: Color(0xFFDDD9D0),
   bars: Brightness.dark,
   display: TextStyle(

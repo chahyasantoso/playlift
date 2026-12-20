@@ -96,6 +96,33 @@ final playWalk = SceneScript.parse('''{"steps": [
   {"frame": "look switched"}
 ]}''');
 
+/// A walk that finishes Bicep curl and opens the queue, to see each kind of row: Log logs the
+/// first set done already, the next two play after their rests and Done logs them, and Hammer curl
+/// comes up waiting on Play. The queue opens with Hammer curl playing, two up next and Bicep curl
+/// done. Cable pushdown is picked from the queue, and the queue opens again.
+final queueWalk = SceneScript.parse('''{"steps": [
+  {"wait": 1600},
+  {"tap": {"key": "log"}},
+  {"wait": 1500},
+  $skipRest,
+  {"wait": 1800},
+  {"tap": {"key": "done"}},
+  {"wait": 1500},
+  $skipRest,
+  {"wait": 1800},
+  {"tap": {"key": "done"}},
+  {"wait": 2500},
+  {"frame": "curl finished"},
+  {"tap": {"key": "up next"}},
+  {"wait": 1200},
+  {"frame": "queue with one done"},
+  {"tap": {"key": "queue card pushdown"}},
+  {"wait": 1600},
+  {"tap": {"key": "up next"}},
+  {"wait": 1200},
+  {"frame": "queue again"}
+]}''');
+
 /// The reel: three sets of Bicep curl as the user does them. Play starts the first and Done logs
 /// it; after each rest the next set plays by itself. The second is trimmed to 10 reps, taken back
 /// and logged again at 12. After the last set's rest Hammer curl comes up, waiting on Play. Then
