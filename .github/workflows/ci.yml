@@ -9,19 +9,65 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Pinned so the SDK and pub caches keep one key. Bump it on purpose.
+  FLUTTER_VERSION: 3.50.3
+
 jobs:
-  analyze-and-test:
+  analyze:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
 
       - run: flutter pub get
 
-      - run: flutter analyze
+      - run: flutter analyze --no-pub
 
-      - run: flutter test
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history so a PR can be diffed against its base.
+          fetch-depth: 0
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      # Moko is dormant (lib/src/features/moko). On a PR, its tests run only
+      # when the PR touches Moko, its assets or the dependencies. Pushes to
+      # main always run everything.
+      - name: Decide whether to run Moko tests
+        id: moko
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "$BASE_SHA"...HEAD | grep -qE '^(lib/src/features/moko/|test/features/moko/|assets/moko/|pubspec\.(yaml|lock)$|\.github/workflows/)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Test (all)
+        if: steps.moko.outputs.run == 'true'
+        run: flutter test --no-pub
+
+      - name: Test (without Moko)
+        if: steps.moko.outputs.run != 'true'
+        run: flutter test --no-pub $(find test -name '*_test.dart' ! -path 'test/features/moko/*' | sort)
