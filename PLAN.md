@@ -210,7 +210,7 @@ tracks.
 - **Both looks:** the editor reads its colours and type from the look like every other screen.
 - As built (Dec 17): `lib/src/domain/draft.dart` (the workout being edited), `workout_store.dart`
   (shared_preferences), `editor_controller.dart`, `editor_stage.dart` + `editor_motion.dart`
-  (`tool/rows.json`), `edit_route.dart`, `editor_screen.dart`, `typed_name.dart`. The cover's flight
+  (`tool/rows.json`), `edit_route.dart`, `editor_screen.dart`, `typed_text.dart`. The cover's flight
   into the editor reuses the trip layer (`TripKind.edit`, `tool/edit.json`). The scene script can't
   type text, so four name ideas (Back day, Full body, Upper, Lower) sit under an empty name field
   and type themselves in letter by letter when tapped; they fade once a name is there. A hold
@@ -523,6 +523,20 @@ with nothing on screen changing:
 - **Proof:** analyze clean, every test passes, and every contact sheet is the same pixel for
   pixel, except Back to Library on Done: it is now a `TextButton` like Save and Edit, so its press
   highlight is the button's own and Gallery's words sit about a pixel lower.
+
+## Typed text as a part of its own (Dec 20)
+
+The user asked for the name field to be reusable. It becomes `TypedText`
+(`lib/src/ui/parts/typed_text.dart`), which works for any text and knows nothing of Playlift.
+
+- **Passed in:** the engine the letters move on, whether motion is reduced, and the letter moves
+  (`TypedMoves` in `motion/typed_motion.dart`). The drop and fall are the default.
+- **Parameters:** the unseen field's key, its length limit (none by default), capitalisation, the
+  keyboard's action and submit, the name of the letters' nodes, and whether long text shrinks to
+  fit.
+- The editor's name uses it as before: 18 characters, words capitalised, `workout name` key.
+- **Proof:** `test/typed_text_test.dart` uses it on its own engine with no Playlift providers.
+  The editor's tests and scene checks pass unchanged.
 
 ## Proof for every milestone
 
