@@ -16,7 +16,6 @@ import 'parts/accent_button.dart';
 import 'parts/cover_face.dart';
 import 'parts/swipe_aside.dart';
 import 'parts/track_row.dart';
-import 'parts/typed_text.dart';
 import 'trip_layer.dart';
 
 /// The workout editor, laid out like a playlist: the album's cover and name at the top, its

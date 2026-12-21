@@ -21,7 +21,7 @@ import '../features/moko/ui/moko_evolve.dart';
 import 'parts/plate.dart';
 import 'parts/rolling_number.dart';
 import 'parts/set_controls.dart';
-import 'parts/split_title.dart';
+import '../motion/motion_stage.dart';
 import 'parts/title_bar.dart';
 import 'trip_layer.dart';
 import 'queue_sheet.dart';
@@ -224,8 +224,11 @@ class _Exercise extends StatelessWidget {
         children: [
           SizedBox(
             height: 46,
-            child: SplitTitle(
+            child: SwapText(
               look.loud(finished ? 'Workout done' : exercise.name),
+              engine: context.read<MotionStage>().engine,
+              reduced: context.read<MotionStage>().reduced,
+              name: 'title letter',
               style: look.display.copyWith(fontSize: 40, color: look.ink),
             ),
           ),

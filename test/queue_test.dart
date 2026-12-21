@@ -4,7 +4,6 @@ import 'package:gerak_flutter/testing.dart';
 import 'package:playlift/app.dart';
 import 'package:playlift/src/look/looks.dart';
 
-import 'support/every_frame.dart';
 import 'support/player_tests.dart';
 
 void main() {
@@ -14,9 +13,7 @@ void main() {
       await loadAppFonts(tester);
       final report = await checkScene(
         tester,
-        () => EveryFrame(
-          child: PlayliftApp(look: look, reduced: false, open: 'arm'),
-        ),
+        () => PlayliftApp(look: look, reduced: false, open: 'arm'),
         queueWalk,
         size: phone.size,
         padding: EdgeInsets.only(top: phone.top, bottom: phone.bottom),
@@ -33,7 +30,7 @@ void main() {
     await loadAppFonts(tester);
     final report = await checkScene(
       tester,
-      () => EveryFrame(child: const PlayliftApp(reduced: true, open: 'arm')),
+      () => const PlayliftApp(reduced: true, open: 'arm'),
       queueWalk,
       size: phone.size,
       padding: EdgeInsets.only(top: phone.top, bottom: phone.bottom),

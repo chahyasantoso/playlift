@@ -12,7 +12,7 @@ import '../features/moko/ui/moko_library_stage.dart';
 import 'parts/accent_button.dart';
 import 'parts/cover_flow.dart';
 import 'parts/recent_shelf.dart';
-import 'parts/split_title.dart';
+import '../motion/motion_stage.dart';
 import 'parts/title_bar.dart';
 
 /// The Library: (when Moko is on, Moko on its small stage at the top,) the workouts as a 3D cover flow in the middle,
@@ -243,8 +243,11 @@ class _FrontTitle extends StatelessWidget {
         children: [
           SizedBox(
             height: 50,
-            child: SplitTitle(
+            child: SwapText(
               look.loud(title),
+              engine: context.read<MotionStage>().engine,
+              reduced: context.read<MotionStage>().reduced,
+              name: 'title letter',
               style: look.display.copyWith(fontSize: 42, color: look.ink),
             ),
           ),

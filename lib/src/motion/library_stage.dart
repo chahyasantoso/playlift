@@ -126,7 +126,7 @@ final class LibraryStage implements MotionStage {
     node('recent behind'),
     queueBehindPose(0),
   );
-  late final SheetRows<GerakNode> _recentRows = SheetRows(
+  late final SheetCascade<GerakNode> _recentRows = SheetCascade(
     engine,
     node,
     'recent row',
@@ -145,7 +145,7 @@ final class LibraryStage implements MotionStage {
     );
     final order = [for (var i = 0; i < rows; i++) i];
     _recentRows.follow(share, order);
-    return _recentRows.arrive(share, now, order);
+    return _recentRows.arrive(share, now: now, order: order);
   }
 
   /// The engine stops for good and closes its writer; then the clock stops, if this stage made it.

@@ -2,8 +2,9 @@ import 'dart:math' as math;
 
 import 'package:gerak/gerak.dart';
 
-// gerak's own onValue (a pose as a function of a value's number), for the moves that import this.
-export 'package:gerak/moves.dart' show onValue;
+// gerak's own onValue (a pose as a function of a value's number) and its sheet-row cascade, for
+// the motion files that import this.
+export 'package:gerak/moves.dart' show SheetCascade, onValue;
 
 /// Parameters for [spin]: the turning speed to reach, in degrees a second, and how long it takes
 /// to get there from the speed it had.

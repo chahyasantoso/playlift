@@ -45,8 +45,11 @@ class PlayRoute extends GerakPageRoute<void> with HandSwipe<void> {
     trip.routeTo(t);
     // A drag back by hand, or a close, starts the trip back from the plate.
     if (t < 1 && t > 0) trip.begin(cover, workout);
-    if (t >= 1) trip.end();
   }
+
+  // The page has landed (opened, or sprung back from a short drag): the flyers go.
+  @override
+  void onShown() => trip.end();
 
   @override
   void onGone() => trip.end();

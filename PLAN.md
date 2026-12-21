@@ -548,6 +548,20 @@ The user asked for the name field to be reusable. It becomes `TypedText`
 - **Proof:** `test/typed_text_test.dart` uses it on its own engine with no Playlift providers.
   The editor's tests and scene checks pass unchanged.
 
+## Take gerak's fixes (Dec 21)
+
+gerak-flutter took in Playlift's gaps (`docs/gerak-feedback.md`). Playlift moves to that gerak and
+drops its own copies; nothing on screen should change.
+
+- **Pin:** all three gerak entries on `112ddbb`.
+- **Swapped for gerak's:** `SplitTitle` for `SwapText`, the name field's `TypedText` and
+  `TypedMoves` for gerak's `TypedText` and `dropLetters`, `SheetRows` for `SheetCascade`,
+  `ui/curved/` for gerak's `BentMesh` and `Snapshot`. `RollingNumber` keeps only its start delay
+  on `RollingCount(minDigits:, pad:)`. The routes end their trip in `onShown`.
+- **Tests:** `EveryFrame` and the `plate spin` overlap allowance go; the scene checks must stay
+  clean without them.
+- **Check on the phone:** the release feel, since `Moved` and `RollingCount` changed how they draw.
+
 ## Proof for every milestone
 
 - **Motion files:** each `lib/src/motion/<file>.dart` passes

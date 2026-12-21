@@ -81,7 +81,7 @@ mixin SheetFollow<W extends StatefulWidget> on State<W> {
   }
 }
 
-/// One row of a sheet, as `SheetRows` moves it: its outer node `<name>` follows the sheet as the
+/// One row of a sheet, as gerak's `SheetCascade` moves it: its outer node `<name>` follows the sheet as the
 /// finger pulls it, and its inner node `<name> in` plays the row's way in.
 class SheetRow extends StatelessWidget {
   final MotionStage stage;

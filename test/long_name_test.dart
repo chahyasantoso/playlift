@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:playlift/app.dart';
 import 'package:playlift/src/look/looks.dart';
 
-import 'support/every_frame.dart';
 import 'support/player_tests.dart';
 
 /// Runs the app's frames for [ms] milliseconds, as a phone would.
@@ -29,7 +28,7 @@ void main() {
         ..padding = FakeViewPadding(top: phone.top, bottom: phone.bottom);
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
-        EveryFrame(child: PlayliftApp(look: look, reduced: false)),
+        PlayliftApp(look: look, reduced: false),
       );
       await _frames(tester, 1600);
       final drum = find.byKey(const ValueKey<String>('cover flow'));

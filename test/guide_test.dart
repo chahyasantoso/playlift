@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gerak_flutter/testing.dart';
 import 'package:playlift/app.dart';
 
-import 'support/every_frame.dart';
 
 import 'package:playlift/src/state/feel.dart';
 import 'package:playlift/src/state/workout_store.dart';
@@ -60,9 +59,7 @@ void main() {
         tester,
         () {
           feel = Feel(saver: saver);
-          return EveryFrame(
-            child: PlayliftApp(reduced: calm, open: 'arm', feel: feel),
-          );
+          return PlayliftApp(reduced: calm, open: 'arm', feel: feel);
         },
         guideWalk,
         size: phone.size,
@@ -98,13 +95,11 @@ void main() {
     try {
       final report = await renderReel(
         tester,
-        () => EveryFrame(
-          child: PlayliftApp(
+        () => PlayliftApp(
             reduced: false,
             open: 'arm',
             feel: Feel(saver: MemorySaver()),
           ),
-        ),
         script: guideWalk,
         fps: reelAsked ? 30 : 10,
         out: paths.out,

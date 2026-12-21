@@ -12,8 +12,6 @@ import '../../motion/shelf_motion.dart';
 import '../../motion/trip_motion.dart';
 import '../../motion/trip_stage.dart';
 import '../../state/library_controller.dart';
-import '../curved/bent_mesh.dart';
-import '../curved/snapshot.dart';
 import 'cover_face.dart';
 
 /// How far the eye is from the covers, in px: the shared perspective of the drum.

@@ -51,8 +51,11 @@ class EditRoute extends GerakPageRoute<void> with HandSwipe<void> {
   void onRoute(double t) {
     trip.routeTo(t);
     if (t < 1 && t > 0) trip.beginEdit(cover, workout, fresh: fresh);
-    if (t >= 1) trip.end();
   }
+
+  // The page has landed (opened, or sprung back from a short drag): the flyers go.
+  @override
+  void onShown() => trip.end();
 
   @override
   void onGone() => trip.end();
