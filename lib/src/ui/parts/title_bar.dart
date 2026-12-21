@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../app_version.dart';
 import '../../look/look.dart';
 
 /// A screen's top bar: a small [eyebrow] over its [title], an optional [leading] button before
@@ -49,7 +50,8 @@ class TitleBar extends StatelessWidget {
 }
 
 /// A screen's More menu (⋯): [items] (each a choice's name), with Look first, which switches to
-/// the next look. [onSelected] gets every other choice.
+/// the next look, and the build's version and commit last ([appBuild]). [onSelected] gets every
+/// other choice.
 class MoreMenu extends StatelessWidget {
   final List<PopupMenuEntry<String>> items;
   final ValueChanged<String>? onSelected;
@@ -73,6 +75,17 @@ class MoreMenu extends StatelessWidget {
           child: Text('Look: ${looks.following.name}'),
         ),
         ...items,
+        const PopupMenuDivider(),
+        // Which build this is, so a phone shows exactly what it runs.
+        PopupMenuItem(
+          key: const ValueKey<String>('menu version'),
+          enabled: false,
+          height: 32,
+          child: Text(
+            appBuild,
+            style: look.body.copyWith(color: look.dim, fontSize: 12),
+          ),
+        ),
       ],
     );
   }

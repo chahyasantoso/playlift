@@ -118,6 +118,9 @@ past-session and Add panels are real bottom sheets. Reusable parts are in: the s
 ```sh
 flutter pub get
 flutter run                     # Android phone, or -d windows for the 412x892 window
+# A phone build carries its commit, which the ⋯ menu's last line shows ("dev" without it):
+flutter build apk --release --dart-define=COMMIT=$(git rev-parse --short HEAD)
+adb install -r build/app/outputs/flutter-apk/app-release.apk   # never `flutter install`: it wipes the data
 flutter test                    # unit, widget, scene check and reel tests
 flutter analyze
 dart run gerak_flutter:check lib/src/motion/<file>.dart tool/<file>.json --name <entry> --text
