@@ -13,19 +13,19 @@ dependencies:
   gerak:
     git:
       url: https://github.com/chahyasantoso/gerak-flutter.git
-      ref: 8aa81026828f35c0d87a5378d671a6f1791fc0c7
+      ref: 2ec23253ec155902ce56421e77da175fe39bbee1
       path: packages/gerak
   gerak_flutter:
     git:
       url: https://github.com/chahyasantoso/gerak-flutter.git
-      ref: 8aa81026828f35c0d87a5378d671a6f1791fc0c7
+      ref: 2ec23253ec155902ce56421e77da175fe39bbee1
       path: packages/gerak_flutter
   # Moko's real-time 3D body. flutter_scene is pre-1.0, so it is pinned to gerak_scene's version.
   flutter_scene: 0.25.1
   gerak_scene:
     git:
       url: https://github.com/chahyasantoso/gerak-flutter.git
-      ref: 8aa81026828f35c0d87a5378d671a6f1791fc0c7
+      ref: 2ec23253ec155902ce56421e77da175fe39bbee1
       path: packages/gerak_scene
   material_ui: ^1.14.0
   provider: ^6.1.6
