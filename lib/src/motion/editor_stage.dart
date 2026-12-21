@@ -122,12 +122,15 @@ final class EditorStage implements MotionStage {
   /// The cover has turned [flips] times, once for each colour change.
   void flip(int flips) => _flips.set(flips.toDouble());
 
-  /// Add's sheet has just opened, [now] of the way up: its rows, `order[i]` the i-th down the
-  /// sheet, follow [share], the sheet's way up, and come in one after another once it is nearly
-  /// up. Returns what stops the wait; see [SheetCascade.arrive].
-  void Function() followAdd(Value share, double now, List<int> order) {
-    addRows.follow(share, order);
-    return addRows.arrive(share, now: now, order: order);
+  /// Add's sheet's way up, 0 shut and 1 open, which the sheet binds its route to.
+  late final Value addShare = engine.value(0);
+
+  /// Add's sheet has just opened, [now] of the way up, its route bound to [addShare]: its rows,
+  /// `order[i]` the i-th down the sheet, follow it, and come in one after another once it is
+  /// nearly up. Returns what stops the wait; see [SheetCascade.arrive].
+  void Function() addOpened(double now, List<int> order) {
+    addRows.follow(addShare, order);
+    return addRows.arrive(addShare, now: now, order: order);
   }
 
   /// The engine stops for good and closes its writer; then the clock stops, if this stage made it.

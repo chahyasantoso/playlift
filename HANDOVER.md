@@ -95,7 +95,7 @@ past-session and Add panels are real bottom sheets. Reusable parts are in: the s
   and copies (`docs/gerak-feedback.md`, Done). The titles are gerak's `SwapText`, the name field
   gerak's `TypedText`, the sheets' rows gerak's `SheetCascade`, the curved covers gerak's
   `BentMesh`/`Snapshot`, `RollingNumber` a thin wrapper on `RollingCount(minDigits:, pad:)`, and
-  the routes end their trip in `onShown`. `EveryFrame` and the `plate spin` overlap allowance
+  the routes end their trip in `onShown`. Each sheet's motion is built once against a value of its stage, which the sheet binds its route to on open. `EveryFrame` and the `plate spin` overlap allowance
   are gone. 105 tests pass, analyze clean. `Moved` now draws through its own render objects, so a
   test can't find a `Transform` or `Opacity` widget under a plain `Moved`.
 - Known: in Gallery, Now playing's set dots and rest ring are lime on off-white (fills, faint).

@@ -558,6 +558,9 @@ drops its own copies; nothing on screen should change.
   `TypedMoves` for gerak's `TypedText` and `dropLetters`, `SheetRows` for `SheetCascade`,
   `ui/curved/` for gerak's `BentMesh` and `Snapshot`. `RollingNumber` keeps only its start delay
   on `RollingCount(minDigits:, pad:)`. The routes end their trip in `onShown`.
+- **Sheets:** each sheet's motion is built once in its stage, against a value of the stage's
+  own; the sheet binds its route to it on open (`routeValue(value:)`) instead of making a new
+  one each time.
 - **Tests:** `EveryFrame` and the `plate spin` overlap allowance go; the scene checks must stay
   clean without them.
 - **Check on the phone:** the release feel, since `Moved` and `RollingCount` changed how they draw.

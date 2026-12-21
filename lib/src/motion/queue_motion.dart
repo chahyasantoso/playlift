@@ -27,8 +27,8 @@ MotionInputs queue<N>(MotionScene<N> scene) => queueWith(scene, rows: 4);
 /// - `queue row i swipe` is the row's face, which follows the finger sideways.
 ///
 /// The inputs:
-/// - `open(share)`: the sheet's way up, for the check (the app follows the sheet's own route
-///   instead, see [QueueMotion.follow]).
+/// - `open(share)`: the sheet's way up, for the check (the app binds the sheet's own route to
+///   [QueueMotion.share] instead).
 /// - `drag(row, dx)`: row [row]'s face is dragged sideways by dx px; it follows, and springs
 ///   back at 0.
 MotionInputs queueWith<N>(
@@ -37,20 +37,22 @@ MotionInputs queueWith<N>(
   bool calm = false,
 }) {
   final motion = QueueMotion(scene, rows: rows, calm: calm);
-  final share = scene.engine.value(0);
   final order = [for (var i = 0; i < rows; i++) i];
-  motion.follow(share, order: order);
-  motion.arrive(share, now: 0, order: order);
+  motion.arrive(now: 0, order: order);
   return {
-    'open': (double t) => share.set(t, jump: true),
+    'open': (double t) => motion.share.set(t, jump: true),
     'drag': (double row, double dx) => motion.drag(row.round(), dx),
   };
 }
 
-/// The queue's elements, kept so the sheet can tie them to its own route each time it opens.
+/// The queue's elements, built once against [share], the sheet's way up, which the sheet binds
+/// its route to each time it opens.
 final class QueueMotion<N> {
   final bool calm;
   final Engine<N> _engine;
+
+  /// The sheet's way up, 0 shut and 1 open, which everything here follows.
+  final Value share;
   final GerakElement<N> behind;
   final SheetCascade<N> _rows;
 
@@ -75,6 +77,7 @@ final class QueueMotion<N> {
     required int rows,
     required this.calm,
   }) : _engine = scene.engine,
+       share = scene.engine.value(0),
        behind = scene.engine.element(
          scene.node('queue behind'),
          queueBehindPose(0),
@@ -94,26 +97,22 @@ final class QueueMotion<N> {
             ),
           );
     }
-  }
-
-  /// Ties Now playing and the rows to [share], the sheet's way up, with row `order[i]` the
-  /// i-th row down the sheet. Not smoothed: the sheet's own animation, or the finger, leads.
-  void follow(Value share, {required List<int> order}) {
     behind.run(
       onValue,
       (double t) => queueBehindPose(t, calm: calm),
       time: share,
     );
-    _rows.follow(share, order);
+    follow(order: [for (var i = 0; i < rows; i++) i]);
   }
+
+  /// The rows follow [share] in a new order, row `order[i]` the i-th row down the sheet. Not
+  /// smoothed: the sheet's own animation, or the finger, leads.
+  void follow({required List<int> order}) => _rows.follow(share, order);
 
   /// The sheet has just opened, [now] of the way up: its rows come in one after another once it
   /// is nearly up. Returns what stops the wait; see [SheetCascade.arrive].
-  void Function() arrive(
-    Value share, {
-    required double now,
-    required List<int> order,
-  }) => _rows.arrive(share, now: now, order: order);
+  void Function() arrive({required double now, required List<int> order}) =>
+      _rows.arrive(share, now: now, order: order);
 
   /// Row [row]'s face is dragged sideways by [dx] px; at 0 it springs back.
   void drag(int row, double dx) => _swipes[row].set(dx);

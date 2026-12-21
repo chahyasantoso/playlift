@@ -38,30 +38,6 @@ Pinned gerak-flutter: `112ddbb` (Dec 21, 2026).
 - **Fix in gerak:** move gerak_scene to 0.25.x and check the shop example on a phone.
   This matters again only once Moko wakes.
 
-### 9. Nothing ties a gerak element to a route's value in one call (gap, medium)
-
-- **What happens:** `routeValue` gives a `Value` that follows a bottom sheet beautifully, finger
-  included. But motion is built once, in a stage, and a sheet's route exists only while it is
-  open, so each opening has to re-run every element's `onValue` with the new `Value` as its
-  time. And `MotionInputs` can only take numbers, so the scene check (`gerak_flutter:check`) can't
-  be handed the route's value: the queue keeps an `open(share)` input just for the check.
-- **Workaround here:** `QueueMotion.follow(share, order:)` and `LibraryStage.followRecent` re-run
-  the elements on each opening; `queueWith` drives the same code from a plain value for the check.
-- **Also found building the editor's Add sheet:** to make the track list slide down with the
-  sheet, finger included, the editor had to own the sheet's `AnimationController`
-  (`transitionAnimationController`) and read the sheet's size itself; `routeValue` alone didn't
-  carry that. And opening, following and stopping the route's value was the same 25 lines in every
-  sheet (the queue, a past session, Add).
-- **Fix in gerak:** a value that can be re-pointed at another source (`engine.follow(value)` or a
-  `Value.bind(source)`), so the motion is built once against it and the sheet only binds its
-  route on open and unbinds on close. Playlift now gathers the lifecycle as `SheetFollow` (a State
-  mixin), `SheetRow` and `showLookSheet` in `ui/look_sheet.dart`; together they are a ready
-  "list that follows a sheet route" to port, with #12.
-- **Dec 21:** gerak now has `routeValue(value:)`, which binds a route to a value made once, and
-  `SheetCascade` (#12). Playlift uses `SheetCascade` but its sheets still make a new value and
-  re-follow on each opening through `SheetFollow`; moving them to one bound value per sheet is
-  left for later.
-
 ### 11. One node can't be shown in two places (gap, low)
 
 - **What happens:** the queue's small plate should spin exactly as the big plate does. Drawing it
@@ -97,3 +73,4 @@ Fixed in gerak-flutter `112ddbb` (Dec 21, 2026):
 - **16. Findings name `RollingCount`'s digits only as `roll in#N` (rough edge, low)** `RollingCount(name:)`, and findings name the nearest named node (`roll in#19 (in track 3)`).
 - **17. The cover flow's `BentMesh` and `Snapshot` are copied from an example (export, medium)** `BentMesh`, `Snapshot` and `cardMatrix` exported from gerak_flutter. `lib/src/ui/curved/` is gone.
 - **18. `SplitTitle`: letters that swap out and in (idea, medium)** `SwapText`. `SplitTitle` is gone.
+- **9. Nothing ties a gerak element to a route's value in one call (gap, medium)** `routeValue(value:)`. Each sheet's motion is built once in its stage against a value of its own (`queue.share`, `recentShare`, `addShare`), and `SheetFollow` binds the route to it on open and sets it back to 0 when the sheet goes. The queue keeps `open(share)` for the check, which drives that same value.

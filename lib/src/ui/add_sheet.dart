@@ -57,8 +57,11 @@ class _AddSheetState extends State<AddSheet> with SheetFollow {
 
   // As the sheet opens, closes or follows the finger, so do its rows.
   @override
-  void Function() follow(Value sheet, double now) =>
-      _stage.followAdd(sheet, now, _order(_editor.draft.offered));
+  Value get sheet => _stage.addShare;
+
+  @override
+  void Function() opened(double now) =>
+      _stage.addOpened(now, _order(_editor.draft.offered));
 
   /// Each exercise's row, by its place in the catalog, top to bottom.
   static List<int> _order(List<Exercise> offered) => [
