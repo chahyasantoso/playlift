@@ -38,7 +38,7 @@ final class LibraryStage implements MotionStage {
   final Map<String, GerakNode> _nodes = {};
 
   late final MotionInputs _shelf;
-  late final MotionInputs _moko;
+  late final MokoInputs _moko;
   late final MotionInputs _recent;
 
   /// Whether Moko is on (see `features/moko`); while it is off, Moko's inputs do nothing.
@@ -49,12 +49,12 @@ final class LibraryStage implements MotionStage {
       clock = clock ?? FrameClock() {
     final scene = motionScene<GerakNode>(engine, (name, _) => node(name));
     _shelf = shelfWith(scene, covers: covers, calm: reduced);
-    _moko = moko ? mokoWith(scene, calm: reduced) : mokoAsleep;
+    _moko = moko ? mokoWith(scene, calm: reduced) : MokoInputs.asleep();
     _recent = recentWith(scene, cards: shelfSessions, calm: reduced);
     // The Library stands still under no sheet from the start.
     _recentBehind;
     // On the Library Moko stands breathing, bar down, watching the covers go by.
-    _moko['rest']!();
+    _moko.rest();
     engine
         .element(node('edit button'), editShown(0))
         .run(
@@ -105,10 +105,10 @@ final class LibraryStage implements MotionStage {
   void lean(double degrees) => _shelf['lean']!(degrees);
 
   /// Moko looks to the side, -1 left to 1 right, or ahead at 0.
-  void look(double dir) => _moko['look']!(dir);
+  void look(double dir) => _moko.look(dir);
 
   /// Moko cheers: a cover was put down in its new place.
-  void cheer([double after = 0]) => _moko['cheer']!(after);
+  void cheer([double after = 0]) => _moko.cheer(after);
 
   /// Recently played card [card] stands at [place] at once: only where it isn't seen yet.
   void recentPut(int card, int place) =>

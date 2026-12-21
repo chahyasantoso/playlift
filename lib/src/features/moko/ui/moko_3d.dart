@@ -110,9 +110,11 @@ class _Moko3dBodyState extends State<Moko3dBody> {
   void didUpdateWidget(Moko3dBody old) {
     super.didUpdateWidget(old);
     if (old.stage != widget.stage) _load();
+    // flutter_scene's world is right-handed from 0.25, so the turn that 0.24 drew is the negative
+    // way about y.
     _turner.rotation = vm.Quaternion.axisAngle(
       vm.Vector3(0, 1, 0),
-      widget.turn * 2 * 3.141592653589793,
+      -widget.turn * 2 * 3.141592653589793,
     );
   }
 
@@ -194,7 +196,8 @@ class _Moko3dBodyState extends State<Moko3dBody> {
                   projection: OrthographicProjection(
                     size: const OrthographicSize.height(_viewSize / mokoUnitPx),
                   ),
-                  position: vm.Vector3(0, 0, 10),
+                  // In front of Moko's face: its model is the one 0.24 drew under a mirror.
+                  position: vm.Vector3(0, 0, -10),
                   target: vm.Vector3.zero(),
                 ),
               ),

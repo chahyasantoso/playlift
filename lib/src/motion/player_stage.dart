@@ -35,7 +35,7 @@ final class PlayerStage implements MotionStage {
   final Map<String, GerakNode> _nodes = {};
 
   late final MotionInputs _plate;
-  late final MotionInputs _moko;
+  late final MokoInputs _moko;
   /// The queue sheet's rows and what is behind it.
   late final QueueMotion<GerakNode> queue;
   late final MotionInputs _done;
@@ -67,14 +67,14 @@ final class PlayerStage implements MotionStage {
        clock = clock ?? FrameClock() {
     final scene = motionScene<GerakNode>(engine, (name, _) => node(name));
     _plate = plateWith(scene, calm: reduced);
-    _moko = moko ? mokoWith(scene, calm: reduced) : mokoAsleep;
+    _moko = moko ? mokoWith(scene, calm: reduced) : MokoInputs.asleep();
     queue = QueueMotion(scene, rows: cards, calm: reduced);
     _done = doneWith(scene, calm: reduced);
     _button = engine.element(node('done button'), const {'scale': 1})
       ..lane('press', mode: LaneMode.add, order: 1);
     _clock = engine.element(node('set time'), const {'ms': 0, 'opacity': 0});
     // A new exercise waits on Play: Moko stands breathing with the bar down.
-    _moko['rest']!();
+    _moko.rest();
     // The guide's layer rests hidden from the start, so it never shows before a guide plays.
     _guideLayer;
   }
@@ -106,8 +106,8 @@ final class PlayerStage implements MotionStage {
         case Started(:final ms):
           _endSet();
           _plate['work']!();
-          _moko['work']!();
-          _moko['lift']!();
+          _moko.work();
+          _moko.lift();
           // The clock starts afresh (or where a set taken back had got to): a jump on purpose.
           _clock
             ..cut()
@@ -115,15 +115,15 @@ final class PlayerStage implements MotionStage {
         case Stopped():
           _clock.stop();
           _plate['rest']!();
-          _moko['rest']!();
+          _moko.rest();
         case Logged(:final reps, :final quick):
           _clock.stop();
           _plate['bump']!();
           if (quick) {
-            _moko['set']!(reps);
+            _moko.set(reps);
             _startSet(mokoSetMs(reps, calm: reduced));
           } else {
-            _moko['down']!();
+            _moko.down();
             _startSet(reduced ? 200 : downMs);
           }
         case Unlogged():
@@ -133,28 +133,28 @@ final class PlayerStage implements MotionStage {
           break;
         case Rested(:final ms):
           _plate['rest']!();
-          _whenSetDone(() => _moko['rest']!());
+          _whenSetDone(() => _moko.rest());
           _startRest(ms.toDouble());
         case RestChanged(:final ms):
           _changeRest(ms.toDouble());
         case Resumed():
           _endRest();
         case Ticked():
-          _whenSetDone(() => _moko['cheer']!());
+          _whenSetDone(() => _moko.cheer(0));
         case Switched():
           _endSet();
           _endRest();
           _clock.stop();
           _plate['flip']!();
           _plate['rest']!();
-          _moko['rest']!();
+          _moko.rest();
         case Reordered():
           break;
         case Finished():
           _endRest();
           _clock.stop();
           _plate['rest']!();
-          _whenSetDone(() => _moko['rest']!());
+          _whenSetDone(() => _moko.rest());
       }
     }
   }
@@ -169,13 +169,16 @@ final class PlayerStage implements MotionStage {
     bool evolves = false,
     bool best = false,
   }) {
-    _done['show']!(from, to, evolves ? 1 : 0, best ? 1 : 0);
-    _whenSetDone(() => _moko['cheer']!());
-    if (evolves) {
-      _moko['cheer']!(swapAt + evolveTurnMs);
-    } else if (to.floor() > from.floor()) {
-      _moko['cheer']!(levelAt);
-    }
+    _whenSetDone(() => _moko.cheer(0));
+    // The big button turns to its ✓ and holds it a beat before the controls give way.
+    engine.after(doneHoldMs, () {
+      _done['show']!(from, to, evolves ? 1 : 0, best ? 1 : 0);
+      if (evolves) {
+        _moko.cheer(swapAt + evolveTurnMs);
+      } else if (to.floor() > from.floor()) {
+        _moko.cheer(levelAt);
+      }
+    });
   }
 
   void _startSet(double ms) {
@@ -363,12 +366,12 @@ final class PlayerStage implements MotionStage {
     _guideLifted = up;
     if (up) {
       _plate['work']!();
-      _moko['work']!();
-      _moko['lift']!();
+      _moko.work();
+      _moko.lift();
     } else {
-      _moko['down']!();
+      _moko.down();
       _plate['rest']!();
-      _whenSetDone(() => _moko['rest']!());
+      _whenSetDone(() => _moko.rest());
       _startSet(reduced ? 200 : downMs);
     }
   }

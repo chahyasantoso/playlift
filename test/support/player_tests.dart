@@ -179,7 +179,6 @@ const playOverlap = {
   'guide ghost',
   'guide finger',
   'queue behind',
-  'queue plate',
   'queue row 0',
   'queue row 1',
   'queue row 2',

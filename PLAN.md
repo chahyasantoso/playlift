@@ -116,7 +116,9 @@ transition has one clear star.
 - The rep counts roll digit by digit, as the shop's rolling price does: the planned reps as − and
   + change them, and the workout's total as Moko lifts.
 - The big button squashes on a spring when pressed (a `kick` on an add lane) and morphs between
-  its faces: ▶ Play, Done 12 and the rest ring (a cross fade with a scale). − and + nudge.
+  its faces: ▶ Play, Done 12 and the rest ring (a cross fade with a scale, 400 ms since Dec 21).
+  − and + nudge. When the workout ends it shows its ✓ for a beat (`doneHoldMs`, 750 ms) before
+  the controls give way to Done.
 - The set clock under Done ticks up second by second, its digits rolling.
 - Rest is a ring that drains, driven by a gerak `Timeline`; drag round the ring to skip ahead.
   − and + change the rest, and the ring's time rolls to match. Undo rolls the set back.
