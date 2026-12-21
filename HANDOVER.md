@@ -2,7 +2,7 @@
 
 Read this first, then PLAN.md. Update this file at the end of every milestone.
 
-## Status (2026-12-20, Jakarta)
+## Status (2026-12-21, Jakarta)
 
 Summary: milestones 1 to 8 are done and on main, Moko is dormant (off by default), and the queue,
 past-session and Add panels are real bottom sheets. Reusable parts are in: the shared widgets and
@@ -85,12 +85,13 @@ past-session and Add panels are real bottom sheets. Reusable parts are in: the s
 - CI (PRs #1 and #4): `.github/workflows/ci.yml` pins Flutter 3.50.3 and runs `analyze` and
   `test` as parallel jobs. On PRs the dormant Moko tests (`test/features/moko`) run only if the PR
   touches Moko code, tests, assets, pubspec or workflows; pushes to main run everything.
-- Editor's Add as a real bottom sheet (PR #3): `showModalBottomSheet` with `SheetRows` rows, a
-  list that gives the sheet room and follows it, picks that drop in at the end of the list. The
+- Editor's Add as a real bottom sheet (PR #3): `showModalBottomSheet` with gerak's `SheetCascade`
+  rows (first `SheetRows`), a list that gives the sheet room and follows it, picks that drop in at the end of the list. The
   fake `_AddPanel` and `EditorController.showAdd` are gone.
-- TypedText (PR #5): the workout name field is `lib/src/ui/parts/typed_text.dart`, with its moves
-  in `lib/src/motion/typed_motion.dart`. It takes the engine, reduced flag and moves, and reads
-  nothing of Playlift's. `tool/queue.json` drives the queue check with `open` and `drag`.
+- TypedText (PR #5): the workout name field was made reusable in Playlift first, then moved to
+  gerak's `TypedText` in the Dec 21 bump (Playlift's copy is gone; `test/typed_text_test.dart`
+  checks gerak's widget under material_ui). `tool/queue.json` drives the queue check with `open`
+  and `drag`.
 - gerak bump (Dec 21): pinned to gerak-flutter `112ddbb`, which took in Playlift's workarounds
   and copies (`docs/gerak-feedback.md`, Done). The titles are gerak's `SwapText`, the name field
   gerak's `TypedText`, the sheets' rows gerak's `SheetCascade`, the curved covers gerak's
@@ -138,6 +139,16 @@ dependency_overrides:
 
 ## Notes for the next session
 
+- **Building an APK in the cloud (not tried yet, so treat as a plan):** the release build in
+  `android/app/build.gradle.kts` is signed with the *debug* key of whichever machine builds it
+  (`signingConfigs.getByName("debug")`, with a TODO). A cloud APK is therefore signed with the
+  container's own throwaway key, not the one on the user's PC. Android refuses to install it over
+  a copy already on the phone from the PC ("signature mismatch"): uninstall first, which erases
+  the saved workouts, or build both from one keystore kept outside the repo. Never commit a
+  keystore. The cloud also needs Flutter and the Android SDK installed first (neither is
+  preinstalled), and its network allowlist may block the SDK download, so check that before
+  promising an APK. A pull request's CI run is the only build check the cloud has today.
+
 - Rule (Dec 20): Flutter owns the container, gerak owns the motion. The queue and a past
   session's details are real modal bottom sheets (`showQueueSheet`, `showRecentSheet`); each
   sheet ties its rows and the page behind to its route with `routeValue` (rows via gerak's `SheetCascade`:
@@ -147,13 +158,14 @@ dependency_overrides:
   widget first, with gerak moving what is inside and behind it.
 
 - What Playlift needs from gerak-flutter (bugs, gaps, workarounds kept here) is tracked in
-  `docs/gerak-feedback.md` (19 entries: bugs and gaps, performance to measure, and upstream
-  candidates such as `TypedText`, `SplitTitle`, `BentMesh`/`Snapshot` and the sheet row cascade).
+  `docs/gerak-feedback.md`. Fourteen entries are Done after the Dec 21 bump; five stay open: 5
+  (`Eased` covers only opacity, offset and scale), 7 (untyped motion inputs), 8 (`flutter_scene`
+  0.24.6, matters when Moko wakes), 11 (one node in two places) and 19 (the swipe row, upstream).
   Add to it whenever gerak gets in the way, and drop the workaround when a fix lands.
 
 - gerak-flutter is a git dependency pinned to `112ddbb` (newest `main`, Dec 21). Pub needs the
   same commit on all three entries (gerak, gerak_flutter, gerak_scene), so change them together.
-  The one complete example there is `examples/shop`; the other apps were removed on Dec 21.
+  The examples there were trimmed on Dec 21 to `shop`, `jar` and `blocks`.
 - The look is modular (PLAN.md, "Looks"): screens read `Look.of(context)`, motion never does.
   The user asked for this on Dec 17 so they can keep exploring the look.
 - Tests run through the Very Good CLI test tool in this environment; a hook blocks
