@@ -282,6 +282,10 @@ class _Nudge extends StatelessWidget {
 /// The big button: ▶ Play before a set, Done during it, and the rest ring round it while you
 /// rest: the ring drains as the rest runs out, and dragging round it skips ahead. Its face
 /// changes with a quick fade and grow.
+///
+/// What wraps the fill and face stays the same in every phase, so they keep their state and ease
+/// from one face to the next rather than start afresh: the tap target's key changes on a leaf
+/// over the face, and the rest ring's drag handle is always there, live only while resting.
 class _BigButton extends StatelessWidget {
   const _BigButton();
 
@@ -352,38 +356,51 @@ class _BigButton extends StatelessWidget {
         },
         excludeSemantics: true,
         child: GestureDetector(
-          key: ValueKey<String>(ready ? 'play' : 'done'),
+          key: const ValueKey<String>('big button'),
           behavior: HitTestBehavior.opaque,
           onTap: switch (phase) {
             Phase.ready => player.play,
             Phase.working => player.done,
             _ => null,
           },
-          // The fill and the face change on the engine, as the rest of the button moves.
-          child: EasedValue.color(
-            engine: stage.engine,
-            value: resting || finished ? look.surface : look.accent,
-            ms: faceMs.toDouble(),
-            ease: Eases.cubicOut,
-            reduced: stage.reduced,
-            name: 'done fill',
-            builder: (context, fill, child) => Container(
-              width: doneButtonSize,
-              height: doneButtonSize,
-              decoration: ShapeDecoration(shape: shape, color: fill),
-              alignment: Alignment.center,
-              child: child,
-            ),
-            child: GerakSwitcher(
-              engine: stage.engine,
-              ms: faceMs.toDouble(),
-              ease: Eases.cubicOut,
-              enter: const {'opacity': 0, 'scale': 0.6},
-              out: const {'opacity': 0, 'scale': 0.6},
-              reduced: stage.reduced,
-              name: 'done face',
-              child: KeyedSubtree(key: ValueKey<Phase>(phase), child: face),
-            ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              // The fill and the face change on the engine, as the rest of the button moves.
+              EasedValue.color(
+                engine: stage.engine,
+                value: resting || finished ? look.surface : look.accent,
+                ms: faceMs.toDouble(),
+                ease: Eases.cubicOut,
+                reduced: stage.reduced,
+                name: 'done fill',
+                builder: (context, fill, child) => Container(
+                  width: doneButtonSize,
+                  height: doneButtonSize,
+                  decoration: ShapeDecoration(shape: shape, color: fill),
+                  alignment: Alignment.center,
+                  child: child,
+                ),
+                child: GerakSwitcher(
+                  engine: stage.engine,
+                  ms: faceMs.toDouble(),
+                  ease: Eases.cubicOut,
+                  enter: const {'opacity': 0, 'scale': 0.6},
+                  out: const {'opacity': 0, 'scale': 0.6},
+                  reduced: stage.reduced,
+                  name: 'done face',
+                  child: KeyedSubtree(key: ValueKey<Phase>(phase), child: face),
+                ),
+              ),
+              // What a tap finds: play or done. A leaf, so changing its key leaves the fill
+              // and face as they are.
+              Positioned.fill(
+                child: ColoredBox(
+                  key: ValueKey<String>(ready ? 'play' : 'done'),
+                  color: const Color(0x00000000),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -403,24 +420,29 @@ class _BigButton extends StatelessWidget {
                 ),
               ),
             ),
-          button,
+          KeyedSubtree(
+            key: const ValueKey<String>('button in ring'),
+            child: button,
+          ),
         ],
       ),
     );
-    if (!resting) return ring;
     // While resting the whole ring, centre included, is the handle: dragging round it sets how
-    // much rest is gone, clockwise from the top, and only ever forward.
+    // much rest is gone, clockwise from the top, and only ever forward. It is always there, so
+    // the button inside keeps its state from one phase to the next.
     return GestureDetector(
       key: const ValueKey<String>('rest ring'),
-      behavior: HitTestBehavior.opaque,
-      onPanUpdate: (details) {
-        const c = Offset(restRingSize / 2, restRingSize / 2);
-        final d = details.localPosition - c;
-        if (d.distance < 12) return;
-        var gone = math.atan2(d.dx, -d.dy) / (2 * math.pi);
-        if (gone < 0) gone += 1;
-        stage.skipRest(1 - gone);
-      },
+      behavior: resting ? HitTestBehavior.opaque : HitTestBehavior.deferToChild,
+      onPanUpdate: !resting
+          ? null
+          : (details) {
+              const c = Offset(restRingSize / 2, restRingSize / 2);
+              final d = details.localPosition - c;
+              if (d.distance < 12) return;
+              var gone = math.atan2(d.dx, -d.dy) / (2 * math.pi);
+              if (gone < 0) gone += 1;
+              stage.skipRest(1 - gone);
+            },
       child: ring,
     );
   }
