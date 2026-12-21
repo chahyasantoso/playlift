@@ -168,7 +168,7 @@ dependency_overrides:
   with gerak-flutter PRs 24 to 28. Add to it whenever gerak gets in the way, and drop the
   workaround when a fix lands.
 
-- gerak-flutter is a git dependency pinned to `4a2ceb2` (Dec 21), the branch
+- gerak-flutter is a git dependency pinned to `8aa8102` (Dec 21), the branch
   `claude/project-thread-dcg9f1-all` that merges gerak-flutter PRs 24 to 28; re-pin to `main` once
   they merge. flutter_scene is 0.25.1, whose world is right-handed. Pub needs the
   same commit on all three entries (gerak, gerak_flutter, gerak_scene), so change them together.

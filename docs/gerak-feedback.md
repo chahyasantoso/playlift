@@ -5,7 +5,7 @@ they can be fixed in gerak itself. Each entry says what happened, what Playlift 
 for now, and what would fix it in gerak. When a fix lands in gerak, bump the pin in
 `pubspec.yaml`, remove Playlift's workaround, and move the entry to **Done**.
 
-Pinned gerak-flutter: `4a2ceb2` (Dec 21, 2026), the branch `claude/project-thread-dcg9f1-all`, which merges
+Pinned gerak-flutter: `8aa8102` (Dec 21, 2026), the branch `claude/project-thread-dcg9f1-all`, which merges
 gerak-flutter PRs 24 to 28 before they land. Re-pin to main once they merge.
 
 ## Open
@@ -14,7 +14,7 @@ Nothing open. Gaps 5, 7, 8, 11 and 19 are in gerak-flutter PRs 24 to 28, not mer
 
 ## Done
 
-In gerak-flutter `4a2ceb2` (PRs 24 to 28, Dec 21, 2026):
+In gerak-flutter `8aa8102` (PRs 24 to 28, Dec 21, 2026):
 
 - **5. `Eased` covers only opacity, offset and scale (gap, medium)** `EasedValue` (with `EasedValue.color`) and `GerakSwitcher`. The big button's fill and face change on the engine in place of `AnimatedContainer` and `AnimatedSwitcher`.
 - **7. Motion inputs are untyped, and turning a part off takes hand-written no-ops (rough edge, low)** `Input0`, `Input` and `inputsOf` in `package:gerak/tools.dart`. Moko's are `MokoInputs`, and `MokoInputs.asleep()` replaces `mokoAsleep`. `tool/moko.json` passes `cheer` its delay.
