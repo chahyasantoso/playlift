@@ -12,7 +12,7 @@ import '../../state/player_controller.dart';
 import 'rolling_number.dart';
 
 /// How long the big button takes to change face (Play, Done, the rest ring), in ms.
-const faceMs = 240;
+const faceMs = 400;
 
 /// How big the Done button is, the rest ring round it, and the − and + buttons, in px.
 const doneButtonSize = 104.0;
@@ -233,8 +233,17 @@ class _Nudge extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = Look.of(context);
     final player = context.read<PlayerController>();
-    return Opacity(
-      opacity: enabled ? 1 : 0.35,
+    final stage = context.read<PlayerStage>();
+    // It dims on the engine, on a node of its own, as the rest of the controls move.
+    return EasedValue<double>(
+      engine: stage.engine,
+      value: enabled ? 1 : 0.35,
+      lerp: (a, b, t) => a + (b - a) * t,
+      ms: faceMs.toDouble(),
+      reduced: stage.reduced,
+      name: 'nudge $by',
+      builder: (context, opacity, child) =>
+          Opacity(opacity: opacity, child: child),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

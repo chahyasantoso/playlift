@@ -169,13 +169,16 @@ final class PlayerStage implements MotionStage {
     bool evolves = false,
     bool best = false,
   }) {
-    _done['show']!(from, to, evolves ? 1 : 0, best ? 1 : 0);
     _whenSetDone(() => _moko.cheer(0));
-    if (evolves) {
-      _moko.cheer(swapAt + evolveTurnMs);
-    } else if (to.floor() > from.floor()) {
-      _moko.cheer(levelAt);
-    }
+    // The big button turns to its ✓ and holds it a beat before the controls give way.
+    engine.after(doneHoldMs, () {
+      _done['show']!(from, to, evolves ? 1 : 0, best ? 1 : 0);
+      if (evolves) {
+        _moko.cheer(swapAt + evolveTurnMs);
+      } else if (to.floor() > from.floor()) {
+        _moko.cheer(levelAt);
+      }
+    });
   }
 
   void _startSet(double ms) {
