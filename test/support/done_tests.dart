@@ -45,6 +45,8 @@ final doneWalk = SceneScript.parse('''{"steps": [
   {"tap": {"key": "menu"}},
   {"wait": 500},
   {"tap": {"key": "menu end"}},
+  {"wait": 750},
+  {"frame": "holds its tick"},
   {"wait": 800},
   {"frame": "stats rolling in"},
   {"wait": 1400},

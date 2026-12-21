@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:gerak/moves.dart' show Eases;
 import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -11,7 +12,7 @@ import '../../state/player_controller.dart';
 import 'rolling_number.dart';
 
 /// How long the big button takes to change face (Play, Done, the rest ring), in ms.
-const faceMs = 240;
+const faceMs = 400;
 
 /// How big the Done button is, the rest ring round it, and the − and + buttons, in px.
 const doneButtonSize = 104.0;
@@ -232,8 +233,17 @@ class _Nudge extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = Look.of(context);
     final player = context.read<PlayerController>();
-    return Opacity(
-      opacity: enabled ? 1 : 0.35,
+    final stage = context.read<PlayerStage>();
+    // It dims on the engine, on a node of its own, as the rest of the controls move.
+    return EasedValue<double>(
+      engine: stage.engine,
+      value: enabled ? 1 : 0.35,
+      lerp: (a, b, t) => a + (b - a) * t,
+      ms: faceMs.toDouble(),
+      reduced: stage.reduced,
+      name: 'nudge $by',
+      builder: (context, opacity, child) =>
+          Opacity(opacity: opacity, child: child),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -272,6 +282,10 @@ class _Nudge extends StatelessWidget {
 /// The big button: ▶ Play before a set, Done during it, and the rest ring round it while you
 /// rest: the ring drains as the rest runs out, and dragging round it skips ahead. Its face
 /// changes with a quick fade and grow.
+///
+/// What wraps the fill and face stays the same in every phase, so they keep their state and ease
+/// from one face to the next rather than start afresh: the tap target's key changes on a leaf
+/// over the face, and the rest ring's drag handle is always there, live only while resting.
 class _BigButton extends StatelessWidget {
   const _BigButton();
 
@@ -288,7 +302,6 @@ class _BigButton extends StatelessWidget {
     final finished = phase == Phase.finished;
     final reps = playing == null ? 0 : session.repsFor(playing);
     final rest = playing == null ? 0.0 : session.restFor(playing).toDouble();
-    final morph = Duration(milliseconds: stage.reduced ? 0 : faceMs);
 
     final shape = switch (look.button) {
       ButtonShape.round => const CircleBorder(),
@@ -343,36 +356,51 @@ class _BigButton extends StatelessWidget {
         },
         excludeSemantics: true,
         child: GestureDetector(
-          key: ValueKey<String>(ready ? 'play' : 'done'),
+          key: const ValueKey<String>('big button'),
           behavior: HitTestBehavior.opaque,
           onTap: switch (phase) {
             Phase.ready => player.play,
             Phase.working => player.done,
             _ => null,
           },
-          child: AnimatedContainer(
-            duration: morph,
-            curve: Curves.easeOutCubic,
-            width: doneButtonSize,
-            height: doneButtonSize,
-            decoration: ShapeDecoration(
-              shape: shape,
-              color: resting || finished ? look.surface : look.accent,
-            ),
+          child: Stack(
             alignment: Alignment.center,
-            child: AnimatedSwitcher(
-              duration: morph,
-              switchInCurve: Curves.easeOutBack,
-              switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: ScaleTransition(
-                  scale: Tween(begin: 0.6, end: 1.0).animate(animation),
+            children: [
+              // The fill and the face change on the engine, as the rest of the button moves.
+              EasedValue.color(
+                engine: stage.engine,
+                value: resting || finished ? look.surface : look.accent,
+                ms: faceMs.toDouble(),
+                ease: Eases.cubicOut,
+                reduced: stage.reduced,
+                name: 'done fill',
+                builder: (context, fill, child) => Container(
+                  width: doneButtonSize,
+                  height: doneButtonSize,
+                  decoration: ShapeDecoration(shape: shape, color: fill),
+                  alignment: Alignment.center,
                   child: child,
                 ),
+                child: GerakSwitcher(
+                  engine: stage.engine,
+                  ms: faceMs.toDouble(),
+                  ease: Eases.cubicOut,
+                  enter: const {'opacity': 0, 'scale': 0.6},
+                  out: const {'opacity': 0, 'scale': 0.6},
+                  reduced: stage.reduced,
+                  name: 'done face',
+                  child: KeyedSubtree(key: ValueKey<Phase>(phase), child: face),
+                ),
               ),
-              child: KeyedSubtree(key: ValueKey<Phase>(phase), child: face),
-            ),
+              // What a tap finds: play or done. A leaf, so changing its key leaves the fill
+              // and face as they are.
+              Positioned.fill(
+                child: ColoredBox(
+                  key: ValueKey<String>(ready ? 'play' : 'done'),
+                  color: const Color(0x00000000),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -392,24 +420,29 @@ class _BigButton extends StatelessWidget {
                 ),
               ),
             ),
-          button,
+          KeyedSubtree(
+            key: const ValueKey<String>('button in ring'),
+            child: button,
+          ),
         ],
       ),
     );
-    if (!resting) return ring;
     // While resting the whole ring, centre included, is the handle: dragging round it sets how
-    // much rest is gone, clockwise from the top, and only ever forward.
+    // much rest is gone, clockwise from the top, and only ever forward. It is always there, so
+    // the button inside keeps its state from one phase to the next.
     return GestureDetector(
       key: const ValueKey<String>('rest ring'),
-      behavior: HitTestBehavior.opaque,
-      onPanUpdate: (details) {
-        const c = Offset(restRingSize / 2, restRingSize / 2);
-        final d = details.localPosition - c;
-        if (d.distance < 12) return;
-        var gone = math.atan2(d.dx, -d.dy) / (2 * math.pi);
-        if (gone < 0) gone += 1;
-        stage.skipRest(1 - gone);
-      },
+      behavior: resting ? HitTestBehavior.opaque : HitTestBehavior.deferToChild,
+      onPanUpdate: !resting
+          ? null
+          : (details) {
+              const c = Offset(restRingSize / 2, restRingSize / 2);
+              final d = details.localPosition - c;
+              if (d.distance < 12) return;
+              var gone = math.atan2(d.dx, -d.dy) / (2 * math.pi);
+              if (gone < 0) gone += 1;
+              stage.skipRest(1 - gone);
+            },
       child: ring,
     );
   }

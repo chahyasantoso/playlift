@@ -3,7 +3,8 @@ import 'dart:math' as math;
 import 'package:gerak/gerak.dart';
 import 'package:gerak/moves.dart';
 import 'package:gerak/rig.dart';
-import 'package:gerak/tools.dart' show MotionInputs, MotionScene;
+import 'package:gerak/tools.dart'
+    show Input, Input0, MotionInputs, MotionScene, inputsOf;
 
 /// Moko's size on screen, in px, with its origin in the middle of this box.
 const mokoWidth = 210.0;
@@ -48,8 +49,62 @@ const liftRepMs = 1500.0;
 /// How long Moko takes to put the bar down when a set ends, in ms.
 const downMs = 420.0;
 
+/// Moko's inputs, as [mokoWith] gives them: see there for what each does. [MokoInputs.asleep]
+/// takes the same calls and does nothing, for while Moko is off.
+final class MokoInputs {
+  /// One rep.
+  final Input0 rep;
+
+  /// A set of that many reps, logged at once.
+  final Input<int> set;
+
+  /// A set starts: Moko lifts with you.
+  final Input0 lift;
+
+  /// The set is done: the bar comes down.
+  final Input0 down;
+
+  /// The bar settles and Moko breathes.
+  final Input0 rest;
+
+  /// Moko stops breathing deep.
+  final Input0 work;
+
+  /// Moko looks to the side, -1 left to 1 right.
+  final Input<double> look;
+
+  /// A hop with the bar, that many ms from now.
+  final Input<double> cheer;
+
+  const MokoInputs({
+    required this.rep,
+    required this.set,
+    required this.lift,
+    required this.down,
+    required this.rest,
+    required this.work,
+    required this.look,
+    required this.cheer,
+  });
+
+  /// The same inputs, each doing nothing, so a stage calls them the same way while Moko is off.
+  MokoInputs.asleep()
+    : rep = const Input0.idle('rep'),
+      set = Input.idle('set'),
+      lift = const Input0.idle('lift'),
+      down = const Input0.idle('down'),
+      rest = const Input0.idle('rest'),
+      work = const Input0.idle('work'),
+      look = Input.idle('look'),
+      cheer = Input.idle('cheer');
+
+  /// The inputs by name, for the check tool.
+  MotionInputs get inputs =>
+      inputsOf([rep, set, lift, down, rest, work, look, cheer]);
+}
+
 /// Moko, for `dart run gerak_flutter:check`: see [mokoWith].
-MotionInputs moko<N>(MotionScene<N> scene) => mokoWith(scene);
+MotionInputs moko<N>(MotionScene<N> scene) => mokoWith(scene).inputs;
 
 /// Moko, the creature, lifting a bar. `moko body` is its body (with its legs, belly and face),
 /// `moko eyes` its eyes, `moko bar` the bar, and `moko hand L` and `R` its hands on the bar. Each
@@ -72,7 +127,7 @@ MotionInputs moko<N>(MotionScene<N> scene) => mokoWith(scene);
 ///
 /// With [calm] (reduced motion) Moko does not blink or breathe, a rep, a rest and a cheer move
 /// the bar and body without bounce, and while lifting Moko holds the bar up rather than pumping.
-MotionInputs mokoWith<N>(MotionScene<N> scene, {bool calm = false}) {
+MokoInputs mokoWith<N>(MotionScene<N> scene, {bool calm = false}) {
   final engine = scene.engine;
   final body =
       engine.element(scene.node('moko body'), const {
@@ -149,8 +204,8 @@ MotionInputs mokoWith<N>(MotionScene<N> scene, {bool calm = false}) {
     );
   }
 
-  return {
-    'rep': () {
+  return MokoInputs(
+    rep: Input0('rep', () {
       bar.run(_rep, calm);
       if (calm) return;
       body.run(
@@ -159,9 +214,9 @@ MotionInputs mokoWith<N>(MotionScene<N> scene, {bool calm = false}) {
         lane: 'squash',
         at: engine.time().current + liftMs + lowerMs * 0.75,
       );
-    },
-    'set': (num reps) {
-      final n = reps.toInt().clamp(1, mokoSetMaxReps);
+    }),
+    set: Input('set', (int reps) {
+      final n = reps.clamp(1, mokoSetMaxReps);
       if (calm) {
         bar.run(_set, (reps: 1, ms: _calmSetMs, calm: true));
         return;
@@ -169,8 +224,8 @@ MotionInputs mokoWith<N>(MotionScene<N> scene, {bool calm = false}) {
       final ms = _setRepMs(n);
       bar.run(_set, (reps: n, ms: ms, calm: false));
       body.run(_landings, (reps: n, ms: ms, calm: false), lane: 'squash');
-    },
-    'lift': () {
+    }),
+    lift: Input0('lift', () {
       if (calm) {
         bar.run(
           easeTo,
@@ -180,8 +235,8 @@ MotionInputs mokoWith<N>(MotionScene<N> scene, {bool calm = false}) {
       }
       bar.run(_lift, liftRepMs);
       body.run(_liftLandings, liftRepMs, lane: 'squash');
-    },
-    'down': () {
+    }),
+    down: Input0('down', () {
       bar.run(
         easeTo,
         EaseToParams(
@@ -190,8 +245,8 @@ MotionInputs mokoWith<N>(MotionScene<N> scene, {bool calm = false}) {
         ),
       );
       if (!calm) body.release('squash', ms: 200);
-    },
-    'rest': () {
+    }),
+    rest: Input0('rest', () {
       bar.run(
         easeTo,
         EaseToParams(
@@ -209,13 +264,13 @@ MotionInputs mokoWith<N>(MotionScene<N> scene, {bool calm = false}) {
         ),
         lane: 'breathe',
       );
-    },
-    'work': () {
+    }),
+    work: Input0('work', () {
       if (!calm) body.release('breathe', ms: 400);
-    },
-    'look': (num dir) => gaze.set(dir.toDouble().clamp(-1, 1)),
+    }),
+    look: Input('look', (double dir) => gaze.set(dir.clamp(-1, 1))),
     // A hop with the bar wobbling overhead, now or [after] ms from now.
-    'cheer': ([num after = 0]) {
+    cheer: Input('cheer', (double after) {
       if (calm) return;
       final at = engine.time().current + after;
       const hop = KickParams(speed: {'y': -620}, stiffness: 260, damping: 13);
@@ -234,8 +289,8 @@ MotionInputs mokoWith<N>(MotionScene<N> scene, {bool calm = false}) {
         lane: 'hop',
         at: at,
       );
-    },
-  };
+    }),
+  );
 }
 
 /// One rep of the bar: up from wherever it is to the top, then down to the bottom. Calm, it goes
@@ -339,17 +394,3 @@ Pose _fromStart(double t, Start start, double s) {
   };
 }
 
-/// Moko's inputs while Moko is off: each takes what [mokoWith]'s does and does nothing, so a stage
-/// calls them the same way either way.
-final MotionInputs mokoAsleep = {
-  for (final input in const [
-    'rest',
-    'work',
-    'lift',
-    'down',
-    'set',
-    'cheer',
-    'look',
-  ])
-    input: ([Object? _]) {},
-};

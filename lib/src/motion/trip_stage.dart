@@ -115,7 +115,7 @@ final class TripStage implements MotionStage {
     _route.set(route, jump: true);
     final scene = motionScene<GerakNode>(engine, (name, _) => node(name));
     // The Moko that flies stands breathing, bar down, as it does on both screens.
-    if (moko) mokoWith(scene, calm: reduced)['rest']!();
+    if (moko) mokoWith(scene, calm: reduced).rest();
     engine
         .element(node('library page'), libraryPageAt(route, calm: reduced))
         .run(

@@ -97,7 +97,11 @@ past-session and Add panels are real bottom sheets. Reusable parts are in: the s
   gerak's `TypedText`, the sheets' rows gerak's `SheetCascade`, the curved covers gerak's
   `BentMesh`/`Snapshot`, `RollingNumber` a thin wrapper on `RollingCount(minDigits:, pad:)`, and
   the routes end their trip in `onShown`. Each sheet's motion is built once against a value of its stage, which the sheet binds its route to on open. `EveryFrame` and the `plate spin` overlap allowance
-  are gone. 105 tests pass, analyze clean. `Moved` now draws through its own render objects, so a
+  are gone. 105 tests pass, analyze clean. Then (Dec 21, later) the last five gaps: Moko's inputs
+  are typed (`MokoInputs`), the queue's small plate is a `Moved.mirror` of `plate spin`, the rows
+  use gerak's `SwipeAside`, the big button's fill and face change through `EasedValue` and
+  `GerakSwitcher`, and flutter_scene is 0.25.1 (Moko's camera and turn flipped for its
+  right-handed world). `Moved` now draws through its own render objects, so a
   test can't find a `Transform` or `Opacity` widget under a plain `Moved`.
 - Known: in Gallery, Now playing's set dots and rest ring are lime on off-white (fills, faint).
 
@@ -163,12 +167,12 @@ dependency_overrides:
   widget first, with gerak moving what is inside and behind it.
 
 - What Playlift needs from gerak-flutter (bugs, gaps, workarounds kept here) is tracked in
-  `docs/gerak-feedback.md`. Fourteen entries are Done after the Dec 21 bump; five stay open: 5
-  (`Eased` covers only opacity, offset and scale), 7 (untyped motion inputs), 8 (`flutter_scene`
-  0.24.6, matters when Moko wakes), 11 (one node in two places) and 19 (the swipe row, upstream).
-  Add to it whenever gerak gets in the way, and drop the workaround when a fix lands.
+  `docs/gerak-feedback.md`. All nineteen entries are Done: the last five (5, 7, 8, 11, 19) came in
+  with gerak-flutter PRs 24 to 28. Add to it whenever gerak gets in the way, and drop the
+  workaround when a fix lands.
 
-- gerak-flutter is a git dependency pinned to `112ddbb` (newest `main`, Dec 21). Pub needs the
+- gerak-flutter is a git dependency pinned to `2ec2325` (Dec 21), gerak-flutter main after
+  PRs 24 to 28 merged. flutter_scene is 0.25.1, whose world is right-handed. Pub needs the
   same commit on all three entries (gerak, gerak_flutter, gerak_scene), so change them together.
   The examples there were trimmed on Dec 21 to `shop`, `jar` and `blocks`.
 - The look is modular (PLAN.md, "Looks"): screens read `Look.of(context)`, motion never does.

@@ -2,7 +2,12 @@ import 'package:gerak/gerak.dart';
 import 'package:gerak/moves.dart';
 import 'package:gerak/tools.dart' show MotionInputs, MotionScene;
 
-/// The Done screen's timing, in ms from the moment the workout ends.
+/// How long the big button shows its ✓ once the workout ends, before the Done screen starts: the
+/// face swap (`faceMs`) and a beat more.
+const doneHoldMs = 750.0;
+
+/// The Done screen's timing, in ms from the moment it starts, [doneHoldMs] after the workout
+/// ends.
 ///
 /// The player's controls sink away first, then the panel rises in, its four stats one after
 /// another (each count rolls up from 0 as it lands), then Moko's bar fills with the workout's

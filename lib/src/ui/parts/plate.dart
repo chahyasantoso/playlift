@@ -158,8 +158,8 @@ Color plateFaceOf(Look look, int cover) =>
     look.plateTinted ? Color(cover) : look.plateFace;
 
 /// The plate in small, [size] across, as the queue shows it beside the exercise playing: the
-/// rim, the face, the hub, and a mark near the edge so its turn shows. [spin] turns it, as it
-/// turns the big plate.
+/// rim, the face, the hub, and a mark near the edge so its turn shows. It mirrors [spin], the big
+/// plate's face, so it turns just as that one does without a node of its own.
 class MiniPlate extends StatelessWidget {
   final Look look;
   final int cover;
@@ -175,7 +175,7 @@ class MiniPlate extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Moved(
+  Widget build(BuildContext context) => Moved.mirror(
     node: spin,
     child: CustomPaint(
       size: Size.square(size),

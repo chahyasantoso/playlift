@@ -5,58 +5,21 @@ they can be fixed in gerak itself. Each entry says what happened, what Playlift 
 for now, and what would fix it in gerak. When a fix lands in gerak, bump the pin in
 `pubspec.yaml`, remove Playlift's workaround, and move the entry to **Done**.
 
-Pinned gerak-flutter: `112ddbb` (Dec 21, 2026).
+Pinned gerak-flutter: `2ec2325` (Dec 21, 2026), main after PRs 24 to 28 merged.
 
 ## Open
 
-### 5. `Eased` covers only opacity, offset and scale (gap, medium)
-
-- **What happens:** the guide says to use `Eased` instead of Flutter's implicit animations. But
-  Playlift's big Play/Done button changes colour and shape (circle to squircle) with
-  `AnimatedContainer`, and swaps its face with `AnimatedSwitcher` (fade and scale). `Eased` can do
-  neither, so they stay on Flutter's own tickers, beside gerak's frames.
-- **Workaround here:** none. They stay as they are; the scene check doesn't flag them because
-  they change no transform or opacity on the node.
-- **Fix in gerak:** a gerak-run switcher (old child out, new child in, on the engine), and a way to
-  ease a colour or another lerpable value (`Eased.value<T>(lerp:)`).
-
-### 7. Motion inputs are untyped, and turning a part off takes hand-written no-ops (rough edge, low)
-
-- **What happens:** `MotionInputs` is `Map<String, Function>`. To switch Moko off, Playlift wrote
-  `mokoAsleep`, a map of the same keys whose functions do nothing. A typo in a key or a wrong
-  argument count only fails at run time.
-- **Workaround here:** `mokoAsleep` in `lib/src/features/moko/motion/moko_motion.dart`.
-- **Fix in gerak:** a helper that makes a "does nothing" twin of a set of inputs
-  (`MotionInputs.idle(of: inputs)`), or typed inputs.
-- **Dec 21:** gerak now has `idleInputs(inputs)`. Playlift keeps `mokoAsleep` for now: making
-  `idleInputs(mokoWith(scene))` would build Moko's elements just to read their names.
-
-### 8. `gerak_scene` pins `flutter_scene` 0.24.6 (upkeep, low)
-
-- **What happens:** `flutter_scene` 0.25.1 is out. Playlift has to pin the same version as
-  gerak_scene.
-- **Fix in gerak:** move gerak_scene to 0.25.x and check the shop example on a phone.
-  This matters again only once Moko wakes.
-
-### 11. One node can't be shown in two places (gap, low)
-
-- **What happens:** the queue's small plate should spin exactly as the big plate does. Drawing it
-  with a `Moved` of the big plate's node made the check report a jump and a transform it
-  didn't own. So it has its own node, `queue plate`, and `plate_motion` runs the same spin on
-  both elements.
-- **Fix in gerak:** a mirror (`Moved.mirror(node)`) that draws another node's pose without
-  owning it, which the check knows to skip.
-
-### 19. A swipe-aside row (idea, low)
-
-- **What happens:** a row dragged sideways shows what will happen under it, then commits past a
-  threshold: the queue's rows (send to Later, spring back) and the editor's tracks (swipe to
-  remove) both do it, each with its own code, and they behave differently after the commit. Only the
-  drag, the reveal and the threshold are common.
-- **Fix in gerak:** a `SwipeReveal(background, threshold, onCommit)` helper, if more than one app
-  needs it. Low value on its own.
+Nothing open. Gaps 5, 7, 8, 11 and 19 are in gerak-flutter PRs 24 to 28, not merged yet.
 
 ## Done
+
+In gerak-flutter `2ec2325` (PRs 24 to 28, Dec 21, 2026):
+
+- **5. `Eased` covers only opacity, offset and scale (gap, medium)** `EasedValue` (with `EasedValue.color`) and `GerakSwitcher`. The big button's fill and face change on the engine in place of `AnimatedContainer` and `AnimatedSwitcher`.
+- **7. Motion inputs are untyped, and turning a part off takes hand-written no-ops (rough edge, low)** `Input0`, `Input` and `inputsOf` in `package:gerak/tools.dart`. Moko's are `MokoInputs`, and `MokoInputs.asleep()` replaces `mokoAsleep`. `tool/moko.json` passes `cheer` its delay.
+- **8. `gerak_scene` pins `flutter_scene` 0.24.6 (upkeep, low)** flutter_scene 0.25.1. Its world is right-handed now, so Moko's camera stands at -z and its turn runs the other way. Moko's model keeps its values, because 0.24 drew glTF models under a mirror.
+- **11. One node can't be shown in two places (gap, low)** `Moved.mirror`. The queue's small plate mirrors `plate spin`, and `queue plate` is gone.
+- **19. A swipe-aside row (idea, low)** `SwipeAside` and `swipedAside` in gerak_flutter. Playlift's copy is gone, and the queue's "Later" asks `swipedAside`.
 
 Fixed in gerak-flutter `112ddbb` (Dec 21, 2026):
 
