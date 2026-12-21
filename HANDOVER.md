@@ -139,15 +139,17 @@ dependency_overrides:
 
 ## Notes for the next session
 
-- **Building an APK in the cloud (not tried yet, so treat as a plan):** the release build in
-  `android/app/build.gradle.kts` is signed with the *debug* key of whichever machine builds it
-  (`signingConfigs.getByName("debug")`, with a TODO). A cloud APK is therefore signed with the
-  container's own throwaway key, not the one on the user's PC. Android refuses to install it over
-  a copy already on the phone from the PC ("signature mismatch"): uninstall first, which erases
-  the saved workouts, or build both from one keystore kept outside the repo. Never commit a
-  keystore. The cloud also needs Flutter and the Android SDK installed first (neither is
-  preinstalled), and its network allowlist may block the SDK download, so check that before
-  promising an APK. A pull request's CI run is the only build check the cloud has today.
+- **Building an APK in the cloud (done once, it works):** install the Flutter 3.50.3 tarball,
+  the Android cmdline-tools, then `platforms;android-36`, `build-tools;36.0.0` and
+  `ndk;28.2.13676358`. `dl.google.com` must be allowed in the cloud environment's network (it is in
+  the Default environment). A cold build takes about 6 minutes.
+- **The signing-key catch:** the release build in `android/app/build.gradle.kts` is signed with the
+  *debug* key of whichever machine builds it (`signingConfigs.getByName("debug")`, with a TODO), so
+  a cloud APK carries the container's throwaway key and Android refuses to install it over the
+  PC's copy ("signature mismatch"). Uninstalling first would erase the saved workouts. Two ways
+  around it: (1) build side by side, with `applicationId dev.chahya.playlift.cloud` and the label
+  "Playlift cloud", as a local edit that is not committed, so both apps sit on the phone with their
+  own data; or (2) re-sign the APK with the PC's `debug.keystore`. Never commit a keystore.
 
 - Rule (Dec 20): Flutter owns the container, gerak owns the motion. The queue and a past
   session's details are real modal bottom sheets (`showQueueSheet`, `showRecentSheet`); each
