@@ -80,7 +80,8 @@ past-session and Add panels are real bottom sheets. Reusable parts are in: the s
 - Shared widgets: Dec 20 (PLAN.md, same name). Text roles on the look (`caption`, `label`,
   `eyebrow`, `note`), `AccentButton`, `RollingClock`, `TitleBar`/`MoreMenu`, and `showLookSheet`
   with `SheetFollow` and `SheetRow` for all three sheets. 102 tests pass, analyze clean, contact
-  sheets unchanged but for Back to Library's press highlight.
+  sheets unchanged but for Back to Library's press highlight. Then `SwipeAside` (queue Later,
+  editor remove) and `MiniPlate`; 105 tests pass.
 - CI (PRs #1 and #4): `.github/workflows/ci.yml` pins Flutter 3.50.3 and runs `analyze` and
   `test` as parallel jobs. On PRs the dormant Moko tests (`test/features/moko`) run only if the PR
   touches Moko code, tests, assets, pubspec or workflows; pushes to main run everything.

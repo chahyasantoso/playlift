@@ -9,6 +9,8 @@ import '../motion/motion_stage.dart';
 import '../motion/player_stage.dart';
 import '../state/player_controller.dart';
 import 'look_sheet.dart';
+import 'parts/plate.dart';
+import 'parts/swipe_aside.dart';
 
 /// How far a row is dragged sideways before letting go sends it to the end, in px.
 const sendOffDrag = 72.0;
@@ -188,9 +190,9 @@ class _QueueSheetState extends State<QueueSheet> with SheetFollow {
           SizedBox(
             width: 40,
             child: switch (row.kind) {
-              _Kind.playing => _MiniPlate(
+              _Kind.playing => MiniPlate(
                 look: look,
-                cover: Color(session.workout.cover),
+                cover: session.workout.cover,
                 spin: stage.node('queue plate'),
               ),
               _Kind.next => Text(
@@ -251,55 +253,26 @@ class _QueueSheetState extends State<QueueSheet> with SheetFollow {
       name: 'queue row $card',
       child: Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Stack(
-          children: [
-            // What a swipe shows under the row: it goes to the end, to do later.
-            if (next)
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: look.accent.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(look.radius * 0.7),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    child: Row(
-                      children: [
-                        for (final side in [0, 1]) ...[
-                          if (side == 1) const Spacer(),
-                          Icon(Icons.update, color: look.accentMark, size: 18),
-                          const SizedBox(width: 6),
-                          Text(
-                            look.loud('Later'),
-                            style: look.body.copyWith(
-                              color: look.accentMark,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            Moved(
-              node: stage.node('queue row $card swipe'),
-              child: GestureDetector(
-                key: ValueKey<String>('queue card $id'),
-                behavior: HitTestBehavior.opaque,
-                onTap: next ? () => _play(id) : null,
-                onHorizontalDragStart: next ? (_) => _swipe = 0 : null,
-                onHorizontalDragUpdate: next
-                    ? (details) {
-                        _swipe += details.delta.dx;
-                        stage.queue.drag(card, _swipe);
-                      }
-                    : null,
-                onHorizontalDragEnd: next ? (_) => _later(card, id) : null,
-                child: face,
-              ),
+        child: SwipeAside(
+          // What a swipe shows under the row: it goes to the end, to do later.
+          under: next ? _LaterUnder(look: look) : null,
+          onStart: next ? () => _swipe = 0 : null,
+          onMove: next
+              ? (by) {
+                  _swipe += by;
+                  stage.queue.drag(card, _swipe);
+                }
+              : null,
+          onLetGo: next ? (_) => _later(card, id) : null,
+          child: Moved(
+            node: stage.node('queue row $card swipe'),
+            child: GestureDetector(
+              key: ValueKey<String>('queue card $id'),
+              behavior: HitTestBehavior.opaque,
+              onTap: next ? () => _play(id) : null,
+              child: face,
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -307,6 +280,41 @@ class _QueueSheetState extends State<QueueSheet> with SheetFollow {
 }
 
 enum _Kind { playing, next, done }
+
+/// What shows under a row up next as it is swiped aside: "Later" at both ends, on a pale wash of
+/// the accent.
+class _LaterUnder extends StatelessWidget {
+  final Look look;
+
+  const _LaterUnder({required this.look});
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: look.accent.withValues(alpha: 0.16),
+      borderRadius: BorderRadius.circular(look.radius * 0.7),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      child: Row(
+        children: [
+          for (final side in [0, 1]) ...[
+            if (side == 1) const Spacer(),
+            Icon(Icons.update, color: look.accentMark, size: 18),
+            const SizedBox(width: 6),
+            Text(
+              look.loud('Later'),
+              style: look.body.copyWith(
+                color: look.accentMark,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+}
 
 /// "Playing" as a small pill in the accent, with [Look.onAccent] text, so it reads in every look.
 class _Pill extends StatelessWidget {
@@ -383,57 +391,4 @@ List<_Row> _rows(Session session) {
     ));
   }
   return rows;
-}
-
-/// The plate in small, beside the exercise playing: it spins when Now playing's own plate does.
-class _MiniPlate extends StatelessWidget {
-  final Look look;
-  final Color cover;
-  final GerakNode spin;
-
-  const _MiniPlate({
-    required this.look,
-    required this.cover,
-    required this.spin,
-  });
-
-  @override
-  Widget build(BuildContext context) => Moved(
-    node: spin,
-    child: Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: look.plateTinted ? cover : look.plateFace,
-        border: Border.all(color: look.plateRim, width: 4),
-      ),
-      child: Stack(
-        children: [
-          Center(
-            child: Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: look.plateRim,
-              ),
-            ),
-          ),
-          // A mark near the edge, so the turn shows.
-          Align(
-            alignment: const Alignment(0, -0.72),
-            child: Container(
-              width: 4,
-              height: 4,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: look.accent,
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 }
