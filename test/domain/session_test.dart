@@ -288,4 +288,51 @@ void main() {
       expect({for (final e in w.exercises) e.id}.length, w.exercises.length);
     }
   });
+
+  test('a rest that ends unseen waits on Play instead of autoplaying', () {
+    final (s, fx) = _run(Session.start(_small), const [
+      ..._firstSet,
+      RestOver(70000, autoplay: false),
+    ]);
+    expect(s.phase, Phase.ready);
+    expect(s.playing, 'x');
+    expect(s.startedAt, isNull);
+    expect(s.progressOf('x').sets, 1);
+    expect(fx, [isA<Resumed>()]);
+  });
+
+  test('an unseen rest after the last set still brings up the next', () {
+    final (s, fx) = _run(Session.start(_small), const [
+      ..._firstSet,
+      RestOver(70000),
+      SetLogged(100000),
+      RestOver(130000, autoplay: false),
+    ]);
+    expect(s.playing, 'y');
+    expect(s.phase, Phase.ready);
+    expect(fx.last, isA<Switched>());
+  });
+
+  test('a session survives its JSON, mid-rest', () {
+    final (s, _) = _run(Session.start(_small), const [
+      ..._firstSet,
+      RestNudged(10),
+      SentToEnd('y'),
+    ]);
+    final back = Session.fromJson(s.toJson());
+    expect(back.workout.id, 'w');
+    expect(back.queue, s.queue);
+    expect(back.progressOf('x'), s.progressOf('x'));
+    expect(back.restFor('x'), 40);
+    expect(back.phase, Phase.resting);
+    expect(back.playing, 'x');
+    expect(back.startedAt, s.startedAt);
+    // Rules go on from where it was.
+    final (next, _) = step(back, const RestOver(90000));
+    expect(next.phase, Phase.working);
+  });
+
+  test('JSON that is not a session is refused', () {
+    expect(() => Session.fromJson({'phase': 'ready'}), throwsFormatException);
+  });
 }

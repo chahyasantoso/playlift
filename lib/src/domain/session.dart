@@ -130,6 +130,71 @@ final class Session {
     startedAt: startedAt == null ? this.startedAt : startedAt(),
   );
 
+  /// The session as JSON, to keep a workout in progress on the phone.
+  Map<String, Object?> toJson() => {
+    'workout': workout.toJson(),
+    'queue': queue,
+    'progress': {
+      for (final MapEntry(:key, :value) in progress.entries)
+        key: {'logged': value.logged, 'times': value.times},
+    },
+    'planned': planned,
+    'rests': rests,
+    'playing': playing,
+    'phase': phase.name,
+    'startedAt': startedAt,
+  };
+
+  /// The session [json] holds, as [toJson] wrote it; throws [FormatException] when it is not.
+  factory Session.fromJson(Object? json) {
+    if (json case {
+      'workout': final Object workout,
+      'queue': final List<Object?> queue,
+      'progress': final Map<String, Object?> progress,
+      'planned': final Map<String, Object?> planned,
+      'rests': final Map<String, Object?> rests,
+      'phase': final String phase,
+    }) {
+      final w = Workout.fromJson(workout);
+      final ids = {for (final e in w.exercises) e.id};
+      final order = [for (final id in queue) id as String];
+      if (order.length != ids.length || !order.every(ids.contains)) {
+        throw FormatException('queue does not match the workout: $json');
+      }
+      final playing = json['playing'];
+      return Session._(
+        workout: w,
+        queue: order,
+        progress: {
+          for (final MapEntry(:key, :value) in progress.entries)
+            key: switch (value) {
+              {
+                'logged': final List<Object?> logged,
+                'times': final List<Object?> times,
+              }
+                  when logged.length == times.length =>
+                Progress(
+                  [for (final r in logged) r as int],
+                  [for (final t in times) t as int?],
+                ),
+              _ => throw FormatException('not progress: $value'),
+            },
+        },
+        planned: {
+          for (final MapEntry(:key, :value) in planned.entries)
+            key: value as int,
+        },
+        rests: {
+          for (final MapEntry(:key, :value) in rests.entries) key: value as int,
+        },
+        playing: playing is String && ids.contains(playing) ? playing : null,
+        phase: Phase.values.byName(phase),
+        startedAt: json['startedAt'] as int?,
+      );
+    }
+    throw FormatException('not a session: $json');
+  }
+
   /// This session with [id] up and waiting on Play.
   Session _upNext(String id) =>
       _copy(playing: () => id, phase: Phase.ready, startedAt: () => null);
@@ -216,10 +281,13 @@ final class SetUndone extends SessionEvent {
   const SetUndone();
 }
 
-/// The rest ran out at [at] ms, or was dragged to its end: the next set plays by itself.
+/// The rest ran out at [at] ms, or was dragged to its end: the next set plays by itself. With
+/// [autoplay] false (the rest ended while Now playing wasn't on screen) it waits on Play instead,
+/// so a set's time never starts without the person there.
 final class RestOver extends SessionEvent {
   final int at;
-  const RestOver(this.at);
+  final bool autoplay;
+  const RestOver(this.at, {this.autoplay = true});
 }
 
 /// Tapped an exercise in the queue to play it now.
@@ -407,8 +475,15 @@ final class Finished extends SessionEffect {
         back._copy(phase: Phase.working),
         [Unlogged(reps), const Resumed(), Started(ms)],
       );
-    case RestOver(:final at):
+    case RestOver(:final at, :final autoplay):
       if (s.phase != Phase.resting) return (s, const []);
+      if (!s.isDone(playing) && !autoplay) {
+        // Unseen: the next set waits on Play.
+        return (
+          s._copy(phase: Phase.ready, startedAt: () => null),
+          const [Resumed()],
+        );
+      }
       if (!s.isDone(playing)) {
         // Autoplay: the next set starts by itself.
         return (

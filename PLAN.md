@@ -567,6 +567,72 @@ drops its own copies; nothing on screen should change.
   clean without them.
 - **Check on the phone:** the release feel, since `Moved` and `RollingCount` changed how they draw.
 
+## Workouts that keep playing (Dec 21)
+
+A UX review of the flows from the user's side (Claude Doc "Playlift user flows: UX review",
+https://claude.ai/artifact/A7Fd75yrsBYeRo9gxdcz73) found that a workout lived only inside Now
+playing: back, an edge swipe or the app being closed threw its sets away with no question. The
+user answered its questions on Dec 21 and said "make it plan and start". Three phases, one PR each,
+each shown before the next.
+
+### Phase 1: one workout in progress (P0)
+
+- **A workout outlives Now playing.** The session and its controller live at the app's level, not
+  in the route. Back (arrow, edge swipe, Android's gesture) goes to the Library and the workout
+  keeps going. Now playing's motion stage still comes and goes with the page: a new page takes the
+  workout as it is (the plate spinning and the set's clock where it had got to, or the rest ring
+  part drained), and the plate shows the exercise playing.
+- **Mini player on the Library.** While a workout is in progress, a bar sits at the bottom of the
+  Library, as a music app's does: a small plate in the workout's colour, the workout and exercise,
+  and "Set 2 of 3", "Rest 0:18" or "Ready". Its button is Play or Done, as on Now playing; on the
+  workout's very last set it opens Now playing instead, so Done plays there. Tapping the bar
+  opens Now playing. The Recently played shelf moves up to make room.
+- **Starting another workout asks once.** Tapping another workout's front cover while one is in
+  progress asks: "Arm day is in progress" with **Resume Arm day**, **End it and start Leg day** and
+  **Cancel**. Ending it this way keeps what was logged in Recently played (no Done screen), and the
+  new one opens. Tapping the playing workout's own cover resumes it.
+- **Delete waits.** On the playing workout's held cover, Delete reads "Playing now" and can't be
+  tapped until the workout ends. Edit is allowed: the workout in progress keeps the exercises it
+  started with.
+- **Saved every step.** The workout in progress is written to the phone (key `playlift.session`)
+  after every tap: the workout as it started, the queue, each exercise's sets and times, − / +
+  changes, the phase, and when the workout, the set and the rest started. On the next launch the
+  Library opens with the mini player, ready to resume. Times are kept on the wall clock so they
+  still mean something after the app restarts.
+- **A rest that ends unseen waits on Play.** The rest's end is kept by the controller too, so it
+  ends on time while the Library is up. If a rest ends while Now playing isn't on screen (the
+  Library, the phone locked, the app closed), the next set doesn't autoplay: it waits on Play, so a
+  set's time never starts without the person there. Seen on screen, autoplay is as before.
+- **Proof:** domain tests for the unseen rest end and the session's JSON; a widget test that plays
+  a set, goes back, sees the mini player, comes back and finds the set still running; one for the
+  "in progress" question; one for resume after a restart. Every test passes, analyze clean.
+
+### Phase 2: no set lost by one tap (P1)
+
+- **Screen stays on** while Now playing shows a set or a rest (`wakelock_plus`).
+- **Rest ends with a buzz when locked:** a notification scheduled for the rest's end, and an
+  ongoing "workout in progress" notification with the countdown (the user's yes, Dec 21).
+- **Undo for 5 seconds** on the Done panel after the last set; history is written once it lapses.
+- **End workout asks** "End workout? 2 exercises left"; with nothing logged it offers Discard and
+  goes straight back.
+- **Picking another exercise mid-set** shows "Switched to Hammer curl · Undo"; a rest carries over
+  to the new exercise.
+- **Later for the exercise playing now:** swipe the plate or title, or its queue row.
+- **The Library keeps the user's order:** a finished workout no longer jumps to the front (the
+  user's answer, Dec 21); Recently played shows what's new.
+- **Autoplay becomes a setting** in the ⋯ menu (the user's answer, Dec 21), with a 3-2-1 tick at
+  the end of each rest.
+
+### Phase 3: polish (P2)
+
+- Fix an earlier set's reps (tap its dot), during the workout and in a past session.
+- One more set on a done exercise, from its queue row.
+- Changes made during a workout: rest changes keep saving quietly; an extra set or an added or
+  skipped exercise is offered once on Done ("Update Arm day with today's changes?"); reps and the
+  Later order are never saved back (recommended Dec 21, the user asked for best practice).
+- Units on − / + during a rest (−10s, +10s); Edit and Delete in the Library's ⋯ menu; See details
+  on Done; "Still on set 2?" after a long time away.
+
 ## Proof for every milestone
 
 - **Motion files:** each `lib/src/motion/<file>.dart` passes

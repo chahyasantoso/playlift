@@ -7,10 +7,12 @@ import 'package:provider/provider.dart';
 import '../look/look.dart';
 import '../motion/library_stage.dart';
 import '../state/library_controller.dart';
+import '../state/playing.dart';
 import '../features/moko/moko_feature.dart';
 import '../features/moko/ui/moko_library_stage.dart';
 import 'parts/accent_button.dart';
 import 'parts/cover_flow.dart';
+import 'parts/mini_player.dart';
 import 'parts/recent_shelf.dart';
 import '../motion/motion_stage.dart';
 import 'parts/title_bar.dart';
@@ -64,6 +66,8 @@ class LibraryScreen extends StatelessWidget {
                   const SizedBox(height: 18),
                   const RecentShelf(),
                   const SizedBox(height: 18),
+                  // The workout in progress, when there is one.
+                  const MiniPlayer(),
                 ],
               ),
             ),
@@ -111,6 +115,10 @@ class _EditButtonState extends State<_EditButton> {
     final library = context.watch<LibraryController>();
     final shown = library.holding;
     if (!shown) _asking = false;
+    // The workout in progress can't be deleted until it ends.
+    final playing =
+        library.held != null &&
+        context.watch<Playing>().live?.session.workout.id == library.held!.id;
     final style = look.body.copyWith(fontWeight: FontWeight.w800);
     // The buttons rise and fade on their own node, as the stage moves it.
     return Moved(
@@ -135,14 +143,16 @@ class _EditButtonState extends State<_EditButton> {
                 key: ValueKey<String>(
                   _asking ? 'confirm delete' : 'delete workout',
                 ),
-                onPressed: () {
-                  if (_asking) {
-                    _asking = false;
-                    library.delete();
-                  } else {
-                    setState(() => _asking = true);
-                  }
-                },
+                onPressed: playing
+                    ? null
+                    : () {
+                        if (_asking) {
+                          _asking = false;
+                          library.delete();
+                        } else {
+                          setState(() => _asking = true);
+                        }
+                      },
                 style: TextButton.styleFrom(
                   backgroundColor: _asking ? look.ink : look.surface,
                   foregroundColor: _asking ? look.page : look.ink,
@@ -151,7 +161,13 @@ class _EditButtonState extends State<_EditButton> {
                 ),
                 icon: const Icon(Icons.delete_outline, size: 16),
                 label: Text(
-                  look.loud(_asking ? 'Delete it?' : 'Delete'),
+                  look.loud(
+                    playing
+                        ? 'Playing now'
+                        : _asking
+                        ? 'Delete it?'
+                        : 'Delete',
+                  ),
                   style: style.copyWith(color: _asking ? look.page : look.ink),
                 ),
               ),

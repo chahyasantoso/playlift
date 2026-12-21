@@ -292,6 +292,14 @@ class LibraryController extends ChangeNotifier {
     }
   }
 
+  /// Turns the drum to workout [id]'s cover, as a tap on it would.
+  void bringToFront(String id) {
+    final place = _shelf.order.indexOf(id);
+    if (place < 0 || holding) return;
+    _focus(place);
+    _settle();
+  }
+
   void _focus(int place) {
     final moved = _shelf.focusOn(place);
     if (identical(moved, _shelf)) return;

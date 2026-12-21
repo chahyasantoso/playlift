@@ -21,6 +21,9 @@ Future<void> main() async {
   final history = await HistoryStore.load(PrefsSaver('playlift.history'));
   // The phone's buzz and the plate's click, whether the click is on, and the first-run guide.
   final feel = await Feel.load(PrefsSaver('playlift.feel'));
+  // The workout left in progress last time, if any: the Library opens with it ready to resume.
+  final session = PrefsSaver('playlift.session');
+  final inProgress = await session.read();
   // Moko is dormant (lib/src/features/moko): with it off, its growth is neither read nor
   // written, and its models and pictures are not loaded.
   MokoGrowth? growth;
@@ -33,6 +36,13 @@ Future<void> main() async {
     await Future.wait([Moko3d.start(), MokoArt.loadAll()]);
   }
   runApp(
-    PlayliftApp(store: store, growth: growth, history: history, feel: feel),
+    PlayliftApp(
+      store: store,
+      growth: growth,
+      history: history,
+      feel: feel,
+      session: session,
+      inProgress: inProgress,
+    ),
   );
 }
