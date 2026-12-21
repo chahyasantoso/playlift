@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:gerak/moves.dart' show Eases;
 import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -288,7 +289,6 @@ class _BigButton extends StatelessWidget {
     final finished = phase == Phase.finished;
     final reps = playing == null ? 0 : session.repsFor(playing);
     final rest = playing == null ? 0.0 : session.restFor(playing).toDouble();
-    final morph = Duration(milliseconds: stage.reduced ? 0 : faceMs);
 
     final shape = switch (look.button) {
       ButtonShape.round => const CircleBorder(),
@@ -350,27 +350,29 @@ class _BigButton extends StatelessWidget {
             Phase.working => player.done,
             _ => null,
           },
-          child: AnimatedContainer(
-            duration: morph,
-            curve: Curves.easeOutCubic,
-            width: doneButtonSize,
-            height: doneButtonSize,
-            decoration: ShapeDecoration(
-              shape: shape,
-              color: resting || finished ? look.surface : look.accent,
+          // The fill and the face change on the engine, as the rest of the button moves.
+          child: EasedValue.color(
+            engine: stage.engine,
+            value: resting || finished ? look.surface : look.accent,
+            ms: faceMs.toDouble(),
+            ease: Eases.cubicOut,
+            reduced: stage.reduced,
+            name: 'done fill',
+            builder: (context, fill, child) => Container(
+              width: doneButtonSize,
+              height: doneButtonSize,
+              decoration: ShapeDecoration(shape: shape, color: fill),
+              alignment: Alignment.center,
+              child: child,
             ),
-            alignment: Alignment.center,
-            child: AnimatedSwitcher(
-              duration: morph,
-              switchInCurve: Curves.easeOutBack,
-              switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: ScaleTransition(
-                  scale: Tween(begin: 0.6, end: 1.0).animate(animation),
-                  child: child,
-                ),
-              ),
+            child: GerakSwitcher(
+              engine: stage.engine,
+              ms: faceMs.toDouble(),
+              ease: Eases.cubicOut,
+              enter: const {'opacity': 0, 'scale': 0.6},
+              out: const {'opacity': 0, 'scale': 0.6},
+              reduced: stage.reduced,
+              name: 'done face',
               child: KeyedSubtree(key: ValueKey<Phase>(phase), child: face),
             ),
           ),

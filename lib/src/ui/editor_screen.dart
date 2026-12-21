@@ -14,7 +14,6 @@ import 'add_sheet.dart';
 import 'edit_route.dart';
 import 'parts/accent_button.dart';
 import 'parts/cover_face.dart';
-import 'parts/swipe_aside.dart';
 import 'parts/track_row.dart';
 import 'trip_layer.dart';
 

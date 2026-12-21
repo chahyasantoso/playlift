@@ -38,7 +38,10 @@
   ],
   [
    {
-    "call": "cheer"
+    "call": "cheer",
+    "args": [
+     0
+    ]
    }
   ],
   [
@@ -47,6 +50,9 @@
    },
    {
     "call": "cheer",
+    "args": [
+     0
+    ],
     "after": 300
    },
    {
@@ -79,6 +85,9 @@
    },
    {
     "call": "cheer",
+    "args": [
+     0
+    ],
     "after": 3600
    },
    {
@@ -150,6 +159,9 @@
    },
    {
     "call": "cheer",
+    "args": [
+     0
+    ],
     "after": 420
    },
    {

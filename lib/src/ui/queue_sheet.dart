@@ -10,7 +10,6 @@ import '../motion/player_stage.dart';
 import '../state/player_controller.dart';
 import 'look_sheet.dart';
 import 'parts/plate.dart';
-import 'parts/swipe_aside.dart';
 
 /// How far a row is dragged sideways before letting go sends it to the end, in px.
 const sendOffDrag = 72.0;
@@ -78,7 +77,7 @@ class _QueueSheetState extends State<QueueSheet> with SheetFollow {
   }
 
   void _later(int card, String id) {
-    final sent = _swipe.abs() > sendOffDrag;
+    final sent = swipedAside(_swipe, 0, distance: sendOffDrag);
     _swipe = 0;
     _stage.queue.drag(card, 0);
     if (!sent) return;
@@ -196,7 +195,7 @@ class _QueueSheetState extends State<QueueSheet> with SheetFollow {
               _Kind.playing => MiniPlate(
                 look: look,
                 cover: session.workout.cover,
-                spin: stage.node('queue plate'),
+                spin: stage.node('plate spin'),
               ),
               _Kind.next => Text(
                 '${row.number}',
