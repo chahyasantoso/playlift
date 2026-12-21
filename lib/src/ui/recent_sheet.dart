@@ -42,11 +42,14 @@ class _RecentSheetState extends State<RecentSheet> with SheetFollow {
   @override
   MotionStage get stage => context.read<LibraryStage>();
 
+  @override
+  Value get sheet => context.read<LibraryStage>().recentShare;
+
   // The header is row 0, then each exercise.
   @override
-  void Function() follow(Value sheet, double now) => context
+  void Function() opened(double now) => context
       .read<LibraryStage>()
-      .followRecent(sheet, now, widget.session.exercises.length + 1);
+      .recentOpened(now, widget.session.exercises.length + 1);
 
   @override
   Widget build(BuildContext context) => _Sheet(session: widget.session);

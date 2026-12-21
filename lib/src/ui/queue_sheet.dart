@@ -56,17 +56,20 @@ class _QueueSheetState extends State<QueueSheet> with SheetFollow {
   @override
   MotionStage get stage => _stage;
 
-  // As the sheet opens, closes or follows the finger, so do the rows and Now playing behind it;
-  // once it is nearly up, its rows come in one after another.
+  // As the sheet opens, closes or follows the finger, so do the rows and Now playing behind it.
   @override
-  void Function() follow(Value sheet, double now) {
+  Value get sheet => _stage.queue.share;
+
+  // Once it is nearly up, its rows, in the queue's order now, come in one after another.
+  @override
+  void Function() opened(double now) {
     _follow();
-    return _stage.queue.arrive(sheet, now: now, order: _order());
+    return _stage.queue.arrive(now: now, order: _order());
   }
 
   List<int> _order() => [for (final row in _rows(_player.session)) row.card];
 
-  void _follow() => _stage.queue.follow(sheet, order: _order());
+  void _follow() => _stage.queue.follow(order: _order());
 
   // The sheet goes down as it is, and the plate turns over to the picked exercise behind it.
   void _play(String id) {

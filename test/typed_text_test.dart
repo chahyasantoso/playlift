@@ -1,9 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gerak_flutter/gerak_flutter.dart';
-import 'package:playlift/src/ui/parts/typed_text.dart';
 
-/// [TypedText] on an engine of its own, with none of Playlift's providers or look around it.
+/// gerak_flutter's [TypedText] under material_ui's Material, on an engine of its own, with none of Playlift's providers or look around it.
 void main() {
   late FrameClock clock;
   late Engine<GerakNode> engine;

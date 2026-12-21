@@ -91,6 +91,13 @@ past-session and Add panels are real bottom sheets. Reusable parts are in: the s
 - TypedText (PR #5): the workout name field is `lib/src/ui/parts/typed_text.dart`, with its moves
   in `lib/src/motion/typed_motion.dart`. It takes the engine, reduced flag and moves, and reads
   nothing of Playlift's. `tool/queue.json` drives the queue check with `open` and `drag`.
+- gerak bump (Dec 21): pinned to gerak-flutter `112ddbb`, which took in Playlift's workarounds
+  and copies (`docs/gerak-feedback.md`, Done). The titles are gerak's `SwapText`, the name field
+  gerak's `TypedText`, the sheets' rows gerak's `SheetCascade`, the curved covers gerak's
+  `BentMesh`/`Snapshot`, `RollingNumber` a thin wrapper on `RollingCount(minDigits:, pad:)`, and
+  the routes end their trip in `onShown`. Each sheet's motion is built once against a value of its stage, which the sheet binds its route to on open. `EveryFrame` and the `plate spin` overlap allowance
+  are gone. 105 tests pass, analyze clean. `Moved` now draws through its own render objects, so a
+  test can't find a `Transform` or `Opacity` widget under a plain `Moved`.
 - Known: in Gallery, Now playing's set dots and rest ring are lime on off-white (fills, faint).
 
 ## How the user works
@@ -133,7 +140,7 @@ dependency_overrides:
 
 - Rule (Dec 20): Flutter owns the container, gerak owns the motion. The queue and a past
   session's details are real modal bottom sheets (`showQueueSheet`, `showRecentSheet`); each
-  sheet ties its rows and the page behind to its route with `routeValue` (rows via `SheetRows`:
+  sheet ties its rows and the page behind to its route with `routeValue` (rows via gerak's `SheetCascade`:
   a drag-following node plus a timed cascade, not the slide itself), and re-provides the
   stage and controller it needs, since the sheet's route sits above the page's providers. The
   editor's Add sheet follows the same rule. Anything new that is a container should be a Flutter
@@ -144,13 +151,9 @@ dependency_overrides:
   candidates such as `TypedText`, `SplitTitle`, `BentMesh`/`Snapshot` and the sheet row cascade).
   Add to it whenever gerak gets in the way, and drop the workaround when a fix lands.
 
-- gerak-flutter is a git dependency pinned to `6881245` (newest `main`, Dec 20). Pub needs the
+- gerak-flutter is a git dependency pinned to `112ddbb` (newest `main`, Dec 21). Pub needs the
   same commit on all three entries (gerak, gerak_flutter, gerak_scene), so change them together.
-  The examples now sit at the top of that repo (`examples/shop`, `examples/lists`).
-- The scene checks wrap the app in `EveryFrame` (`test/support/every_frame.dart`): gerak's
-  `checkScene` times each frame from the last one Flutter drew, so when every engine sleeps (no
-  Moko breathing any more) its fake clock runs tens of seconds ahead. Drop the wrapper once
-  `checkScene` times frames from the test's fake clock.
+  The one complete example there is `examples/shop`; the other apps were removed on Dec 21.
 - The look is modular (PLAN.md, "Looks"): screens read `Look.of(context)`, motion never does.
   The user asked for this on Dec 17 so they can keep exploring the look.
 - Tests run through the Very Good CLI test tool in this environment; a hook blocks
@@ -158,8 +161,6 @@ dependency_overrides:
 - The shop example (`examples/shop` on `main`) is the model for
   structure, test helpers (`test/support/shop_tests.dart`: the three phones, `checkScene` walks,
   `expectTripReel`) and the rolling digits (`ui/parts/rolling_price.dart`).
-- The helix example has the bent-mesh curved cards (`ui/curved/curved_card_layer.dart`) and the
-  helix list; the lists example has a cover flow on a `ListView` (`ui/cover_section.dart`).
 - The cloud has no GPU, so nothing drawn by flutter_scene shows in cloud checks. That is why Moko
   starts as a widget creature on a 2D rig (PLAN.md, "The creature in the prototype").
 - Flutter is not installed in a fresh cloud container; install it before milestone 1.

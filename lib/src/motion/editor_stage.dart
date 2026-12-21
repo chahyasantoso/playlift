@@ -3,7 +3,6 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 import 'editor_motion.dart';
 import 'motion_stage.dart';
 import 'moves.dart';
-import 'queue_motion.dart';
 
 /// The editor's motion: the cover turning over as its colour changes, each track row gliding to
 /// its place, lifting to be moved, swiping out, or dropping in, and the rows of Add's sheet
@@ -34,7 +33,7 @@ final class EditorStage implements MotionStage {
 
   /// The rows of Add's sheet, one for each exercise of the catalog, by its place in it. Every
   /// row's motion carries one label, so checks can speak of them as one.
-  late final SheetRows<GerakNode> addRows = SheetRows(
+  late final SheetCascade<GerakNode> addRows = SheetCascade(
     engine,
     (name) =>
         node(name, label: name.endsWith(' in') ? 'add row in' : 'add row'),
@@ -123,12 +122,15 @@ final class EditorStage implements MotionStage {
   /// The cover has turned [flips] times, once for each colour change.
   void flip(int flips) => _flips.set(flips.toDouble());
 
-  /// Add's sheet has just opened, [now] of the way up: its rows, `order[i]` the i-th down the
-  /// sheet, follow [share], the sheet's way up, and come in one after another once it is nearly
-  /// up. Returns what stops the wait; see [SheetRows.arrive].
-  void Function() followAdd(Value share, double now, List<int> order) {
-    addRows.follow(share, order);
-    return addRows.arrive(share, now, order);
+  /// Add's sheet's way up, 0 shut and 1 open, which the sheet binds its route to.
+  late final Value addShare = engine.value(0);
+
+  /// Add's sheet has just opened, [now] of the way up, its route bound to [addShare]: its rows,
+  /// `order[i]` the i-th down the sheet, follow it, and come in one after another once it is
+  /// nearly up. Returns what stops the wait; see [SheetCascade.arrive].
+  void Function() addOpened(double now, List<int> order) {
+    addRows.follow(addShare, order);
+    return addRows.arrive(addShare, now: now, order: order);
   }
 
   /// The engine stops for good and closes its writer; then the clock stops, if this stage made it.

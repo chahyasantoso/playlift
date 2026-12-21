@@ -4,7 +4,6 @@ import 'package:gerak/gerak.dart';
 import 'package:gerak/tools.dart' show MotionInputs, MotionScene;
 
 import 'moves.dart';
-import 'queue_motion.dart';
 
 /// A track row's height in the editor, in px: each row's place is its number times this.
 const rowHeight = 104.0;
@@ -134,11 +133,11 @@ MotionInputs rows<N>(MotionScene<N> scene) {
         time: engine.smooth(flips, stiffness: 120, damping: 14),
       );
   final share = engine.value(0);
-  final sheet = SheetRows(engine, scene.node, 'add row', layout: true);
+  final sheet = SheetCascade(engine, scene.node, 'add row', layout: true);
   final order = [for (var i = 0; i < 5; i++) i];
   sheet
     ..follow(share, order)
-    ..arrive(share, 0, order);
+    ..arrive(share, now: 0, order: order);
   return {
     'at': (double row, double place) =>
         rows[row.round()].y.set(place * rowHeight),

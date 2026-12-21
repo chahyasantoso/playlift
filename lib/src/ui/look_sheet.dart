@@ -46,22 +46,25 @@ Future<T?> showLookSheet<T>(
   );
 }
 
-/// What a sheet's state does to let gerak follow the sheet: once it is in the tree it makes a
-/// value of the sheet's way up (`routeValue`, finger included) on [stage]'s engine, and hands it
-/// to [follow]; when the sheet is gone it stops the value, and what [follow] returned.
+/// What a sheet's state does to let gerak follow the sheet. The sheet's motion is built once, in
+/// its stage, against [sheet], a value of the stage's own; once the sheet is in the tree it binds
+/// its route to that value (`routeValue(value:)`, finger included) and calls [opened]; when the
+/// sheet is gone it unbinds it, sets it back to 0 (shut, even for a sheet taken away without its
+/// close), and stops what [opened] returned.
 mixin SheetFollow<W extends StatefulWidget> on State<W> {
   RouteValue? _route;
+  Value? _bound;
   void Function()? _arrived;
 
   /// The stage the sheet's rows move on.
   MotionStage get stage;
 
-  /// Ties the sheet's motion to [sheet], its way up, which is [now] of the way up as it opens.
-  /// Returns what to stop once the sheet is gone (such as the rows' wait to come in).
-  void Function() follow(Value sheet, double now);
+  /// The stage's value of the sheet's way up, 0 down and 1 up, which its motion follows.
+  Value get sheet;
 
-  /// The sheet's way up, 0 down and 1 up; there once the sheet is in the tree.
-  Value get sheet => _route!.value;
+  /// The sheet has just opened, [now] of the way up, with its route bound to [sheet]. Returns what
+  /// to stop once the sheet is gone (such as the rows' wait to come in).
+  void Function() opened(double now);
 
   @override
   void didChangeDependencies() {
@@ -69,19 +72,21 @@ mixin SheetFollow<W extends StatefulWidget> on State<W> {
     if (_route != null) return;
     // The sheet's own route leads: as it opens, closes or follows the finger, so does its motion.
     final route = ModalRoute.of(context)!;
-    _route = routeValue(stage.engine, route);
-    _arrived = follow(_route!.value, route.animation?.value ?? 1);
+    _route = routeValue(stage.engine, route, value: sheet);
+    _bound = sheet;
+    _arrived = opened(_route!.value.current);
   }
 
   @override
   void dispose() {
     _arrived?.call();
     _route?.stop();
+    _bound?.set(0, jump: true);
     super.dispose();
   }
 }
 
-/// One row of a sheet, as `SheetRows` moves it: its outer node `<name>` follows the sheet as the
+/// One row of a sheet, as gerak's `SheetCascade` moves it: its outer node `<name>` follows the sheet as the
 /// finger pulls it, and its inner node `<name> in` plays the row's way in.
 class SheetRow extends StatelessWidget {
   final MotionStage stage;

@@ -9,7 +9,6 @@ import '../../../look/look.dart';
 import '../motion/moko_motion.dart';
 import '../../../motion/motion_stage.dart';
 import 'moko_view.dart';
-import '../../../ui/parts/split_title.dart';
 import 'moko_3d.dart';
 import 'moko_art.dart';
 
@@ -159,8 +158,10 @@ class _EvolveNameState extends State<EvolveName> {
           if (!_shown) return SizedBox(height: widget.height);
           return SizedBox(
             height: widget.height,
-            child: SplitTitle(
+            child: SwapText(
               look.loud(widget.text),
+              engine: context.read<MotionStage>().engine,
+              reduced: context.read<MotionStage>().reduced,
               name: 'evolve letter',
               style: look.display.copyWith(fontSize: 18, color: look.accent),
             ),

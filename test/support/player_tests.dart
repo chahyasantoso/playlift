@@ -179,10 +179,6 @@ const playOverlap = {
   'guide ghost',
   'guide finger',
   'queue behind',
-  // The spinning face's box turns with it, so its corners reach past the round plate over the
-  // top bar and the plate's own labels; the check sees them once the page steps back under the
-  // queue.
-  'plate spin',
   'queue plate',
   'queue row 0',
   'queue row 1',
