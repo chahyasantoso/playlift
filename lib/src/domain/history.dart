@@ -144,6 +144,27 @@ final class PastSession {
     ],
   );
 
+  /// This session with exercise [id]'s sets put right as [logged]; their times stay.
+  PastSession fixed(String id, List<int> logged) => PastSession(
+    serial: serial,
+    workoutId: workoutId,
+    title: title,
+    cover: cover,
+    finishedAt: finishedAt,
+    ms: ms,
+    exercises: [
+      for (final e in exercises)
+        e.id == id
+            ? PastExercise(
+                id: e.id,
+                name: e.name,
+                logged: logged,
+                times: e.times,
+              )
+            : e,
+    ],
+  );
+
   int get sets => exercises.fold(0, (sum, e) => sum + e.logged.length);
   int get reps =>
       exercises.fold(0, (sum, e) => sum + e.logged.fold(0, (a, b) => a + b));

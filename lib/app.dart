@@ -338,6 +338,11 @@ class _PlayliftAppState extends State<PlayliftApp> {
       }
     }
     final route = _playRoute(context, player);
+    // Extra sets kept from Done show on its cover and title as it flies home.
+    player.onWorkoutChanged = () {
+      route.workout = _store.workout(route.workout.id);
+      library.edited();
+    };
     // A workout played to its end is kept in the history.
     final before = _history.sessions.length;
     route.trip.begin(route.cover, route.workout);
@@ -435,7 +440,10 @@ class _PlayliftAppState extends State<PlayliftApp> {
   PlayRoute _playRoute(BuildContext context, PlayerController player) {
     final workout = player.session.workout;
     final route = PlayRoute(
-      workout: workout,
+      // As its cover is now: the workout in progress may have sets the Library's doesn't.
+      workout: _store.coverOf(workout.id) < 0
+          ? workout
+          : _store.workout(workout.id),
       cover: _store.coverOf(workout.id),
       trip: _tripFor(context),
       builder: (context) {
@@ -465,11 +473,11 @@ class _PlayliftAppState extends State<PlayliftApp> {
         );
       },
     );
-    // Done and back, or dropped: there is no workout in progress now. Back mid-workout leaves it
-    // going.
+    // Done and back, dropped, or never begun: there is no workout in progress now. Back mid-workout
+    // leaves it going.
     route.popped.then((_) {
       player.keep();
-      if ((player.finished || player.discarded) &&
+      if ((player.finished || player.discarded || !player.begun) &&
           identical(_playing.current, player)) {
         _playing.end();
       }

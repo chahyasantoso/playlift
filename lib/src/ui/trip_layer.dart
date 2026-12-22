@@ -77,11 +77,11 @@ class TripLayer extends StatelessWidget {
 
   /// The exercise the plate shows, or the workout's first while Now playing is not up yet.
   Exercise _plateFace(Workout workout) {
-    final id = trip.plateShows?.call();
-    for (final exercise in workout.exercises) {
-      if (exercise.id == id) return exercise;
-    }
-    return workout.exercises.first;
+    final shown = trip.plateShows?.call();
+    // The last workout's plate may still say, until the new one's is up.
+    return shown != null && workout.exercises.any((e) => e.id == shown.id)
+        ? shown
+        : workout.exercises.first;
   }
 }
 

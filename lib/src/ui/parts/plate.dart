@@ -24,12 +24,17 @@ class Plate extends StatelessWidget {
     final stage = context.read<PlayerStage>();
     final player = context.read<PlayerController>();
     final look = Look.of(context);
-    final workout = player.session.workout;
+    // Watched: an exercise given one more set says so on the plate.
+    final workout = context.select<PlayerController, Workout>(
+      (player) => player.session.workout,
+    );
     final trip = context.read<TripStage>();
     // The cover flying in lands showing the plate's face, and flies back from it.
     trip.plateShows = () {
       final side = ((stage.node('plate').pose['rotateY'] ?? 0) / 180).round();
-      return player.faces[side.clamp(0, player.faces.length - 1)];
+      return player.session.exercise(
+        player.faces[side.clamp(0, player.faces.length - 1)],
+      );
     };
     return TripHidden(
       trip: trip,

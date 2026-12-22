@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playlift/src/domain/session.dart';
 import 'package:playlift/src/domain/workout.dart';
@@ -397,6 +399,85 @@ void main() {
     // Rules go on from where it was.
     final (next, _) = step(back, const RestOver(90000));
     expect(next.phase, Phase.working);
+  });
+
+  group('a set put right', () {
+    test('takes the new reps, keeps its time, and changes nothing else', () {
+      final (s, _) = _run(Session.start(_small), const [
+        ..._firstSet,
+        Picked('y'),
+        SetFixed('x', 0, 9),
+      ]);
+      expect(s.progressOf('x'), const Progress([9], [40000]));
+      expect(s.totals.reps, 9);
+      expect(s.phase, Phase.resting);
+      expect(s.restOf, 'x', reason: 'the rest is still the rest of x');
+    });
+
+    test('only a logged one, within the fewest and most reps', () {
+      final (s, _) = _run(Session.start(_small), _firstSet);
+      expect(step(s, const SetFixed('x', 1, 9)).$1, same(s));
+      expect(step(s, const SetFixed('x', 0, 12)).$1, same(s));
+      expect(step(s, const SetFixed('x', 0, 0)).$1.progressOf('x').logged, [1]);
+      expect(step(s, const SetFixed('x', 0, 500)).$1.progressOf('x').logged, [
+        99,
+      ]);
+    });
+  });
+
+  group('one more set', () {
+    // Y's only set is logged, with x and z still to do.
+    final (yDone, _) = _run(Session.start(_small), const [
+      Picked('y'),
+      SetLogged(1000),
+      RestOver(2000),
+    ]);
+
+    test('of a done exercise puts it back up next', () {
+      expect(yDone.isDone('y'), isTrue);
+      final (s, _) = step(yDone, const SetAdded('y'));
+      expect(s.isDone('y'), isFalse);
+      expect(s.exercise('y').sets, 2);
+      expect(s.ticked, 0);
+      expect(s.extras, isEmpty, reason: 'not done yet');
+      final (done, _) = _run(s, const [Picked('y'), SetLogged(5000)]);
+      expect(done.progressOf('y').sets, 2);
+      expect(done.extras, {'y': 1});
+    });
+
+    test('one at a time, and it can be taken back until it is done', () {
+      final (s, _) = step(yDone, const SetAdded('y'));
+      expect(step(s, const SetAdded('y')).$1, same(s));
+      final (back, _) = step(s, const SetDropped('y'));
+      expect(back.isDone('y'), isTrue);
+      expect(back.exercise('y').sets, 1);
+      // Up now, it can't go from under the person; and a planned set never goes.
+      final (up, _) = step(s, const Picked('y'));
+      expect(up.canDrop('y'), isFalse);
+      expect(step(up, const SetDropped('y')).$1, same(up));
+      expect(step(yDone, const SetDropped('x')).$1, same(yDone));
+    });
+
+    test('added during the rest after the last set, it plays next', () {
+      final (s, _) = _run(Session.start(_small), const [
+        Picked('y'),
+        SetLogged(1000),
+        SetAdded('y'),
+        RestOver(61000),
+      ]);
+      expect(s.playing, 'y');
+      expect(s.phase, Phase.working);
+    });
+
+    test('is kept in the JSON', () {
+      final (s, _) = step(yDone, const SetAdded('y'));
+      final back = Session.fromJson(jsonDecode(jsonEncode(s.toJson())));
+      expect(back.added, {'y': 1});
+      expect(back.exercise('y').sets, 2);
+      // One written before sets could be added still reads.
+      final old = s.toJson()..remove('added');
+      expect(Session.fromJson(jsonDecode(jsonEncode(old))).added, isEmpty);
+    });
   });
 
   test('JSON that is not a session is refused', () {

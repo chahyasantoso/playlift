@@ -88,7 +88,7 @@ final class TripStage implements MotionStage {
 
   /// The exercise the plate shows now, while Now playing is up; the flying cover lands showing
   /// it, and leaves from it.
-  String Function()? plateShows;
+  Exercise Function()? plateShows;
 
   /// Moko on the Library's stage, the plate, and Moko in front of it: the trip's ends.
   final libraryMoko = GlobalKey(debugLabel: 'library moko');

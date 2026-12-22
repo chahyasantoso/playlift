@@ -48,7 +48,9 @@ class SetControls extends StatelessWidget {
     final finished = phase == Phase.finished;
     final playing = session.playing;
     final reps = playing == null ? 0 : session.repsFor(playing);
-    final what = look.loud(resting ? 'rest' : 'reps');
+    // During a rest, by how much; otherwise what they change.
+    String caption(String sign) =>
+        resting ? '$sign${restStep}s' : look.loud('reps');
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -58,7 +60,7 @@ class SetControls extends StatelessWidget {
             _Nudge(
               by: -1,
               enabled: !finished,
-              caption: what,
+              caption: caption('−'),
               label: resting ? '10 seconds less rest' : 'One rep fewer',
             ),
             const SizedBox(width: 14),
@@ -72,7 +74,7 @@ class SetControls extends StatelessWidget {
             _Nudge(
               by: 1,
               enabled: !finished,
-              caption: what,
+              caption: caption('+'),
               label: resting ? '10 seconds more rest' : 'One rep more',
             ),
           ],

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../features/moko/domain/moko_stage.dart';
 import '../domain/session.dart';
+import '../domain/workout.dart';
 import '../look/look.dart';
 import '../features/moko/motion/moko_motion.dart';
 import '../motion/player_stage.dart';
@@ -18,6 +19,7 @@ import '../motion/trip_stage.dart';
 import 'done_panel.dart';
 import 'guide_layer.dart';
 import '../features/moko/ui/moko_evolve.dart';
+import 'parts/fix_sets.dart';
 import 'parts/look_dialog.dart';
 import 'parts/plate.dart';
 import 'parts/rolling_number.dart';
@@ -50,31 +52,36 @@ class NowPlayingScreen extends StatelessWidget {
           // Steps back while the queue's sheet is up.
           Moved(
             node: context.read<PlayerStage>().node('queue behind'),
-            child: SafeArea(
-              child: Column(
-                children: [
-                  const _TopBar(),
-                  Expanded(
-                    child: _SwipeLater(
-                      child: Column(
-                        children: [
-                          Expanded(
-                            child: LayoutBuilder(
-                              builder: (context, box) =>
-                                  _Stage(size: box.biggest),
+            // And while the finished workout's details are.
+            child: Moved(
+              node: context.read<PlayerStage>().node('recent behind'),
+              child: SafeArea(
+                child: Column(
+                  children: [
+                    const _TopBar(),
+                    Expanded(
+                      child: _SwipeLater(
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: LayoutBuilder(
+                                builder: (context, box) =>
+                                    _Stage(size: box.biggest),
+                              ),
                             ),
-                          ),
-                          const _Exercise(),
-                        ],
+                            const _Exercise(),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  _Bottom(finished: finished),
-                ],
+                    const SizedBox(height: 8),
+                    _Bottom(finished: finished),
+                  ],
+                ),
               ),
             ),
           ),
+          const _StillOn(),
           const Positioned(
             left: 0,
             right: 0,
@@ -87,6 +94,91 @@ class NowPlayingScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Asks "Still on set 2?" as the app, or this page, comes back to a set that has run for a long
+/// time: it may have been done, or never started, with the phone put away. It shows nothing itself.
+class _StillOn extends StatefulWidget {
+  const _StillOn();
+
+  @override
+  State<_StillOn> createState() => _StillOnState();
+}
+
+class _StillOnState extends State<_StillOn> {
+  late final AppLifecycleListener _back = AppLifecycleListener(onResume: _ask);
+  Animation<double>? _opening;
+
+  @override
+  void initState() {
+    super.initState();
+    _back;
+  }
+
+  // Not over the page still flying in: once it has landed.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_opening != null) return;
+    final opening = _opening = ModalRoute.of(context)?.animation;
+    if (opening == null || opening.isCompleted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _ask());
+    } else {
+      opening.addStatusListener(_landed);
+    }
+  }
+
+  void _landed(AnimationStatus status) {
+    if (!status.isCompleted) return;
+    _opening?.removeStatusListener(_landed);
+    _ask();
+  }
+
+  @override
+  void dispose() {
+    _opening?.removeStatusListener(_landed);
+    _back.dispose();
+    super.dispose();
+  }
+
+  Future<void> _ask() async {
+    // Another question, or a sheet, is up already.
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final player = context.read<PlayerController>();
+    final exercise = player.session.current;
+    if (exercise == null || !player.askStillOn()) return;
+    final started = player.session.startedAt;
+    final set = player.session.progressOf(exercise.id).sets + 1;
+    final minutes = (player.setMs ?? 0) ~/ 60000;
+    final answer = await askInLook<bool>(
+      context,
+      title: 'Still on set $set?',
+      text:
+          '${exercise.name} has been going for '
+          '${minutes < 120 ? '$minutes minutes' : '${minutes ~/ 60} hours'}.',
+      answers: [
+        (
+          key: 'set not started',
+          text: 'Not started',
+          value: false,
+          strong: false,
+        ),
+        (
+          key: 'set done',
+          text: 'Done, log ${player.session.repsFor(exercise.id)}',
+          value: true,
+          strong: false,
+        ),
+        (key: 'set going', text: 'Still going', value: null, strong: true),
+      ],
+    );
+    // Only the set it was asked about.
+    if (answer == null || player.session.startedAt != started) return;
+    answer ? player.logUntimed() : player.undo();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 /// The plate and title, which a swipe sideways sends aside: the exercise playing goes to the end of
@@ -416,36 +508,59 @@ class _Exercise extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          if (!finished && progress != null) ...[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  look.loud(
-                    'Set ${math.min(progress.sets + 1, exercise.sets)} of ${exercise.sets}'
-                    '${switch (context.read<PlayerController>().bestOf(exercise.id)) {
-                      final best? => ' · Best ${best.reps}',
-                      null => '',
-                    }}',
-                  ),
-                  style: look.body.copyWith(color: look.dim),
-                ),
-                const SizedBox(width: 10),
-                for (var i = 0; i < exercise.sets; i++)
-                  Container(
-                    width: 8,
-                    height: 8,
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: i < progress.sets ? look.accent : look.line,
+          if (!finished && progress != null)
+            _Fixable(
+              exercise: exercise,
+              child: Column(
+                children: [
+                  // A long line (many sets, a best) shrinks to fit rather than run off.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      children: [
+                        // As wide as the pencil, so the line stays in the middle.
+                        const SizedBox(width: _pencil + 6),
+                        Text(
+                          look.loud(
+                            'Set ${math.min(progress.sets + 1, exercise.sets)} of ${exercise.sets}'
+                            '${switch (context.read<PlayerController>().bestOf(exercise.id)) {
+                              final best? => ' · Best ${best.reps}',
+                              null => '',
+                            }}',
+                          ),
+                          style: look.body.copyWith(color: look.dim),
+                        ),
+                        const SizedBox(width: 10),
+                        for (var i = 0; i < exercise.sets; i++)
+                          Container(
+                            width: 8,
+                            height: 8,
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: i < progress.sets
+                                  ? look.accent
+                                  : look.line,
+                            ),
+                          ),
+                        const SizedBox(width: 6),
+                        // Always there, so the line keeps its place; seen once a set is logged.
+                        Icon(
+                          Icons.edit,
+                          size: _pencil,
+                          color: progress.sets > 0
+                              ? look.dim
+                              : const Color(0x00000000),
+                        ),
+                      ],
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 2),
-            const _SoFar(),
-          ] else ...[
+                  const SizedBox(height: 2),
+                  const _SoFar(),
+                ],
+              ),
+            )
+          else ...[
             // As tall as the two lines it replaces, so the plate and title above stay put.
             Text(
               look.loud('${session.workout.title} finished'),
@@ -459,6 +574,50 @@ class _Exercise extends StatelessWidget {
               Text(' ', style: look.body.copyWith(fontSize: 12)),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// How big the pencil by the set dots is, in px.
+const _pencil = 13.0;
+
+/// The lines under the title: once [exercise] has a set logged, a tap on them puts its sets' reps
+/// right.
+class _Fixable extends StatelessWidget {
+  final Exercise exercise;
+  final Widget child;
+
+  const _Fixable({required this.exercise, required this.child});
+
+  Future<void> _fix(BuildContext context) async {
+    final player = context.read<PlayerController>();
+    final id = exercise.id;
+    final before = player.session.progressOf(id).logged;
+    final logged = await askToFixSets(
+      context,
+      title: exercise.name,
+      logged: before,
+    );
+    if (logged == null) return;
+    for (final (i, reps) in logged.indexed) {
+      if (reps != before[i]) player.send(SetFixed(id, i, reps));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final some = context.select<PlayerController, bool>(
+      (player) => player.session.progressOf(exercise.id).sets > 0,
+    );
+    return Semantics(
+      button: some,
+      hint: some ? 'Fix the reps of a logged set' : null,
+      child: GestureDetector(
+        key: const ValueKey<String>('fix sets'),
+        behavior: HitTestBehavior.opaque,
+        onTap: some ? () => _fix(context) : null,
+        child: SizedBox(width: double.infinity, child: child),
       ),
     );
   }

@@ -3,7 +3,7 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 
 import '../features/moko/motion/moko_motion.dart';
 import 'moves.dart';
-import 'queue_motion.dart';
+import 'past_details.dart';
 import 'recent_motion.dart';
 import '../state/history_store.dart';
 import '../state/workout_store.dart';
@@ -16,7 +16,7 @@ const blankCover = maxWorkouts;
 /// The Library's motion: one engine for the cover flow, Moko on its stage and the split title. The
 /// screen reads its nodes by name ([node]); the controller says where the shelf is turned, which
 /// cover is lifted, how hard a swipe pulls and where Moko looks.
-final class LibraryStage implements MotionStage {
+final class LibraryStage with PastDetails implements MotionStage {
   final FrameClock clock;
 
   /// Whether this stage made [clock], and so stops it when it goes.
@@ -52,7 +52,7 @@ final class LibraryStage implements MotionStage {
     _moko = moko ? mokoWith(scene, calm: reduced) : MokoInputs.asleep();
     _recent = recentWith(scene, cards: shelfSessions, calm: reduced);
     // The Library stands still under no sheet from the start.
-    _recentBehind;
+    standStill();
     // The mini player's room rests at none from the start.
     _mini;
     // On the Library Moko stands breathing, bar down, watching the covers go by.
@@ -146,34 +146,6 @@ final class LibraryStage implements MotionStage {
   /// Recently played card [card] slides on at [place], [after] ms from now.
   void recentEnter(int card, int place, double after) =>
       _recent['enter']!(card.toDouble(), place.toDouble(), after);
-
-  /// A past session's sheet's way up, 0 shut and 1 open, which the sheet binds its route to.
-  late final Value recentShare = engine.value(0);
-
-  // Built once: the Library steps back as the sheet comes up, finger included.
-  late final GerakElement<GerakNode> _recentBehind =
-      engine.element(node('recent behind'), queueBehindPose(0))..run(
-        onValue,
-        (double t) => queueBehindPose(t, calm: reduced),
-        time: recentShare,
-      );
-  late final SheetCascade<GerakNode> _recentRows = SheetCascade(
-    engine,
-    node,
-    'recent row',
-    calm: reduced,
-  );
-
-  /// A past session's details have just opened in their sheet, [now] of the way up, its route
-  /// bound to [recentShare]: the Library steps back as it comes up, and the details' first [rows]
-  /// rows come in one after another once it is nearly up, and gather away as the finger pulls it
-  /// down. Returns what stops the wait for the sheet to be nearly up.
-  void Function() recentOpened(double now, int rows) {
-    _recentBehind;
-    final order = [for (var i = 0; i < rows; i++) i];
-    _recentRows.follow(recentShare, order);
-    return _recentRows.arrive(recentShare, now: now, order: order);
-  }
 
   /// The engine stops for good and closes its writer; then the clock stops, if this stage made it.
   void dispose() {

@@ -589,6 +589,9 @@ each shown before the next.
   opens Now playing. The covers and the Recently played shelf shift up to make room. They only
   shift, and never while a page opens or closes over the Library: laying the room out again redrew
   every cover on each frame, and opening or editing an album stuttered on the phone (Dec 22).
+- **In progress from the first Play** (or Log), not from opening (the user's phone check, Dec 22):
+  opening a workout to look at it and going back leaves no mini player, no question when another is
+  opened, nothing to resume and no notification. The same goes once the only set is taken back.
 - **Starting another workout asks once.** Tapping another workout's front cover while one is in
   progress asks: "Arm day is in progress" with **Resume Arm day**, **End it and start Leg day** and
   **Cancel**. Ending it this way keeps what was logged in Recently played (no Done screen), and the
@@ -646,13 +649,28 @@ each shown before the next.
 
 ### Phase 3: polish (P2)
 
-- Fix an earlier set's reps (tap its dot), during the workout and in a past session.
-- One more set on a done exercise, from its queue row.
-- Changes made during a workout: rest changes keep saving quietly; an extra set or an added or
-  skipped exercise is offered once on Done ("Update Arm day with today's changes?"); reps and the
-  Later order are never saved back (recommended Dec 21, the user asked for best practice).
-- Units on − / + during a rest (−10s, +10s); Edit and Delete in the Library's ⋯ menu; See details
-  on Done; "Still on set 2?" after a long time away.
+- **Fix a logged set's reps.** During a workout, a tap on the playing exercise's set dots (or the
+  lines round them) lists its logged sets, each with − and +, and Save. In a past session's details,
+  a tap on an exercise's sets does the same; the exercise's best set follows. A small pencil by the
+  dots shows it can be done.
+- **One more set** from the queue: "+1 set" on a done row, and on the one playing (so the workout's
+  last exercise can have one too). A done exercise given one goes back to Up next. Until it is
+  logged the row offers "−1 set" instead, to take it back.
+- **"Keep the extra set in Arm day?"** once on Done, when an extra set was logged: Keep adds it to the
+  workout, and leaving it alone changes nothing. Rests keep saving quietly; reps and the Later order
+  are never saved back. An exercise skipped today is not offered: that is about today, not the plan
+  (and there is no way to add an exercise during a workout yet, so none is offered either).
+- **See details on Done:** the past session's sheet, over Done, beside Back to Library. Sets can be
+  fixed there too, and Done's reps follow. Opening it keeps the workout, so Undo goes.
+- **Units on − / + during a rest:** "−10s" and "+10s" under them.
+- **Edit and Delete in the Library's ⋯ menu,** for the workout at the front, as holding a cover is
+  easy to miss. Delete shows Undo as it does from the held cover; on the workout in progress it
+  reads "Playing now".
+- **"Still on set 2?"** when the app or Now playing comes back to a set that has run for 10 minutes
+  or more: Still going, Done (logged with no time, as the time means nothing), or Not started (back
+  to waiting on Play). Asked once for a set.
+- **Proof:** domain tests for the fixed set, the extra set and the bests; widget tests for each item;
+  the scene checks stay clean with the new parts in them.
 
 ## Proof for every milestone
 

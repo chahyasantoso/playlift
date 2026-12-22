@@ -399,6 +399,9 @@ void main() {
       tester,
     ) async {
       await open(tester);
+      go(tester, away);
+      expect(phone.notice, isNull, reason: 'not begun yet');
+      go(tester, back);
       await tap(tester, 'play');
       final p = player(tester);
       go(tester, away);

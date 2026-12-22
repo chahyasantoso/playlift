@@ -97,6 +97,35 @@ void main() {
     expect(find.byKey(const ValueKey<String>('done')), findsOneWidget);
   });
 
+  testWidgets('one only opened, not begun, leaves nothing in progress', (
+    tester,
+  ) async {
+    final saver = MemorySaver();
+    await open(tester, session: saver);
+    expect(playing(tester).live, isNull);
+    await tap(tester, 'plus');
+    expect(saver.written, '', reason: 'nothing to resume');
+    await tap(tester, 'back', after: 1500);
+    expect(playing(tester).current, isNull);
+    expect(find.byKey(const ValueKey<String>('mini player')), findsNothing);
+
+    // Another one opens with no question.
+    await otherCover(tester);
+    await frames(tester, 900);
+    expect(find.textContaining(_text('is in progress')), findsNothing);
+    expect(playing(tester).current!.session.workout.id, isNot('arm'));
+
+    // From Play on it is in progress, until the Play is taken back.
+    await tap(tester, 'play');
+    expect(playing(tester).live, isNotNull);
+    expect(saver.written, contains('"phase":"working"'));
+    await tap(tester, 'undo');
+    expect(playing(tester).live, isNull);
+    await tap(tester, 'play');
+    await tap(tester, 'back', after: 1500);
+    expect(find.byKey(const ValueKey<String>('mini player')), findsOneWidget);
+  });
+
   testWidgets('a rest that ends on the Library waits on Play', (tester) async {
     await open(tester);
     await tap(tester, 'play', after: 2000);
@@ -132,7 +161,7 @@ void main() {
     await tap(tester, 'end and start', after: 1500);
     expect(history.sessions, hasLength(1));
     expect(history.sessions.first.exercises.first.logged, [12]);
-    final player = playing(tester).live!;
+    final player = playing(tester).current!;
     expect(player.session.workout.id, isNot('arm'));
     expect(player.session.phase, Phase.ready);
   });

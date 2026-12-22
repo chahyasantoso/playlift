@@ -13,7 +13,8 @@ import '../motion/trip_stage.dart';
 /// phone that keeps that edge for its own back gesture, as Android's gesture navigation does, that
 /// gesture ([BackGesture]). The trip plays back as far as the finger goes.
 class PlayRoute extends GerakPageRoute<void> with HandSwipe<void> {
-  final Workout workout;
+  /// The workout as the Library's cover shows it, which the trip flies.
+  Workout workout;
   final int cover;
   final TripStage trip;
 

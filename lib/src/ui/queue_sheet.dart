@@ -82,6 +82,12 @@ class _QueueSheetState extends State<QueueSheet> with SheetFollow {
     _follow();
   }
 
+  // One more set, or that one taken back: the rows glide to where that puts them.
+  void _resize(SessionEvent event) {
+    relayout(_stage.queue.rows, () => _player.send(event));
+    _follow();
+  }
+
   @override
   Widget build(BuildContext context) {
     final look = Look.of(context);
@@ -246,6 +252,20 @@ class _QueueSheetState extends State<QueueSheet> with SheetFollow {
               ],
             ),
           ),
+          if (session.canDrop(id))
+            _SetButton(
+              id: 'drop set $id',
+              text: '−1 set',
+              label: 'Take back the extra set of ${exercise.name}',
+              onTap: () => _resize(SetDropped(id)),
+            )
+          else if ((done || playing) && session.canAdd(id))
+            _SetButton(
+              id: 'add set $id',
+              text: '+1 set',
+              label: 'One more set of ${exercise.name}',
+              onTap: () => _resize(SetAdded(id)),
+            ),
         ],
       ),
     );
@@ -281,6 +301,57 @@ class _QueueSheetState extends State<QueueSheet> with SheetFollow {
 }
 
 enum _Kind { playing, next, done }
+
+/// "+1 set" or "−1 set" at the end of a row.
+class _SetButton extends StatelessWidget {
+  final String id;
+  final String text;
+  final String label;
+  final VoidCallback onTap;
+
+  const _SetButton({
+    required this.id,
+    required this.text,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: ValueKey<String>(id),
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          height: 48,
+          child: Center(
+            child: Container(
+              margin: const EdgeInsets.only(left: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(99),
+                border: Border.all(color: look.line),
+              ),
+              child: Text(
+                look.loud(text),
+                style: look.body.copyWith(
+                  color: look.ink,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// What shows under a row up next as it is swiped aside: "Later" at both ends, on a pale wash of
 /// the accent.
