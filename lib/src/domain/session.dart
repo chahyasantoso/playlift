@@ -12,6 +12,9 @@ const minRest = 10;
 const maxRest = 300;
 const restStep = 10;
 
+/// The most sets an exercise can have.
+const maxSets = 10;
+
 /// How far one exercise has got: the reps of each set logged so far, in order, and how long
 /// each took in ms (null for a set logged without Play, which has no time).
 final class Progress {
@@ -29,6 +32,10 @@ final class Progress {
     logged.sublist(0, logged.length - 1),
     times.sublist(0, times.length - 1),
   );
+
+  /// This progress with set [set] (from 0) logged as [reps] instead; its time stays.
+  Progress fixed(int set, int reps) =>
+      Progress([...logged]..[set] = reps, times);
 
   /// How many sets are logged.
   int get sets => logged.length;
@@ -67,7 +74,11 @@ final class Progress {
 /// has got, which one plays, the reps the next set will log, each exercise's rest, and the
 /// phase. Immutable; [step] makes the next one.
 final class Session {
+  /// The workout as it is being played: as it started, and any sets [added] since.
   final Workout workout;
+
+  /// How many sets each exercise was given during the workout, over its plan.
+  final Map<String, int> added;
 
   /// Exercise ids in play order. Done ones stay where they were.
   final List<String> queue;
@@ -96,6 +107,7 @@ final class Session {
 
   const Session._({
     required this.workout,
+    this.added = const {},
     required this.queue,
     required this.progress,
     required this.planned,
@@ -119,6 +131,8 @@ final class Session {
 
   /// This session with what is given changed. [restOf] only lasts as long as it is given again.
   Session _copy({
+    Workout? workout,
+    Map<String, int>? added,
     List<String>? queue,
     Map<String, Progress>? progress,
     Map<String, int>? planned,
@@ -128,7 +142,8 @@ final class Session {
     String? restOf,
     int? Function()? startedAt,
   }) => Session._(
-    workout: workout,
+    workout: workout ?? this.workout,
+    added: added ?? this.added,
     queue: queue ?? this.queue,
     progress: progress ?? this.progress,
     planned: planned ?? this.planned,
@@ -142,6 +157,7 @@ final class Session {
   /// The session as JSON, to keep a workout in progress on the phone.
   Map<String, Object?> toJson() => {
     'workout': workout.toJson(),
+    'added': added,
     'queue': queue,
     'progress': {
       for (final MapEntry(:key, :value) in progress.entries)
@@ -175,6 +191,11 @@ final class Session {
       final restOf = json['restOf'];
       return Session._(
         workout: w,
+        added: {
+          if (json['added'] case final Map<String, Object?> added)
+            for (final MapEntry(:key, :value) in added.entries)
+              if (value is int && ids.contains(key)) key: value,
+        },
         queue: order,
         progress: {
           for (final MapEntry(:key, :value) in progress.entries)
@@ -232,6 +253,35 @@ final class Session {
 
   /// Whether exercise [id] is ticked: all its sets logged.
   bool isDone(String id) => progressOf(id).doneFor(exercise(id));
+
+  /// Whether exercise [id] has a set it was given during the workout still to do.
+  bool hasSpare(String id) => (added[id] ?? 0) > 0 && !isDone(id);
+
+  /// Whether exercise [id] can be given one more set: it has none waiting, and room for it.
+  bool canAdd(String id) =>
+      phase != Phase.finished && !hasSpare(id) && exercise(id).sets < maxSets;
+
+  /// Whether the set [id] was given can be taken back: not while it is the one up.
+  bool canDrop(String id) =>
+      hasSpare(id) &&
+      !(id == playing &&
+          phase != Phase.resting &&
+          progressOf(id).sets == exercise(id).sets - 1);
+
+  /// The sets given during the workout that were logged, by exercise.
+  Map<String, int> get extras => {
+    for (final MapEntry(key: id, value: n) in added.entries)
+      if (progressOf(id).sets - (exercise(id).sets - n) case final done
+          when done > 0)
+        id: done,
+  };
+
+  /// This session with exercise [id] given [by] sets more (or fewer).
+  Session _resized(String id, int by) => _copy(
+    workout: workout.withSets(id, exercise(id).sets + by),
+    added: {...added, id: (added[id] ?? 0) + by},
+    restOf: restOf,
+  );
 
   /// The exercise playing now, or null once over.
   Exercise? get current => playing == null ? null : exercise(playing!);
@@ -322,6 +372,26 @@ final class Picked extends SessionEvent {
 final class SentToEnd extends SessionEvent {
   final String id;
   const SentToEnd(this.id);
+}
+
+/// Put right a set logged earlier: set [set] (from 0) of [id] was [reps] reps.
+final class SetFixed extends SessionEvent {
+  final String id;
+  final int set;
+  final int reps;
+  const SetFixed(this.id, this.set, this.reps);
+}
+
+/// Gave exercise [id] one more set, for this workout.
+final class SetAdded extends SessionEvent {
+  final String id;
+  const SetAdded(this.id);
+}
+
+/// Took back the set exercise [id] was given ([SetAdded]), before it was done.
+final class SetDropped extends SessionEvent {
+  final String id;
+  const SetDropped(this.id);
 }
 
 /// Chose End workout.
@@ -553,6 +623,26 @@ final class Finished extends SessionEffect {
       if (next == null) return (moved, [Reordered(id)]);
       final (switched, effects) = _switch(moved, id, next);
       return (switched, [Reordered(id), ...effects]);
+    case SetFixed(:final id, :final set, :final reps):
+      if (!s.queue.contains(id)) return (s, const []);
+      final p = s.progressOf(id);
+      final fixed = reps.clamp(minReps, maxReps);
+      if (set < 0 || set >= p.sets || p.logged[set] == fixed) {
+        return (s, const []);
+      }
+      return (
+        s._copy(
+          progress: {...s.progress, id: p.fixed(set, fixed)},
+          restOf: s.restOf,
+        ),
+        const [],
+      );
+    case SetAdded(:final id):
+      if (!s.queue.contains(id) || !s.canAdd(id)) return (s, const []);
+      return (s._resized(id, 1), const []);
+    case SetDropped(:final id):
+      if (!s.queue.contains(id) || !s.canDrop(id)) return (s, const []);
+      return (s._resized(id, -1), const []);
     case EndPressed():
       return (
         s._copy(playing: () => null, phase: Phase.finished),

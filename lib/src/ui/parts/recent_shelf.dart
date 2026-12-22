@@ -147,7 +147,11 @@ class _Card extends StatelessWidget {
     return GestureDetector(
       key: ValueKey<String>('recent ${session.serial}'),
       behavior: HitTestBehavior.opaque,
-      onTap: () => showRecentSheet(context, session),
+      onTap: () => showRecentSheet(
+        context,
+        session,
+        stage: context.read<LibraryController>().stage,
+      ),
       child: Container(
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(

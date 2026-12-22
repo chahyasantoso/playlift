@@ -7,11 +7,13 @@ import 'package:provider/provider.dart';
 import '../look/look.dart';
 import '../motion/done_motion.dart';
 import '../motion/player_stage.dart';
+import '../state/history_store.dart';
 import '../features/moko/ui/moko_level.dart';
 import '../state/player_controller.dart';
 import 'parts/accent_button.dart';
 import 'parts/rolling_number.dart';
 import 'parts/set_controls.dart' show SmallAction;
+import 'recent_sheet.dart';
 
 /// The Done screen's panel, where the player's controls were: the workout's time, sets, reps and
 /// exercises, each count rolling up from 0 as it lands; when Moko is on, Moko's level badge and
@@ -25,6 +27,13 @@ class DonePanel extends StatelessWidget {
     final stage = context.read<PlayerStage>();
     final player = context.read<PlayerController>();
     final totals = player.session.totals;
+    // As they are kept, once they are: a set may be put right in the details.
+    final reps = context.select<HistoryStore, int?>(
+      (history) => switch (player.kept) {
+        final kept? => history.session(kept)?.reps,
+        null => null,
+      },
+    );
     final seconds = (player.workoutMs / 1000).round();
     final count = look.display.copyWith(fontSize: 30, color: look.ink);
     return Moved(
@@ -59,7 +68,7 @@ class DonePanel extends StatelessWidget {
                   index: 2,
                   label: 'Reps',
                   value: RollingNumber(
-                    totals.reps,
+                    reps ?? totals.reps,
                     after: statCountAt(2),
                     style: count,
                   ),
@@ -90,9 +99,23 @@ class DonePanel extends StatelessWidget {
               const MokoLevelRow(),
               const SizedBox(height: 16),
             ],
+            const _KeepExtras(),
             Moved(
               node: stage.node('done back'),
-              child: _BackButton(onTap: () => Navigator.of(context).maybePop()),
+              child: Row(
+                children: [
+                  if (totals.sets > 0) ...[
+                    const Expanded(flex: 2, child: _DetailsButton()),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    flex: 3,
+                    child: _BackButton(
+                      onTap: () => Navigator.of(context).maybePop(),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -128,6 +151,110 @@ class _Undo extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// See details: the finished workout's sheet, as Recently played opens it. It is kept first, so Undo
+/// goes.
+class _DetailsButton extends StatelessWidget {
+  const _DetailsButton();
+
+  void _open(BuildContext context) {
+    final player = context.read<PlayerController>()..keep();
+    final past = switch (player.kept) {
+      final kept? => context.read<HistoryStore>().session(kept),
+      null => null,
+    };
+    if (past == null) return;
+    showRecentSheet(context, past, stage: context.read<PlayerStage>());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    return TextButton(
+      key: const ValueKey<String>('done details'),
+      onPressed: () => _open(context),
+      style: TextButton.styleFrom(
+        backgroundColor: look.surface,
+        foregroundColor: look.ink,
+        padding: EdgeInsets.zero,
+        minimumSize: const Size(double.infinity, 52),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(look.radius),
+        ),
+      ),
+      child: Text(
+        look.loud('See details'),
+        maxLines: 1,
+        style: look.body.copyWith(
+          color: look.ink,
+          fontSize: 15,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+}
+
+/// After a workout with an extra set: whether to keep it in the workout, asked once and with
+/// nothing changed if it is left alone; then that it was.
+class _KeepExtras extends StatelessWidget {
+  const _KeepExtras();
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    final player = context.watch<PlayerController>();
+    final sets = player.extras.values.fold(0, (a, b) => a + b);
+    if (sets == 0 && !player.extrasSaved) return const SizedBox.shrink();
+    final title = player.session.workout.title;
+    final style = look.body.copyWith(
+      color: look.ink,
+      fontSize: 14,
+      fontWeight: FontWeight.w700,
+    );
+    return Container(
+      key: const ValueKey<String>('extra sets'),
+      height: 48,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(left: 16, right: 6),
+      decoration: BoxDecoration(
+        color: look.surface,
+        borderRadius: BorderRadius.circular(look.radius),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              sets == 0
+                  ? 'Saved in $title'
+                  : 'Keep the ${sets == 1 ? 'extra set' : '$sets extra sets'} in $title?',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
+          ),
+          if (sets == 0)
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: Icon(Icons.check, size: 20, color: look.accentMark),
+            )
+          else
+            TextButton(
+              key: const ValueKey<String>('keep extras'),
+              onPressed: player.keepExtras,
+              child: Text(
+                look.loud('Keep'),
+                style: style.copyWith(
+                  color: look.accentMark,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

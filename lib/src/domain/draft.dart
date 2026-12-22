@@ -1,3 +1,4 @@
+import 'session.dart' show maxSets;
 import 'workout.dart';
 
 /// What a track row's − and + change.
@@ -5,7 +6,7 @@ enum Setting { sets, reps, rest }
 
 /// The smallest and largest value of each [Setting], and one step: rest goes in 15 s steps.
 ({int min, int max, int step}) rangeOf(Setting setting) => switch (setting) {
-  Setting.sets => (min: 1, max: 10, step: 1),
+  Setting.sets => (min: 1, max: maxSets, step: 1),
   Setting.reps => (min: 1, max: 50, step: 1),
   Setting.rest => (min: 0, max: 300, step: 15),
 };

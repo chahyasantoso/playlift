@@ -93,6 +93,16 @@ final class Workout {
   /// The exercise with [id]; throws when there is none.
   Exercise exercise(String id) => exercises.firstWhere((e) => e.id == id);
 
+  /// This workout with exercise [id] at [sets] sets.
+  Workout withSets(String id, int sets) => Workout(
+    id: this.id,
+    title: title,
+    cover: cover,
+    exercises: [
+      for (final e in exercises) e.id == id ? e.copyWith(sets: sets) : e,
+    ],
+  );
+
   /// The track number of [id] on the album, from 1.
   int track(String id) => exercises.indexWhere((e) => e.id == id) + 1;
 

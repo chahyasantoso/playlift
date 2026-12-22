@@ -116,11 +116,47 @@ class _TopBar extends StatelessWidget {
   const _TopBar();
 
   @override
-  Widget build(BuildContext context) => const TitleBar(
-    eyebrow: 'Library',
-    title: 'Your workouts',
-    menu: MoreMenu(),
-  );
+  Widget build(BuildContext context) {
+    // Watched, so the menu is about the workout at the front as it opens.
+    final library = context.watch<LibraryController>();
+    final front = library.holding ? null : library.front;
+    final playing = context.select<Playing, String?>(
+      (playing) => playing.live?.session.workout.id,
+    );
+    Widget words(String text) =>
+        Text(text, maxLines: 1, overflow: TextOverflow.ellipsis);
+    return TitleBar(
+      eyebrow: 'Library',
+      title: 'Your workouts',
+      menu: MoreMenu(
+        onSelected: (choice) => switch (choice) {
+          'edit' => library.editFront(),
+          'delete' => library.deleteFront(),
+          _ => null,
+        },
+        items: [
+          if (front != null) ...[
+            PopupMenuItem(
+              key: const ValueKey<String>('menu edit'),
+              value: 'edit',
+              child: words('Edit ${front.title}'),
+            ),
+            // The workout in progress can't be deleted until it ends.
+            PopupMenuItem(
+              key: const ValueKey<String>('menu delete'),
+              value: 'delete',
+              enabled: playing != front.id,
+              child: words(
+                playing == front.id
+                    ? '${front.title} is playing now'
+                    : 'Delete ${front.title}',
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 /// Edit, over the lifted cover: it opens that workout in the editor. It pops up while a cover is

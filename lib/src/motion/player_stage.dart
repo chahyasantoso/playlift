@@ -11,13 +11,14 @@ import 'guide_motion.dart';
 import '../features/moko/motion/moko_motion.dart';
 import 'motion_stage.dart';
 import 'moves.dart';
+import 'past_details.dart';
 import 'plate_motion.dart';
 import 'queue_motion.dart';
 
 /// Now playing's motion: one engine for the plate, Moko, the Rep button, the queue and the title,
 /// and the rest ring on a timeline of its own. The screen reads its nodes by name ([node]); the
 /// controller hands it what each tap changed ([apply]).
-final class PlayerStage implements MotionStage {
+final class PlayerStage with PastDetails implements MotionStage {
   final FrameClock clock;
 
   /// Whether this stage made [clock], and so stops it when it goes.
@@ -100,6 +101,8 @@ final class PlayerStage implements MotionStage {
     ]) {
       engine.element(node(name), pose(0)).run(onValue, pose, time: aside);
     }
+    // The page stands still under no past session's details, which Done can open.
+    standStill();
     // The guide's layer rests hidden from the start, so it never shows before a guide plays.
     _guideLayer;
   }

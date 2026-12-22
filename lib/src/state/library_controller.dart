@@ -159,6 +159,11 @@ class LibraryController extends ChangeNotifier {
     onEdit?.call(workout);
   }
 
+  /// Edit was chosen from the menu, for the workout at the front.
+  void editFront() {
+    if (front case final workout? when !holding) onEdit?.call(workout);
+  }
+
   /// [workout] was made in the editor and kept: its cover goes to the start of the shelf, at the
   /// front, the others gliding round, and Moko cheers [after] ms from now (once it is back).
   ///
@@ -198,8 +203,15 @@ class LibraryController extends ChangeNotifier {
   /// The held workout is deleted: its cover falls off the drum and fades, the others close the
   /// gap, and Undo shows for a few seconds. Its past sessions stay in Recently played.
   void delete() {
-    final id = _shelf.held;
-    if (id == null) return;
+    if (_shelf.held case final id?) _delete(id);
+  }
+
+  /// Delete was chosen from the menu, for the workout at the front.
+  void deleteFront() {
+    if (front case final workout? when !holding) _delete(workout.id);
+  }
+
+  void _delete(String id) {
     final workout = store.workout(id);
     final place = _shelf.placeOf(id);
     final cover = coverOf(id);

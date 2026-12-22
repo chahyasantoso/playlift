@@ -137,6 +137,32 @@ class HistoryStore extends ChangeNotifier {
           (name: e.name, best: best),
   ];
 
+  /// The kept session numbered [serial], or null when it is no longer kept.
+  PastSession? session(int serial) =>
+      _sessions.where((s) => s.serial == serial).firstOrNull;
+
+  /// Exercise [id]'s sets in session [serial] are put right as [logged], and its best set with
+  /// them: a best that came from a set that was wrong falls back to the best of the kept sessions.
+  void fix(int serial, String id, List<int> logged) {
+    final at = _sessions.indexWhere((s) => s.serial == serial);
+    if (at < 0) return;
+    final was = _sessions[at].exercises.where((e) => e.id == id).firstOrNull;
+    if (was == null || was.logged.length != logged.length) return;
+    if (listEquals(was.logged, logged)) return;
+    _sessions[at] = _sessions[at].fixed(id, logged);
+    // Only this session's own best can be wrong now; an older one, maybe no longer kept, stands.
+    Best? best = _bests[id] == was.best ? null : _bests[id];
+    for (final past in _sessions) {
+      for (final e in past.exercises) {
+        if (e.id != id) continue;
+        if (e.best case final set? when set.beats(best)) best = set;
+      }
+    }
+    if (best != null) _bests[id] = best;
+    notifyListeners();
+    saver.write(encode());
+  }
+
   /// The sessions kept since the last reveal go onto the shelf, sliding on [after] ms from now.
   void reveal({double after = 0}) {
     if (_hidden == 0) return;

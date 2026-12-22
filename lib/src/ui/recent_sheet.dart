@@ -4,29 +4,33 @@ import 'package:provider/provider.dart';
 
 import '../domain/history.dart';
 import '../look/look.dart';
-import '../motion/library_stage.dart';
+import '../motion/past_details.dart';
 import '../state/history_store.dart';
 import '../motion/motion_stage.dart';
 import 'look_sheet.dart';
+import 'parts/fix_sets.dart';
 import 'parts/recent_shelf.dart';
 import 'parts/rolling_number.dart';
 
-/// Opens past [session]'s details in Flutter's own bottom sheet over the Library: when it was, how
-/// long it took, and each exercise's sets with their reps and times. It drags down to close, and
-/// the phone's back closes it too; gerak steps the Library back and brings the rows in, following
-/// the sheet.
-Future<void> showRecentSheet(BuildContext context, PastSession session) =>
-    showLookSheet<void>(
-      context,
-      name: 'recent',
-      providers: [
-        Provider<LibraryStage>.value(value: context.read<LibraryStage>()),
-        ChangeNotifierProvider<HistoryStore>.value(
-          value: context.read<HistoryStore>(),
-        ),
-      ],
-      child: RecentSheet(session: session),
-    );
+/// Opens past [session]'s details in Flutter's own bottom sheet, over the Library or Done: when it
+/// was, how long it took, and each exercise's sets with their reps and times, which a tap puts
+/// right. It drags down to close, and the phone's back closes it too; gerak, on the page's own
+/// [stage], steps the page back and brings the rows in, following the sheet.
+Future<void> showRecentSheet(
+  BuildContext context,
+  PastSession session, {
+  required PastDetails stage,
+}) => showLookSheet<void>(
+  context,
+  name: 'recent',
+  providers: [
+    Provider<PastDetails>.value(value: stage),
+    ChangeNotifierProvider<HistoryStore>.value(
+      value: context.read<HistoryStore>(),
+    ),
+  ],
+  child: RecentSheet(session: session),
+);
 
 /// What a past session's sheet holds.
 class RecentSheet extends StatefulWidget {
@@ -40,19 +44,24 @@ class RecentSheet extends StatefulWidget {
 
 class _RecentSheetState extends State<RecentSheet> with SheetFollow {
   @override
-  MotionStage get stage => context.read<LibraryStage>();
+  MotionStage get stage => context.read<PastDetails>();
 
   @override
-  Value get sheet => context.read<LibraryStage>().recentShare;
+  Value get sheet => context.read<PastDetails>().recentShare;
 
   // The header is row 0, then each exercise.
   @override
   void Function() opened(double now) => context
-      .read<LibraryStage>()
+      .read<PastDetails>()
       .recentOpened(now, widget.session.exercises.length + 1);
 
   @override
-  Widget build(BuildContext context) => _Sheet(session: widget.session);
+  Widget build(BuildContext context) => _Sheet(
+    // As it is kept now: a set may have been put right since.
+    session:
+        context.watch<HistoryStore>().session(widget.session.serial) ??
+        widget.session,
+  );
 }
 
 class _Sheet extends StatelessWidget {
@@ -64,7 +73,7 @@ class _Sheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = Look.of(context);
     final history = context.read<HistoryStore>();
-    final stage = context.read<LibraryStage>();
+    final stage = context.read<PastDetails>();
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
       child: Column(
@@ -126,7 +135,7 @@ class _Sheet extends StatelessWidget {
                     SheetRow(
                       stage: stage,
                       name: 'recent row ${i + 1}',
-                      child: _Exercise(exercise: e),
+                      child: _Exercise(serial: session.serial, exercise: e),
                     ),
                 ],
               ),
@@ -138,27 +147,48 @@ class _Sheet extends StatelessWidget {
   }
 }
 
-/// One exercise of the session: its name, then each set's reps over the time it took.
+/// One exercise of the session: its name, then each set's reps over the time it took. A tap puts its
+/// reps right.
 class _Exercise extends StatelessWidget {
+  /// The session's number in the history.
+  final int serial;
   final PastExercise exercise;
 
-  const _Exercise({required this.exercise});
+  const _Exercise({required this.serial, required this.exercise});
+
+  Future<void> _fix(BuildContext context) async {
+    final history = context.read<HistoryStore>();
+    final logged = await askToFixSets(
+      context,
+      title: exercise.name,
+      logged: exercise.logged,
+    );
+    if (logged != null) history.fix(serial, exercise.id, logged);
+  }
 
   @override
   Widget build(BuildContext context) {
     final look = Look.of(context);
     final best = exercise.best;
-    return Padding(
+    final column = Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            look.loud(exercise.name),
-            style: look.body.copyWith(
-              color: look.ink,
-              fontWeight: FontWeight.w800,
-            ),
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  look.loud(exercise.name),
+                  style: look.body.copyWith(
+                    color: look.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(Icons.edit, size: 13, color: look.dim),
+            ],
           ),
           const SizedBox(height: 6),
           Wrap(
@@ -182,6 +212,16 @@ class _Exercise extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+    return Semantics(
+      button: true,
+      hint: 'Fix its reps',
+      child: GestureDetector(
+        key: ValueKey<String>('fix past ${exercise.id}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _fix(context),
+        child: column,
       ),
     );
   }

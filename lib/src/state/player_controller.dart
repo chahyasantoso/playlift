@@ -441,9 +441,77 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The finished workout's number in the history, once it is kept there; null before that.
+  int? kept;
+
   void _record() {
     history?.record(_session, ms: workoutMs);
+    kept = history?.sessions.firstOrNull?.serial;
     store?.rememberRests(_session.rests);
+  }
+
+  /// The sets [keepExtras] has added to the workout already.
+  final Map<String, int> _savedExtras = {};
+
+  /// The sets given to exercises during the workout and logged, that the workout itself could keep:
+  /// none when it has been deleted, or no longer has the exercise.
+  Map<String, int> get extras {
+    final store = this.store;
+    final id = _session.workout.id;
+    if (store == null || store.coverOf(id) < 0 || store.isRemoved(id)) {
+      return const {};
+    }
+    final has = {for (final e in store.workout(id).exercises) e.id};
+    return {
+      for (final MapEntry(:key, :value) in _session.extras.entries)
+        if (has.contains(key) && value > (_savedExtras[key] ?? 0))
+          key: value - (_savedExtras[key] ?? 0),
+    };
+  }
+
+  /// Whether extra sets were added to the workout ([keepExtras]).
+  bool get extrasSaved => _savedExtras.isNotEmpty;
+
+  /// Keep was tapped on Done: the workout has [extras] from now on, on top of what it is now (it
+  /// may have been edited meanwhile). The finished workout is kept with it, and Undo goes.
+  void keepExtras() {
+    keep();
+    final more = extras;
+    if (more.isEmpty) return;
+    final store = this.store!;
+    var workout = store.workout(_session.workout.id);
+    for (final MapEntry(key: id, value: n) in more.entries) {
+      final sets = (workout.exercise(id).sets + n).clamp(1, maxSets);
+      workout = workout.withSets(id, sets);
+      _savedExtras[id] = (_savedExtras[id] ?? 0) + n;
+    }
+    store.put(workout);
+    onWorkoutChanged?.call();
+    notifyListeners();
+  }
+
+  /// Called when the workout itself was changed from Done, so the Library shows it.
+  void Function()? onWorkoutChanged;
+
+  /// How long a set runs before it is asked about ("Still on set 2?"), in ms.
+  static const longSetMs = 10 * 60 * 1000;
+
+  int? _askedAbout;
+
+  /// Whether to ask if the set playing now is really still going: it has run for [longSetMs] or
+  /// more. True once for a set.
+  bool askStillOn() {
+    final start = _session.startedAt;
+    if ((setMs ?? 0) < longSetMs || start == _askedAbout) return false;
+    _askedAbout = start;
+    return true;
+  }
+
+  /// The set playing now was done, but nobody knows when: it is logged with no time.
+  void logUntimed() {
+    if (_session.phase != Phase.working) return;
+    send(const SetUndone());
+    log();
   }
 
   /// The workout is dropped with nothing kept, as when it is ended with no set logged.

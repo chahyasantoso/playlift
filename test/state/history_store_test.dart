@@ -95,6 +95,40 @@ void main() {
     },
   );
 
+  group('a past set put right', () {
+    test('changes the session, and the best that came from it', () {
+      final saver = MemorySaver();
+      final history = HistoryStore(saver: saver, now: _now)
+        ..record(_played(40000), ms: 1)
+        ..record(_played(35000), ms: 1);
+      history.fix(2, 'x', [9]);
+      expect(history.session(2)!.reps, 9);
+      expect(history.session(2)!.exercises.single.times, [35000]);
+      expect(history.bestOf('x'), const Best(12, 40000));
+      history.fix(1, 'x', [15]);
+      expect(history.bestOf('x'), const Best(15, 40000));
+      expect(
+        HistoryStore.decode(saver.written!).bestOf('x'),
+        const Best(15, 40000),
+      );
+    });
+
+    test('leaves a best from a session no longer kept', () {
+      final history = HistoryStore(now: _now, bests: const {'x': Best(20)})
+        ..record(_played(40000), ms: 1)
+        ..fix(1, 'x', [9]);
+      expect(history.bestOf('x'), const Best(20));
+    });
+
+    test('ignores a session or exercise that is not there', () {
+      final history = HistoryStore(now: _now)
+        ..record(_played(40000), ms: 1)
+        ..fix(7, 'x', [9])
+        ..fix(1, 'nope', [9]);
+      expect(history.session(1)!.reps, 12);
+    });
+  });
+
   group('remembered rest', () {
     test(
       'a rest changed in a workout is kept for its exercise everywhere',
