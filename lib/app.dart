@@ -22,12 +22,14 @@ import 'src/state/history_store.dart';
 import 'src/features/moko/moko_feature.dart';
 import 'src/features/moko/state/moko_growth.dart';
 import 'src/state/player_controller.dart';
+import 'src/state/phone.dart';
 import 'src/state/playing.dart';
 import 'src/state/workout_store.dart';
 import 'src/ui/edit_route.dart';
 import 'src/ui/editor_screen.dart';
 import 'src/ui/library_screen.dart';
 import 'src/ui/now_playing_screen.dart';
+import 'src/ui/parts/look_dialog.dart';
 import 'src/ui/play_route.dart';
 import 'src/ui/trip_layer.dart';
 
@@ -66,6 +68,9 @@ class PlayliftApp extends StatefulWidget {
   /// sound on, nothing felt (a recorder) and the guide unseen.
   final Feel? feel;
 
+  /// The phone's screen and notifications, for a workout in progress; null does without.
+  final PhoneOut? phone;
+
   /// Where the workout in progress is kept between runs; null keeps it in memory only.
   final WorkoutSaver? session;
 
@@ -88,6 +93,7 @@ class PlayliftApp extends StatefulWidget {
     this.growth,
     this.history,
     this.feel,
+    this.phone,
     this.session,
     this.inProgress,
     this.now,
@@ -133,6 +139,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
       history: _history,
       store: _store,
       feel: _feel,
+      phone: widget.phone,
     ),
     resumed: switch (widget.inProgress) {
       final json? when json.isNotEmpty => _resume(json),
@@ -149,6 +156,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
         history: _history,
         store: _store,
         feel: _feel,
+        phone: widget.phone,
       );
     } on FormatException catch (error) {
       debugPrint(
@@ -169,8 +177,24 @@ class _PlayliftAppState extends State<PlayliftApp> {
     moko: widget.moko,
   );
 
+  /// While the app is out of sight (the phone locked, or another app up), the phone's
+  /// notifications stand in for the workout in progress.
+  late final AppLifecycleListener _sight = AppLifecycleListener(
+    onHide: () => _playing.current?.away(),
+    onResume: () => widget.phone?.back(),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _sight;
+    // What the last run left up goes: the Library shows the workout itself.
+    widget.phone?.back();
+  }
+
   @override
   void dispose() {
+    _sight.dispose();
     _playing.dispose();
     _trip?.dispose();
     super.dispose();
@@ -245,8 +269,8 @@ class _PlayliftAppState extends State<PlayliftApp> {
         ],
         child: Builder(
           builder: (context) {
-            // The front cover's tap opens its workout: its cover flies onto the plate. Played to
-            // the end, it comes back as the newest album, at the start of the shelf.
+            // The front cover's tap opens its workout: its cover flies onto the plate, and home
+            // to its own place again.
             final library = context.read<LibraryController>();
             library.onOpen = (workout) => _open(context, library, workout);
             // The blank cover at the end makes a new workout, and a held cover's Edit changes one:
@@ -322,7 +346,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
     // A finished session slides onto Recently played as its cover lands.
     _history.reveal(after: after);
     if (_history.sessions.length == before) return;
-    library.newest(route.workout.id, after: after);
+    library.played(after: after);
   }
 
   /// Asks what to do about [playing], in progress, as [next] is opened: true resumes it, false
@@ -332,42 +356,27 @@ class _PlayliftAppState extends State<PlayliftApp> {
     Workout playing,
     Workout next,
   ) {
-    final look = context.read<LookChoice>().look;
-    final strong = look.body.copyWith(
-      color: look.accentMark,
-      fontWeight: FontWeight.w800,
-    );
-    return showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: look.surface,
-        title: Text(
-          '${playing.title} is in progress',
-          style: look.display.copyWith(color: look.ink, fontSize: 24),
-        ),
-        content: Text(
+    return askInLook<bool>(
+      context,
+      title: '${playing.title} is in progress',
+      text:
           'Resume it, or end it and start ${next.title}. '
           'Sets you have logged are kept.',
-          style: look.body.copyWith(color: look.dim),
+      answers: [
+        (key: 'cancel start', text: 'Cancel', value: null, strong: false),
+        (
+          key: 'end and start',
+          text: 'End it, start ${next.title}',
+          value: false,
+          strong: true,
         ),
-        actions: [
-          TextButton(
-            key: const ValueKey<String>('cancel start'),
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text('Cancel', style: look.body.copyWith(color: look.dim)),
-          ),
-          TextButton(
-            key: const ValueKey<String>('end and start'),
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text('End it, start ${next.title}', style: strong),
-          ),
-          TextButton(
-            key: const ValueKey<String>('resume workout'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text('Resume ${playing.title}', style: strong),
-          ),
-        ],
-      ),
+        (
+          key: 'resume workout',
+          text: 'Resume ${playing.title}',
+          value: true,
+          strong: true,
+        ),
+      ],
     );
   }
 
@@ -456,9 +465,12 @@ class _PlayliftAppState extends State<PlayliftApp> {
         );
       },
     );
-    // Done and back: there is no workout in progress now. Back mid-workout leaves it going.
+    // Done and back, or dropped: there is no workout in progress now. Back mid-workout leaves it
+    // going.
     route.popped.then((_) {
-      if (player.finished && identical(_playing.current, player)) {
+      player.keep();
+      if ((player.finished || player.discarded) &&
+          identical(_playing.current, player)) {
         _playing.end();
       }
     });

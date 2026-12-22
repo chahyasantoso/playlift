@@ -11,9 +11,6 @@ import '../state/player_controller.dart';
 import 'look_sheet.dart';
 import 'parts/plate.dart';
 
-/// How far a row is dragged sideways before letting go sends it to the end, in px.
-const sendOffDrag = 72.0;
-
 /// Opens the queue in Flutter's own bottom sheet over Now playing: it drags down to close, and
 /// the phone's back closes it too. gerak moves what is in it and behind it, following the sheet.
 Future<void> showQueueSheet(BuildContext context) {
@@ -33,8 +30,8 @@ Future<void> showQueueSheet(BuildContext context) {
 }
 
 /// What the queue's sheet holds: the exercise playing now, what is up next, and what is done.
-/// Tap one up next to play it; swipe one aside to do it later, and the rows glide into their new
-/// places.
+/// Tap one up next to play it; swipe one aside, the one playing too, to do it later, and the rows
+/// glide into their new places.
 class QueueSheet extends StatefulWidget {
   const QueueSheet({super.key});
 
@@ -77,7 +74,7 @@ class _QueueSheetState extends State<QueueSheet> with SheetFollow {
   }
 
   void _later(int card, String id) {
-    final sent = swipedAside(_swipe, 0, distance: sendOffDrag);
+    final sent = swipedAside(_swipe, 0, distance: laterDrag);
     _swipe = 0;
     _stage.queue.drag(card, 0);
     if (!sent) return;
@@ -161,6 +158,8 @@ class _QueueSheetState extends State<QueueSheet> with SheetFollow {
     final playing = row.kind == _Kind.playing;
     final next = row.kind == _Kind.next;
     final done = row.kind == _Kind.done;
+    // The one playing can wait too, while there is another to play instead.
+    final waits = next || playing && session.upNext != null;
     final progress = session.progressOf(id);
     final status = playing
         ? 'set ${(progress.sets + 1).clamp(1, exercise.sets)} of ${exercise.sets}'
@@ -257,15 +256,15 @@ class _QueueSheetState extends State<QueueSheet> with SheetFollow {
         padding: const EdgeInsets.only(bottom: 8),
         child: SwipeAside(
           // What a swipe shows under the row: it goes to the end, to do later.
-          under: next ? _LaterUnder(look: look) : null,
-          onStart: next ? () => _swipe = 0 : null,
-          onMove: next
+          under: waits ? _LaterUnder(look: look) : null,
+          onStart: waits ? () => _swipe = 0 : null,
+          onMove: waits
               ? (by) {
                   _swipe += by;
                   stage.queue.drag(card, _swipe);
                 }
               : null,
-          onLetGo: next ? (_) => _later(card, id) : null,
+          onLetGo: waits ? (_) => _later(card, id) : null,
           child: Moved(
             node: stage.node('queue row $card swipe'),
             child: GestureDetector(

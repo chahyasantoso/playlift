@@ -1,7 +1,9 @@
 {
   "bursts": [
     [{"call": "show", "args": [0.7, 1.02]}],
-    [{"call": "show", "args": [0.7, 1.02, 1]}]
+    [{"call": "show", "args": [0.7, 1.02, 1]}],
+    [{"call": "show", "args": [0, 0, 0, 1, 1]}, {"call": "undo gone", "args": [], "after": 5250}],
+    [{"call": "show", "args": [0, 0, 0, 0, 1]}, {"call": "hide", "args": [], "after": 3400}]
   ],
   "settle": 6000
 }

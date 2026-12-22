@@ -173,8 +173,10 @@ void main() {
   testWidgets('Done and back leave no workout in progress', (tester) async {
     final saver = MemorySaver();
     await open(tester, session: saver);
+    await tap(tester, 'log', after: 800);
     await tap(tester, 'menu', after: 500);
-    await tap(tester, 'menu end', after: 1500);
+    await tap(tester, 'menu end', after: 500);
+    await tap(tester, 'end workout', after: 1500);
     await tap(tester, 'back', after: 1500);
     expect(playing(tester).current, isNull);
     expect(find.byKey(const ValueKey<String>('mini player')), findsNothing);

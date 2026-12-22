@@ -2,6 +2,8 @@ import 'package:gerak/gerak.dart';
 import 'package:gerak/moves.dart';
 import 'package:gerak/tools.dart' show MotionInputs, MotionScene;
 
+import 'moves.dart' show jumpTo;
+
 /// How long the big button shows its ✓ once the workout ends, before the Done screen starts: the
 /// face swap (`faceMs`) and a beat more.
 const doneHoldMs = 750.0;
@@ -50,9 +52,13 @@ const evolveNameAt = swapAt + 200;
 const bestNameAt = barAt + 200;
 const evolveBackAt = swapAt + evolveTurnMs + 200;
 
+/// When Undo (of the last Done) comes in above the stats.
+const undoAt = 420.0;
+
 /// The Done screen's moves on [scene]'s engine. One input, `show`, plays it all: Moko's bar
-/// filling from `from` to `to`, in levels (0.7 to 1.02 crosses into the next level), and with
-/// `evolve` 1 Moko evolving into its next form.
+/// filling from `from` to `to`, in levels (0.7 to 1.02 crosses into the next level), with
+/// `evolve` 1 Moko evolving into its next form, and with `undo` 1 Undo over the stats, which
+/// `undo gone` fades out. `hide` takes it all back: the panel sinks and the controls return.
 MotionInputs doneWith<N>(MotionScene<N> scene, {bool calm = false}) {
   final engine = scene.engine;
   final parts = engine.element(scene.node('play parts'), const {
@@ -83,6 +89,8 @@ MotionInputs doneWith<N>(MotionScene<N> scene, {bool calm = false}) {
     'y': 16,
     'opacity': 0,
   });
+  const undoRest = <String, double>{'y': 12, 'opacity': 0};
+  final undo = engine.element(scene.node('done undo'), undoRest);
   final evolve = engine.element(scene.node('moko evolve'), _evolveRest);
   final layers = [
     for (final (name, rest) in _layers)
@@ -94,7 +102,36 @@ MotionInputs doneWith<N>(MotionScene<N> scene, {bool calm = false}) {
   });
 
   return {
-    'show': (num from, num to, [num evolves = 0, num best = 0]) {
+    'hide': () {
+      final ms = calm ? calmMs : doneOutMs;
+      void go(GerakElement<N> element, Pose to) =>
+          element.run(_fade, (to: {...to}, at: 0.0, ms: ms));
+      go(parts, const {'y': 0, 'opacity': 1});
+      go(panel, const {'y': 30, 'opacity': 0});
+      for (final stat in stats) {
+        go(stat, const {'y': 22, 'opacity': 0, 'rotateX': -70});
+      }
+      go(back, const {'y': 16, 'opacity': 0});
+      go(undo, undoRest);
+      go(name, const {'y': -24, 'opacity': 0});
+      // Confetti still in the air goes with the screen that drew it.
+      confetti
+        ..cut()
+        ..run(jumpTo, const <String, double>{'burst': 0});
+    },
+    'undo gone': () => undo.run(_fade, (
+      to: const <String, double>{'opacity': 0},
+      at: 0.0,
+      ms: calm ? calmMs : doneOutMs,
+    )),
+    'show': (num from, num to, [num evolves = 0, num best = 0, num undoes = 0]) {
+      if (undoes > 0) {
+        undo.run(calm ? _fade : _rise, (
+          to: const <String, double>{'y': 0, 'opacity': 1},
+          at: calm ? 0.0 : undoAt,
+          ms: calm ? calmMs : statMs,
+        ));
+      }
       final start = from.toDouble();
       final end = to.toDouble();
       final evolving = evolves > 0;

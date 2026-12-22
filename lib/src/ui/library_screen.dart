@@ -16,6 +16,7 @@ import 'parts/mini_player.dart';
 import 'parts/recent_shelf.dart';
 import '../motion/motion_stage.dart';
 import 'parts/title_bar.dart';
+import 'parts/undo_bar.dart';
 
 /// The Library: (when Moko is on, Moko on its small stage at the top,) the workouts as a 3D cover flow in the middle,
 /// the front workout's title, changing letter by letter as the covers go by, and the Recently
@@ -212,49 +213,15 @@ class _UndoBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = Look.of(context);
     final library = context.watch<LibraryController>();
-    final deleted = library.deleted;
-    return Moved(
+    return UndoBar(
       node: library.stage.node('undo bar'),
-      child: IgnorePointer(
-        ignoring: deleted == null,
-        child: Container(
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          padding: const EdgeInsets.fromLTRB(18, 6, 6, 6),
-          decoration: BoxDecoration(
-            color: look.ink,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  deleted == null ? '' : 'Deleted ${deleted.title}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: look.body.copyWith(
-                    color: look.page,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              TextButton(
-                key: const ValueKey<String>('undo delete'),
-                onPressed: library.undo,
-                style: TextButton.styleFrom(foregroundColor: look.accentMark),
-                child: Text(
-                  look.loud('Undo'),
-                  style: look.body.copyWith(
-                    color: look.accentMark,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      text: switch (library.deleted) {
+        final deleted? => 'Deleted ${deleted.title}',
+        null => null,
+      },
+      undoKey: 'undo delete',
+      onUndo: library.undo,
     );
   }
 }

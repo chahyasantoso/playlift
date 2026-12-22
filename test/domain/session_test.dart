@@ -194,7 +194,10 @@ void main() {
   });
 
   test('picking another exercise keeps the progress and waits on Play', () {
-    var (s, _) = _run(Session.start(_small), _firstSet);
+    var (s, _) = _run(Session.start(_small), const [
+      ..._firstSet,
+      RestOver(70000, autoplay: false),
+    ]);
     (s, _) = step(s, const Picked('z'));
     expect(s.playing, 'z');
     expect(s.phase, Phase.ready);
@@ -203,6 +206,70 @@ void main() {
     (s, _) = step(s, const Picked('x'));
     expect(s.phase, Phase.ready, reason: 'a set left mid-way is not logged');
     expect(s.progressOf('x').sets, 1);
+  });
+
+  test('a rest runs on over an exercise picked during it', () {
+    var (s, fx) = _run(Session.start(_small), const [
+      ..._firstSet,
+      Picked('z'),
+    ]);
+    expect(s.playing, 'z');
+    expect(s.phase, Phase.resting);
+    expect(s.restingFrom, 'x');
+    expect(s.restSeconds, 30);
+    expect(
+      fx.single,
+      isA<Switched>().having((w) => w.resting, 'resting', isTrue),
+    );
+    // − and + still change the rest of the exercise that was done.
+    (s, _) = step(s, const RestNudged(10));
+    expect(s.restFor('x'), 40);
+    expect(s.restFor('z'), 30);
+    expect(s.restingFrom, 'x');
+    expect(Session.fromJson(s.toJson()).restingFrom, 'x');
+    // It ends with the picked one waiting on Play, never playing by itself.
+    (s, fx) = step(s, const RestOver(80000));
+    expect(s.playing, 'z');
+    expect(s.phase, Phase.ready);
+    expect(s.restingFrom, isNull);
+    expect(fx.single, isA<Resumed>());
+  });
+
+  test('picking the first exercise again during the rest puts all back', () {
+    final (s, _) = _run(Session.start(_small), const [
+      ..._firstSet,
+      Picked('z'),
+      Picked('x'),
+    ]);
+    expect(s.playing, 'x');
+    expect(s.restOf, isNull);
+    final (next, _) = step(s, const RestOver(70000));
+    expect(next.phase, Phase.working, reason: 'the next set autoplays');
+  });
+
+  test('Undo during a carried rest takes back the set that started it', () {
+    final (s, fx) = _run(Session.start(_small), const [
+      ..._firstSet,
+      SentToEnd('x'),
+      SetUndone(),
+    ]);
+    expect(s.playing, 'x');
+    expect(s.phase, Phase.working);
+    expect(s.progressOf('x').sets, 0);
+    expect(fx.whereType<Switched>().single.to, 'x');
+    expect(fx.last, isA<Started>());
+  });
+
+  test('a rest after a last set carries over, and then waits on Play', () {
+    final (s, _) = _run(Session.start(_small), const [
+      Picked('y'),
+      SetLogged(0),
+      Picked('z'),
+      RestOver(60000),
+    ]);
+    expect(s.isDone('y'), isTrue);
+    expect(s.playing, 'z');
+    expect(s.phase, Phase.ready);
   });
 
   test('a busy exercise goes to the end, and the next one comes up', () {

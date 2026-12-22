@@ -81,7 +81,7 @@ class SetControls extends StatelessWidget {
           height: undoRowHeight,
           child: Center(
             child: switch (phase) {
-              Phase.ready => _TextButton(
+              Phase.ready => SmallAction(
                 id: 'log',
                 label: 'Log a set of $reps done already',
                 icon: Icons.playlist_add_check,
@@ -96,7 +96,7 @@ class SetControls extends StatelessWidget {
                   // A set width, so the clock beside it stays put when a look's letters differ.
                   SizedBox(
                     width: undoWidth,
-                    child: _TextButton(
+                    child: SmallAction(
                       id: 'undo',
                       label: 'Undo Play',
                       icon: Icons.undo,
@@ -106,7 +106,7 @@ class SetControls extends StatelessWidget {
                   ),
                 ],
               ),
-              Phase.resting => _TextButton(
+              Phase.resting => SmallAction(
                 id: 'undo',
                 label: 'Undo the set',
                 icon: Icons.undo,
@@ -122,15 +122,16 @@ class SetControls extends StatelessWidget {
   }
 }
 
-/// A small text button in the row under the big button: Log 12 or Undo.
-class _TextButton extends StatelessWidget {
+/// A small text button: Log 12 or Undo in the row under the big button, and Undo on Done.
+class SmallAction extends StatelessWidget {
   final String id;
   final String label;
   final IconData icon;
   final String text;
   final VoidCallback onTap;
 
-  const _TextButton({
+  const SmallAction({
+    super.key,
     required this.id,
     required this.label,
     required this.icon,
@@ -301,7 +302,7 @@ class _BigButton extends StatelessWidget {
     final resting = phase == Phase.resting;
     final finished = phase == Phase.finished;
     final reps = playing == null ? 0 : session.repsFor(playing);
-    final rest = playing == null ? 0.0 : session.restFor(playing).toDouble();
+    final rest = session.restSeconds.toDouble();
 
     final shape = switch (look.button) {
       ButtonShape.round => const CircleBorder(),

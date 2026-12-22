@@ -18,11 +18,13 @@ import '../motion/trip_stage.dart';
 import 'done_panel.dart';
 import 'guide_layer.dart';
 import '../features/moko/ui/moko_evolve.dart';
+import 'parts/look_dialog.dart';
 import 'parts/plate.dart';
 import 'parts/rolling_number.dart';
 import 'parts/set_controls.dart';
 import '../motion/motion_stage.dart';
 import 'parts/title_bar.dart';
+import 'parts/undo_bar.dart';
 import 'trip_layer.dart';
 import 'queue_sheet.dart';
 
@@ -53,16 +55,31 @@ class NowPlayingScreen extends StatelessWidget {
                 children: [
                   const _TopBar(),
                   Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, box) => _Stage(size: box.biggest),
+                    child: _SwipeLater(
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: LayoutBuilder(
+                              builder: (context, box) =>
+                                  _Stage(size: box.biggest),
+                            ),
+                          ),
+                          const _Exercise(),
+                        ],
+                      ),
                     ),
                   ),
-                  const _Exercise(),
                   const SizedBox(height: 8),
                   _Bottom(finished: finished),
                 ],
               ),
             ),
+          ),
+          const Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: SafeArea(top: false, child: _SwitchedBar()),
           ),
           if (finished && !calm) const Positioned.fill(child: Confetti()),
           const Positioned.fill(child: GuideLayer()),
@@ -70,6 +87,165 @@ class NowPlayingScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The plate and title, which a swipe sideways sends aside: the exercise playing goes to the end of
+/// the queue, to do later, and the next one comes up. "Later" shows on the side they move off.
+class _SwipeLater extends StatefulWidget {
+  final Widget child;
+
+  const _SwipeLater({required this.child});
+
+  @override
+  State<_SwipeLater> createState() => _SwipeLaterState();
+}
+
+class _SwipeLaterState extends State<_SwipeLater> {
+  double _swipe = 0;
+
+  void _start() => _swipe = 0;
+
+  void _move(double by) {
+    _swipe += by;
+    context.read<PlayerStage>().swipeAside(_swipe);
+  }
+
+  void _letGo(double speed) {
+    final sent = swipedAside(_swipe, speed, distance: laterDrag, fling: 900);
+    _swipe = 0;
+    context.read<PlayerStage>().swipeAside(0);
+    final player = context.read<PlayerController>();
+    final playing = player.session.playing;
+    if (sent && playing != null) player.send(SentToEnd(playing));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Only while there is another exercise to play instead.
+    final waits = context.select<PlayerController, bool>(
+      (player) => player.session.upNext != null,
+    );
+    return Stack(
+      children: [
+        const Positioned.fill(child: _Later('later left', x: -1)),
+        const Positioned.fill(child: _Later('later right', x: 1)),
+        Positioned.fill(
+          child: SwipeAside(
+            key: const ValueKey<String>('swipe later'),
+            onStart: waits ? _start : null,
+            onMove: waits ? _move : null,
+            onLetGo: waits ? _letGo : null,
+            child: Moved(
+              node: context.read<PlayerStage>().node('later swipe'),
+              child: widget.child,
+            ),
+          ),
+        ),
+        // The screen's left edge is for the swipe back alone (`EdgeSwipe`, as wide).
+        const Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: 20,
+          child: AbsorbPointer(),
+        ),
+      ],
+    );
+  }
+}
+
+/// "Later", at the left ([x] -1) or right (1) edge beside the plate, showing on [node].
+class _Later extends StatelessWidget {
+  final String node;
+  final double x;
+
+  const _Later(this.node, {required this.x});
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    return Align(
+      alignment: Alignment(x, -0.2),
+      child: Moved(
+        node: context.read<PlayerStage>().node(node),
+        child: ExcludeSemantics(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.update, color: look.accentMark, size: 22),
+                const SizedBox(height: 2),
+                Text(
+                  look.loud('Later'),
+                  style: look.body.copyWith(
+                    color: look.accentMark,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// After another exercise took the playing one's place: which, and Undo, for a few seconds, over
+/// what's up next.
+class _SwitchedBar extends StatelessWidget {
+  const _SwitchedBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final player = context.watch<PlayerController>();
+    return UndoBar(
+      node: context.read<PlayerStage>().node('switch bar'),
+      text: switch (player.switchedTo) {
+        final name? => 'Switched to $name',
+        null => null,
+      },
+      undoKey: 'undo switch',
+      low: true,
+      onUndo: player.undoSwitch,
+    );
+  }
+}
+
+/// Asks before the workout ends early: what is left, or that there is nothing to keep, in which
+/// case it is dropped and the Library comes back with no Done screen.
+Future<void> _askToEnd(BuildContext context) async {
+  final player = context.read<PlayerController>();
+  if (player.finished) return;
+  final session = player.session;
+  final left = session.queue.length - session.ticked;
+  final nothing = session.totals.sets == 0;
+  final end = await askInLook<bool>(
+    context,
+    title: 'End workout?',
+    text: nothing
+        ? 'No set is logged yet, so there is nothing to keep.'
+        : '$left ${left == 1 ? 'exercise' : 'exercises'} left. '
+              'Sets you have logged are kept.',
+    answers: [
+      (key: 'keep going', text: 'Keep going', value: null, strong: false),
+      (
+        key: 'end workout',
+        text: nothing ? 'Discard' : 'End workout',
+        value: true,
+        strong: true,
+      ),
+    ],
+  );
+  if (end != true || !context.mounted) return;
+  if (!nothing) {
+    player.send(const EndPressed());
+    return;
+  }
+  player.discard();
+  Navigator.of(context).pop();
 }
 
 /// The controls and what's up next; once the workout is over they sink away and the Done panel
@@ -124,7 +300,8 @@ class _TopBar extends StatelessWidget {
           : null,
       menu: MoreMenu(
         onSelected: (choice) => switch (choice) {
-          'end' => player.send(const EndPressed()),
+          'end' => _askToEnd(context),
+          'autoplay' => feel.autoplay = !feel.autoplay,
           'sound' => feel.sound = !feel.sound,
           'guide' => player.showGuide(),
           _ => null,
@@ -134,6 +311,11 @@ class _TopBar extends StatelessWidget {
             key: const ValueKey<String>('menu sound'),
             value: 'sound',
             child: Text('Click sound: ${feel.sound ? 'On' : 'Off'}'),
+          ),
+          PopupMenuItem(
+            key: const ValueKey<String>('menu autoplay'),
+            value: 'autoplay',
+            child: Text('Autoplay next set: ${feel.autoplay ? 'On' : 'Off'}'),
           ),
           const PopupMenuItem(
             key: ValueKey<String>('menu guide'),

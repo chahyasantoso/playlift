@@ -34,6 +34,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
   /// How far a page over the Library covers it.
   Animation<double>? _over;
 
+  Playing? _playing;
+
   /// Whether the bar is up, or null before the Library is first shown.
   bool? _up;
 
@@ -45,14 +47,26 @@ class _MiniPlayerState extends State<MiniPlayer> {
       _over?.removeStatusListener(_covered);
       _over = over?..addStatusListener(_covered);
     }
+    final playing = context.read<Playing>();
+    if (playing != _playing) {
+      _playing?.removeListener(_heard);
+      _playing = playing..addListener(_heard);
+    }
     context.watch<Playing>();
     _update();
   }
 
   @override
   void dispose() {
+    _playing?.removeListener(_heard);
     _over?.removeStatusListener(_covered);
     super.dispose();
+  }
+
+  /// While the Library is covered a change is heard at once, not with the next frame: a workout
+  /// dropped on Now playing takes the bar away before the page over it starts to go.
+  void _heard() {
+    if (_over?.isCompleted ?? false) _update();
   }
 
   void _covered(AnimationStatus status) {

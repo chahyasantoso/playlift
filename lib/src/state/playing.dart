@@ -29,7 +29,7 @@ class Playing extends ChangeNotifier {
 
   /// The workout in progress that isn't over yet, or null.
   PlayerController? get live => switch (_current) {
-    final player? when !player.finished => player,
+    final player? when !player.finished && !player.discarded => player,
     _ => null,
   };
 
@@ -64,7 +64,9 @@ class Playing extends ChangeNotifier {
   }
 
   void _save(PlayerController player) {
-    saver.write(player.finished ? '' : jsonEncode(player.toJson()));
+    // One just ended stays, as before its last Done, for as long as Undo can bring it back.
+    final over = player.discarded || (player.finished && !player.canUndoEnd);
+    saver.write(over ? '' : jsonEncode(player.toJson()));
   }
 
   void _drop() {

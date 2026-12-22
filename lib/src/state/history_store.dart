@@ -113,14 +113,10 @@ class HistoryStore extends ChangeNotifier {
       ms: ms,
     );
     if (past.exercises.isEmpty) return const [];
-    final beaten = <NewBest>[];
+    final beaten = _beatenBy(past);
     for (final e in past.exercises) {
       final best = e.best;
-      if (best == null) continue;
-      final before = _bests[e.id];
-      if (!best.beats(before)) continue;
-      _bests[e.id] = best;
-      if (before != null) beaten.add((name: e.name, best: best));
+      if (best != null && best.beats(_bests[e.id])) _bests[e.id] = best;
     }
     _sessions.insert(0, past);
     if (_sessions.length > keptSessions) _sessions.removeLast();
@@ -129,6 +125,17 @@ class HistoryStore extends ChangeNotifier {
     saver.write(encode());
     return beaten;
   }
+
+  /// The exercises whose best set [session] beats, before it is kept ([record]).
+  List<NewBest> beatenBy(Session session) =>
+      _beatenBy(PastSession.of(session, serial: 0, finishedAt: now(), ms: 0));
+
+  List<NewBest> _beatenBy(PastSession past) => [
+    for (final e in past.exercises)
+      if (e.best case final best?)
+        if (_bests[e.id] case final before? when best.beats(before))
+          (name: e.name, best: best),
+  ];
 
   /// The sessions kept since the last reveal go onto the shelf, sliding on [after] ms from now.
   void reveal({double after = 0}) {

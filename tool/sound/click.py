@@ -1,9 +1,10 @@
-"""Makes the plate's two soft clicks, from nothing but sine waves and a little noise.
+"""Makes the plate's two soft clicks and the rest's tick, from nothing but sine waves and a little noise.
 
     python3 tool/sound/click.py
 
 writes assets/sounds/plate_up.wav (Play: a light, rising tick as the plate spins up) and
-assets/sounds/plate_down.wav (Done: a lower, softer tock as it settles). 44.1 kHz, 16-bit mono.
+assets/sounds/plate_down.wav (Done: a lower, softer tock as it settles) and
+assets/sounds/rest_tick.wav (a rest's last three seconds: a short, quiet tick). 44.1 kHz, 16-bit mono.
 """
 
 import math
@@ -46,3 +47,4 @@ if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     click(OUT / "plate_up.wav", tone=2400, glide=0.35, thump=190, ms=60, level=0.45)
     click(OUT / "plate_down.wav", tone=1500, glide=-0.25, thump=120, ms=80, level=0.4)
+    click(OUT / "rest_tick.wav", tone=1900, glide=0, thump=240, ms=40, level=0.3)

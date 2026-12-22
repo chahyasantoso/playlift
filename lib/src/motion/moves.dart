@@ -63,3 +63,10 @@ final jumpTo = Move<Pose>(
   (t, _, to, _) => t <= 40 ? to : null,
   name: 'jump to',
 );
+
+/// A bar along the bottom that says what was just done and offers Undo, risen by [t] (0 below, out
+/// of sight; 1 in place).
+Pose undoBarShown(double t, {bool calm = false}) => {
+  'y': calm ? 0 : 30 * (1 - t),
+  'opacity': t.clamp(0, 1),
+};
