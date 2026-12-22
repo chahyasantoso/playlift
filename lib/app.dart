@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,6 +22,7 @@ import 'src/state/history_store.dart';
 import 'src/features/moko/moko_feature.dart';
 import 'src/features/moko/state/moko_growth.dart';
 import 'src/state/player_controller.dart';
+import 'src/state/playing.dart';
 import 'src/state/workout_store.dart';
 import 'src/ui/edit_route.dart';
 import 'src/ui/editor_screen.dart';
@@ -63,6 +66,17 @@ class PlayliftApp extends StatefulWidget {
   /// sound on, nothing felt (a recorder) and the guide unseen.
   final Feel? feel;
 
+  /// Where the workout in progress is kept between runs; null keeps it in memory only.
+  final WorkoutSaver? session;
+
+  /// The workout in progress as the last run left it (JSON), or null when there was none: the
+  /// Library opens with it in its mini player.
+  final String? inProgress;
+
+  /// The time now in ms, for a workout's sets and rests; null for the wall clock (the test's
+  /// time while a scene check or reel runs).
+  final int Function()? now;
+
   const PlayliftApp({
     super.key,
     this.clock,
@@ -74,6 +88,9 @@ class PlayliftApp extends StatefulWidget {
     this.growth,
     this.history,
     this.feel,
+    this.session,
+    this.inProgress,
+    this.now,
   });
 
   @override
@@ -92,6 +109,55 @@ class _PlayliftAppState extends State<PlayliftApp> {
   late final HistoryStore _history = widget.history ?? HistoryStore();
   late final Feel _feel = widget.feel ?? Feel(guided: true);
 
+  /// The time a workout's sets and rests are kept on.
+  late final int Function() _now =
+      widget.now ??
+      switch (widget.clock) {
+        final clock? => () => clock.now().round(),
+        null => _wallNow,
+      };
+
+  static int _wallNow() =>
+      (FrameClock.debugNowOverride?.call() ??
+              DateTime.now().millisecondsSinceEpoch.toDouble())
+          .round();
+
+  /// The workout in progress, which outlives Now playing; picked up from the last run if one was
+  /// left going.
+  late final Playing _playing = Playing(
+    saver: widget.session,
+    make: (workout) => PlayerController(
+      workout: workout,
+      now: _now,
+      growth: _growth,
+      history: _history,
+      store: _store,
+      feel: _feel,
+    ),
+    resumed: switch (widget.inProgress) {
+      final json? when json.isNotEmpty => _resume(json),
+      _ => null,
+    },
+  );
+
+  PlayerController? _resume(String json) {
+    try {
+      return PlayerController.fromJson(
+        jsonDecode(json),
+        now: _now,
+        growth: _growth,
+        history: _history,
+        store: _store,
+        feel: _feel,
+      );
+    } on FormatException catch (error) {
+      debugPrint(
+        'Playlift: the workout in progress could not be read ($error)',
+      );
+      return null;
+    }
+  }
+
   /// The trip between the Library and Now playing; made with the first build, where the phone's
   /// reduced motion setting can be read.
   TripStage? _trip;
@@ -105,6 +171,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
 
   @override
   void dispose() {
+    _playing.dispose();
     _trip?.dispose();
     super.dispose();
   }
@@ -121,6 +188,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
       ChangeNotifierProvider<WorkoutStore>.value(value: _store),
       ChangeNotifierProvider<HistoryStore>.value(value: _history),
       ChangeNotifierProvider<Feel>.value(value: _feel),
+      ChangeNotifierProvider<Playing>.value(value: _playing),
     ],
     child: Builder(
       builder: (context) {
@@ -144,7 +212,10 @@ class _PlayliftAppState extends State<PlayliftApp> {
           onGenerateInitialRoutes: (_) => [
             _libraryRoute(),
             if (widget.open case final id?)
-              _playRoute(context, _store.workout(id)),
+              _playRoute(
+                context,
+                _playing.start(_store.workout(id), quiet: true),
+              ),
           ],
         );
       },
@@ -177,19 +248,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
             // The front cover's tap opens its workout: its cover flies onto the plate. Played to
             // the end, it comes back as the newest album, at the start of the shelf.
             final library = context.read<LibraryController>();
-            library.onOpen = (workout) {
-              final route = _playRoute(context, workout);
-              // A workout played to its end is kept in the history.
-              final before = _history.sessions.length;
-              route.trip.begin(route.cover, workout);
-              Navigator.of(context).push(route).then((_) {
-                final after = route.trip.reduced ? 0.0 : tripCloseMs;
-                // A finished session slides onto Recently played as its cover lands.
-                _history.reveal(after: after);
-                if (_history.sessions.length == before) return;
-                library.newest(workout.id, after: after);
-              });
-            };
+            library.onOpen = (workout) => _open(context, library, workout);
             // The blank cover at the end makes a new workout, and a held cover's Edit changes one:
             // either way the cover flies into the editor.
             library.onCreate = () {
@@ -221,6 +280,96 @@ class _PlayliftAppState extends State<PlayliftApp> {
       );
     },
   );
+
+  /// Opens [workout] on Now playing. With another workout in progress it asks first: resume that
+  /// one, or end it (keeping what it logged) and start this one. The workout in progress opens
+  /// where it is.
+  Future<void> _open(
+    BuildContext context,
+    LibraryController library,
+    Workout workout,
+  ) async {
+    final live = _playing.live;
+    final PlayerController player;
+    if (live == null) {
+      player = _playing.start(workout);
+    } else if (live.session.workout.id == workout.id) {
+      library.bringToFront(workout.id);
+      player = live;
+    } else {
+      final choice = await _askInProgress(
+        context,
+        live.session.workout,
+        workout,
+      );
+      if (choice == null || !context.mounted) return;
+      if (choice) {
+        library.bringToFront(live.session.workout.id);
+        player = live;
+      } else {
+        live.endQuietly();
+        _history.reveal();
+        _playing.end();
+        player = _playing.start(workout);
+      }
+    }
+    final route = _playRoute(context, player);
+    // A workout played to its end is kept in the history.
+    final before = _history.sessions.length;
+    route.trip.begin(route.cover, route.workout);
+    await Navigator.of(context).push(route);
+    final after = route.trip.reduced ? 0.0 : tripCloseMs;
+    // A finished session slides onto Recently played as its cover lands.
+    _history.reveal(after: after);
+    if (_history.sessions.length == before) return;
+    library.newest(route.workout.id, after: after);
+  }
+
+  /// Asks what to do about [playing], in progress, as [next] is opened: true resumes it, false
+  /// ends it and starts [next], null leaves both as they are.
+  Future<bool?> _askInProgress(
+    BuildContext context,
+    Workout playing,
+    Workout next,
+  ) {
+    final look = context.read<LookChoice>().look;
+    final strong = look.body.copyWith(
+      color: look.accentMark,
+      fontWeight: FontWeight.w800,
+    );
+    return showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: look.surface,
+        title: Text(
+          '${playing.title} is in progress',
+          style: look.display.copyWith(color: look.ink, fontSize: 24),
+        ),
+        content: Text(
+          'Resume it, or end it and start ${next.title}. '
+          'Sets you have logged are kept.',
+          style: look.body.copyWith(color: look.dim),
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey<String>('cancel start'),
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text('Cancel', style: look.body.copyWith(color: look.dim)),
+          ),
+          TextButton(
+            key: const ValueKey<String>('end and start'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text('End it, start ${next.title}', style: strong),
+          ),
+          TextButton(
+            key: const ValueKey<String>('resume workout'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text('Resume ${playing.title}', style: strong),
+          ),
+        ],
+      ),
+    );
+  }
 
   /// The editor's route for [draft], flying from the drum's [cover]. On saving, a new workout
   /// flies home as its own new cover at the start of the drum, and Moko (when on) cheers once it
@@ -272,39 +421,49 @@ class _PlayliftAppState extends State<PlayliftApp> {
     return route;
   }
 
-  PlayRoute _playRoute(BuildContext context, Workout workout) => PlayRoute(
-    workout: workout,
-    cover: _store.coverOf(workout.id),
-    trip: _tripFor(context),
-    builder: (context) {
-      final calm = reduced ?? reducedMotion(context);
-      return MultiProvider(
-        providers: [
-          Provider<PlayerStage>(
-            create: (_) => PlayerStage(
-              clock: clock,
-              reduced: calm,
-              cards: workout.exercises.length,
-              moko: widget.moko,
+  /// Now playing's route for [player], the workout in progress. The page's motion stage comes and
+  /// goes with the page; the workout runs on without it.
+  PlayRoute _playRoute(BuildContext context, PlayerController player) {
+    final workout = player.session.workout;
+    final route = PlayRoute(
+      workout: workout,
+      cover: _store.coverOf(workout.id),
+      trip: _tripFor(context),
+      builder: (context) {
+        final calm = reduced ?? reducedMotion(context);
+        return MultiProvider(
+          providers: [
+            Provider<PlayerStage>(
+              create: (_) {
+                final stage = PlayerStage(
+                  clock: clock,
+                  reduced: calm,
+                  cards: workout.exercises.length,
+                  moko: widget.moko,
+                );
+                player.attach(stage);
+                return stage;
+              },
+              dispose: (_, stage) {
+                player.detach(stage);
+                stage.dispose();
+              },
             ),
-            dispose: (_, stage) => stage.dispose(),
-          ),
-          Provider<MotionStage>(create: (c) => c.read<PlayerStage>()),
-          ChangeNotifierProvider<PlayerController>(
-            create: (context) => PlayerController(
-              stage: context.read<PlayerStage>(),
-              workout: workout,
-              growth: _growth,
-              history: _history,
-              store: _store,
-              feel: _feel,
-            ),
-          ),
-        ],
-        child: const _Bars(child: NowPlayingScreen()),
-      );
-    },
-  );
+            Provider<MotionStage>(create: (c) => c.read<PlayerStage>()),
+            ChangeNotifierProvider<PlayerController>.value(value: player),
+          ],
+          child: const _Bars(child: NowPlayingScreen()),
+        );
+      },
+    );
+    // Done and back: there is no workout in progress now. Back mid-workout leaves it going.
+    route.popped.then((_) {
+      if (player.finished && identical(_playing.current, player)) {
+        _playing.end();
+      }
+    });
+    return route;
+  }
 }
 
 /// The status bar and navigation bar in the look's colours, around a screen.

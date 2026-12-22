@@ -7,10 +7,12 @@ import 'package:provider/provider.dart';
 import '../look/look.dart';
 import '../motion/library_stage.dart';
 import '../state/library_controller.dart';
+import '../state/playing.dart';
 import '../features/moko/moko_feature.dart';
 import '../features/moko/ui/moko_library_stage.dart';
 import 'parts/accent_button.dart';
 import 'parts/cover_flow.dart';
+import 'parts/mini_player.dart';
 import 'parts/recent_shelf.dart';
 import '../motion/motion_stage.dart';
 import 'parts/title_bar.dart';
@@ -24,13 +26,14 @@ class LibraryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = Look.of(context);
+    final stage = context.read<LibraryStage>();
     return Material(
       color: look.page,
       child: Stack(
         children: [
           // Steps back while a past session's details are up.
           Moved(
-            node: context.read<LibraryStage>().node('recent behind'),
+            node: stage.node('recent behind'),
             child: SafeArea(
               child: Column(
                 children: [
@@ -40,15 +43,23 @@ class LibraryScreen extends StatelessWidget {
                   Expanded(
                     child: Stack(
                       children: [
+                        // As tall as it is with the mini player up, whether it is or not: the
+                        // covers keep one size, and their pictures, and lifted they stop short
+                        // of the top bar.
                         Positioned.fill(
-                          child: LayoutBuilder(
-                            builder: (context, box) => CoverFlow(
-                              size: math.min(
-                                math.min(
-                                  box.maxWidth * 0.6,
-                                  box.maxHeight * 0.82,
+                          top: miniRoom / 2,
+                          bottom: miniRoom / 2,
+                          child: Moved(
+                            node: stage.node('mini lift covers'),
+                            child: LayoutBuilder(
+                              builder: (context, box) => CoverFlow(
+                                size: math.min(
+                                  math.min(
+                                    box.maxWidth * 0.6,
+                                    box.maxHeight * 0.82,
+                                  ),
+                                  250,
                                 ),
-                                250,
                               ),
                             ),
                           ),
@@ -60,11 +71,31 @@ class LibraryScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const _FrontTitle(),
-                  const SizedBox(height: 18),
-                  const RecentShelf(),
-                  const SizedBox(height: 18),
+                  // Shifts up to make room for the mini player, rather than being laid out again.
+                  Moved(
+                    node: stage.node('mini lift'),
+                    child: const Column(
+                      children: [
+                        _FrontTitle(),
+                        SizedBox(height: 18),
+                        RecentShelf(),
+                        SizedBox(height: 18),
+                      ],
+                    ),
+                  ),
                 ],
+              ),
+            ),
+          ),
+          // The workout in progress, when there is one; it steps back with the page.
+          Positioned.fill(
+            child: Moved.mirror(
+              node: stage.node('recent behind'),
+              child: const SafeArea(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: MiniPlayer(),
+                ),
               ),
             ),
           ),
@@ -111,6 +142,10 @@ class _EditButtonState extends State<_EditButton> {
     final library = context.watch<LibraryController>();
     final shown = library.holding;
     if (!shown) _asking = false;
+    // The workout in progress can't be deleted until it ends.
+    final playing =
+        library.held != null &&
+        context.watch<Playing>().live?.session.workout.id == library.held!.id;
     final style = look.body.copyWith(fontWeight: FontWeight.w800);
     // The buttons rise and fade on their own node, as the stage moves it.
     return Moved(
@@ -135,14 +170,16 @@ class _EditButtonState extends State<_EditButton> {
                 key: ValueKey<String>(
                   _asking ? 'confirm delete' : 'delete workout',
                 ),
-                onPressed: () {
-                  if (_asking) {
-                    _asking = false;
-                    library.delete();
-                  } else {
-                    setState(() => _asking = true);
-                  }
-                },
+                onPressed: playing
+                    ? null
+                    : () {
+                        if (_asking) {
+                          _asking = false;
+                          library.delete();
+                        } else {
+                          setState(() => _asking = true);
+                        }
+                      },
                 style: TextButton.styleFrom(
                   backgroundColor: _asking ? look.ink : look.surface,
                   foregroundColor: _asking ? look.page : look.ink,
@@ -151,7 +188,13 @@ class _EditButtonState extends State<_EditButton> {
                 ),
                 icon: const Icon(Icons.delete_outline, size: 16),
                 label: Text(
-                  look.loud(_asking ? 'Delete it?' : 'Delete'),
+                  look.loud(
+                    playing
+                        ? 'Playing now'
+                        : _asking
+                        ? 'Delete it?'
+                        : 'Delete',
+                  ),
                   style: style.copyWith(color: _asking ? look.page : look.ink),
                 ),
               ),

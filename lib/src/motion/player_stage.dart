@@ -36,6 +36,7 @@ final class PlayerStage implements MotionStage {
 
   late final MotionInputs _plate;
   late final MokoInputs _moko;
+
   /// The queue sheet's rows and what is behind it.
   late final QueueMotion<GerakNode> queue;
   late final MotionInputs _done;
@@ -238,6 +239,9 @@ final class PlayerStage implements MotionStage {
     }
     _startRest(ms, from: gone);
   }
+
+  /// A rest of [ms] in all that has run [from] ms already: a page opened during a rest.
+  void restFrom(double ms, double from) => _startRest(ms, from: from);
 
   void _startRest(double ms, {double from = 0}) {
     _rest?.dispose();

@@ -441,7 +441,7 @@ class _BigButton extends StatelessWidget {
               if (d.distance < 12) return;
               var gone = math.atan2(d.dx, -d.dy) / (2 * math.pi);
               if (gone < 0) gone += 1;
-              stage.skipRest(1 - gone);
+              context.read<PlayerController>().skipRest(1 - gone);
             },
       child: ring,
     );
