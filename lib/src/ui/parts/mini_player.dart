@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../domain/session.dart';
 import '../../look/look.dart';
+import '../../motion/library_stage.dart';
 import '../../state/library_controller.dart';
 import '../../state/player_controller.dart';
 import '../../state/playing.dart';
@@ -16,27 +18,71 @@ import 'rolling_number.dart';
 /// 0:42", "Rest 0:18" or "Ready"). Its button is Play or Done, as on Now playing; the workout's
 /// very last Done opens Now playing instead, so Done plays there. A tap anywhere else opens Now
 /// playing. Nothing shows while no workout is in progress.
-class MiniPlayer extends StatelessWidget {
+///
+/// The Library makes room for it by shifting ([LibraryStage.mini]), never by laying out again, and
+/// does so unseen while Now playing covers it: the flight home finds it in place.
+class MiniPlayer extends StatefulWidget {
   const MiniPlayer({super.key});
+
+  @override
+  State<MiniPlayer> createState() => _MiniPlayerState();
+}
+
+class _MiniPlayerState extends State<MiniPlayer> {
+  late final LibraryStage _stage = context.read<LibraryStage>();
+
+  /// How far a page over the Library covers it.
+  Animation<double>? _over;
+
+  /// Whether the bar is up, or null before the Library is first shown.
+  bool? _up;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final over = ModalRoute.of(context)?.secondaryAnimation;
+    if (over != _over) {
+      _over?.removeStatusListener(_covered);
+      _over = over?..addStatusListener(_covered);
+    }
+    context.watch<Playing>();
+    _update();
+  }
+
+  @override
+  void dispose() {
+    _over?.removeStatusListener(_covered);
+    super.dispose();
+  }
+
+  void _covered(AnimationStatus status) {
+    if (status.isCompleted) _update();
+  }
+
+  /// Brings the bar up, or takes it away: at once while the Library is covered (or first shown),
+  /// moving while it is on top. While a page opens or closes over it, it waits.
+  void _update() {
+    final up = context.read<Playing>().live != null;
+    if (up == _up) return;
+    final unseen = _up == null || (_over?.isCompleted ?? false);
+    if (!unseen && !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    _up = up;
+    _stage.mini(up, now: unseen);
+  }
 
   @override
   Widget build(BuildContext context) {
     final player = context.watch<Playing>().live;
-    // Only while the Library is on top: it stays away while Now playing opens over it, and grows
-    // in (the shelf above gliding up) as Now playing goes back.
-    final shown = player != null && (ModalRoute.of(context)?.isCurrent ?? true);
-    return ClipRect(
-      child: AnimatedSize(
-        duration: const Duration(milliseconds: 320),
-        curve: Curves.easeOutCubic,
-        alignment: Alignment.topCenter,
-        child: shown
-            ? ListenableBuilder(
-                listenable: player,
-                builder: (context, _) => _Bar(player: player),
-              )
-            : const SizedBox(width: double.infinity),
-      ),
+    return Moved(
+      node: _stage.node('mini bar'),
+      // Its clock ticks on a layer of its own, so a second going by repaints only the bar.
+      repaintBoundary: true,
+      child: player == null
+          ? const SizedBox(width: double.infinity)
+          : ListenableBuilder(
+              listenable: player,
+              builder: (context, _) => _Bar(player: player),
+            ),
     );
   }
 }
@@ -137,7 +183,8 @@ class _BarState extends State<_Bar> {
         behavior: HitTestBehavior.opaque,
         onTap: _open,
         child: Container(
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          height: miniBarHeight,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, miniBarGap),
           padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
           decoration: BoxDecoration(
             color: look.surface,
@@ -148,28 +195,34 @@ class _BarState extends State<_Bar> {
               _Disc(color: Color(session.workout.cover), look: look),
               const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      look.loud('${session.workout.title} · ${exercise.name}'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: look.body.copyWith(
-                        color: look.ink,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                // The room the Library makes is fixed, so the text only grows as far as it fits.
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.25,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        look.loud(
+                          '${session.workout.title} · ${exercise.name}',
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: look.body.copyWith(
+                          color: look.ink,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      look.loud(status),
-                      key: const ValueKey<String>('mini status'),
-                      maxLines: 1,
-                      style: look.note,
-                    ),
-                  ],
+                      const SizedBox(height: 2),
+                      Text(
+                        look.loud(status),
+                        key: const ValueKey<String>('mini status'),
+                        maxLines: 1,
+                        style: look.note,
+                      ),
+                    ],
+                  ),
                 ),
               ),
               SizedBox.square(

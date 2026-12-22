@@ -53,6 +53,8 @@ final class LibraryStage implements MotionStage {
     _recent = recentWith(scene, cards: shelfSessions, calm: reduced);
     // The Library stands still under no sheet from the start.
     _recentBehind;
+    // The mini player's room rests at none from the start.
+    _mini;
     // On the Library Moko stands breathing, bar down, watching the covers go by.
     _moko.rest();
     engine
@@ -70,6 +72,29 @@ final class LibraryStage implements MotionStage {
           time: engine.smooth(_undo, stiffness: 260, damping: 24),
         );
   }
+
+  late final _mini = _miniShift();
+
+  /// How far the Library has made room for the mini player, 0 none and 1 all of it. The bar and
+  /// what stands above it only shift: nothing is laid out again, so no cover's picture is taken
+  /// again while a cover flies.
+  Value _miniShift() {
+    final shown = engine.value(0);
+    final time = engine.smooth(shown, stiffness: 260, damping: 28);
+    for (final (name, pose) in [
+      ('mini bar', (double t) => miniBarShown(t, calm: reduced)),
+      ('mini lift', (double t) => {'y': -miniRoom * t}),
+      ('mini lift covers', (double t) => {'y': -miniRoom / 2 * t}),
+    ]) {
+      engine.element(node(name), pose(0)).run(onValue, pose, time: time);
+    }
+    return shown;
+  }
+
+  /// The mini player comes up along the bottom, or goes, what stands above it making room; with
+  /// [now], at once: only while the Library isn't seen. Reduced motion always cuts.
+  void mini(bool shown, {bool now = false}) =>
+      _mini.set(shown ? 1 : 0, jump: now || reduced);
 
   late final _edit = engine.value(0);
   late final _undo = engine.value(0);
@@ -156,6 +181,18 @@ final class LibraryStage implements MotionStage {
     if (_ownClock) clock.stop();
   }
 }
+
+/// The mini player's height, and the room it takes at the Library's bottom with the gap under it,
+/// in px.
+const miniBarHeight = 64.0;
+const miniBarGap = 12.0;
+const miniRoom = miniBarHeight + miniBarGap;
+
+/// The mini player, risen by [t] (0 below, out of sight; 1 in place).
+Pose miniBarShown(double t, {bool calm = false}) => {
+  'y': calm ? 0 : miniRoom * (1 - t),
+  'opacity': t.clamp(0, 1),
+};
 
 /// The bar that brings a deleted workout back, risen by [t] (0 below, out of sight; 1 in place).
 Pose undoBarShown(double t, {bool calm = false}) => {

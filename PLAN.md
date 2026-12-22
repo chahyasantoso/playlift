@@ -586,7 +586,9 @@ each shown before the next.
   Library, as a music app's does: a small plate in the workout's colour, the workout and exercise,
   and "Set 2 of 3", "Rest 0:18" or "Ready". Its button is Play or Done, as on Now playing; on the
   workout's very last set it opens Now playing instead, so Done plays there. Tapping the bar
-  opens Now playing. The Recently played shelf moves up to make room.
+  opens Now playing. The covers and the Recently played shelf shift up to make room. They only
+  shift, and never while a page opens or closes over the Library: laying the room out again redrew
+  every cover on each frame, and opening or editing an album stuttered on the phone (Dec 22).
 - **Starting another workout asks once.** Tapping another workout's front cover while one is in
   progress asks: "Arm day is in progress" with **Resume Arm day**, **End it and start Leg day** and
   **Cancel**. Ending it this way keeps what was logged in Recently played (no Done screen), and the

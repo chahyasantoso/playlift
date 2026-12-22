@@ -26,13 +26,14 @@ class LibraryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = Look.of(context);
+    final stage = context.read<LibraryStage>();
     return Material(
       color: look.page,
       child: Stack(
         children: [
           // Steps back while a past session's details are up.
           Moved(
-            node: context.read<LibraryStage>().node('recent behind'),
+            node: stage.node('recent behind'),
             child: SafeArea(
               child: Column(
                 children: [
@@ -42,15 +43,23 @@ class LibraryScreen extends StatelessWidget {
                   Expanded(
                     child: Stack(
                       children: [
+                        // As tall as it is with the mini player up, whether it is or not: the
+                        // covers keep one size, and their pictures, and lifted they stop short
+                        // of the top bar.
                         Positioned.fill(
-                          child: LayoutBuilder(
-                            builder: (context, box) => CoverFlow(
-                              size: math.min(
-                                math.min(
-                                  box.maxWidth * 0.6,
-                                  box.maxHeight * 0.82,
+                          top: miniRoom / 2,
+                          bottom: miniRoom / 2,
+                          child: Moved(
+                            node: stage.node('mini lift covers'),
+                            child: LayoutBuilder(
+                              builder: (context, box) => CoverFlow(
+                                size: math.min(
+                                  math.min(
+                                    box.maxWidth * 0.6,
+                                    box.maxHeight * 0.82,
+                                  ),
+                                  250,
                                 ),
-                                250,
                               ),
                             ),
                           ),
@@ -62,13 +71,31 @@ class LibraryScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const _FrontTitle(),
-                  const SizedBox(height: 18),
-                  const RecentShelf(),
-                  const SizedBox(height: 18),
-                  // The workout in progress, when there is one.
-                  const MiniPlayer(),
+                  // Shifts up to make room for the mini player, rather than being laid out again.
+                  Moved(
+                    node: stage.node('mini lift'),
+                    child: const Column(
+                      children: [
+                        _FrontTitle(),
+                        SizedBox(height: 18),
+                        RecentShelf(),
+                        SizedBox(height: 18),
+                      ],
+                    ),
+                  ),
                 ],
+              ),
+            ),
+          ),
+          // The workout in progress, when there is one; it steps back with the page.
+          Positioned.fill(
+            child: Moved.mirror(
+              node: stage.node('recent behind'),
+              child: const SafeArea(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: MiniPlayer(),
+                ),
               ),
             ),
           ),
