@@ -70,7 +70,6 @@ class _RollingNumberState extends State<RollingNumber> {
     '$_shown',
     engine: _stage.engine,
     style: widget.style,
-    reduced: _stage.reduced,
     minDigits: widget.digits,
     pad: widget.pad,
   );

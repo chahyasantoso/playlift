@@ -452,7 +452,6 @@ class _Header extends StatelessWidget {
                     text: draft.title,
                     onChanged: editor.name,
                     engine: stage.engine,
-                    reduced: stage.reduced,
                     letterName: 'name letter',
                     fieldKey: const ValueKey<String>('workout name'),
                     maxLength: 18,

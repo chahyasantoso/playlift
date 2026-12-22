@@ -62,7 +62,7 @@ const undoAt = 420.0;
 /// filling from `from` to `to`, in levels (0.7 to 1.02 crosses into the next level), with
 /// `evolve` 1 Moko evolving into its next form, and with `undo` 1 Undo over the stats, which
 /// `undo gone` fades out. `hide` takes it all back: the panel sinks and the controls return.
-MotionInputs doneWith<N>(MotionScene<N> scene, {bool calm = false}) {
+MotionInputs doneWith<N>(MotionScene<N> scene) {
   final engine = scene.engine;
   final parts = engine.element(scene.node('play parts'), const {
     'y': 0,
@@ -106,7 +106,7 @@ MotionInputs doneWith<N>(MotionScene<N> scene, {bool calm = false}) {
 
   return {
     'hide': () {
-      final ms = calm ? calmMs : doneOutMs;
+      final ms = scene.calm ? calmMs : doneOutMs;
       void go(GerakElement<N> element, Pose to) =>
           element.run(_fade, (to: {...to}, at: 0.0, ms: ms));
       go(parts, const {'y': 0, 'opacity': 1});
@@ -125,21 +125,21 @@ MotionInputs doneWith<N>(MotionScene<N> scene, {bool calm = false}) {
     'undo gone': () => undo.run(_fade, (
       to: const <String, double>{'opacity': 0},
       at: 0.0,
-      ms: calm ? calmMs : doneOutMs,
+      ms: scene.calm ? calmMs : doneOutMs,
     )),
     'show': (num from, num to, [num evolves = 0, num best = 0, num undoes = 0]) {
       if (undoes > 0) {
-        undo.run(calm ? _fade : _rise, (
+        undo.run(scene.calm ? _fade : _rise, (
           to: const <String, double>{'y': 0, 'opacity': 1},
-          at: calm ? 0.0 : undoAt,
-          ms: calm ? calmMs : statMs,
+          at: scene.calm ? 0.0 : undoAt,
+          ms: scene.calm ? calmMs : statMs,
         ));
       }
       final start = from.toDouble();
       final end = to.toDouble();
       final evolving = evolves > 0;
       final beaten = best > 0;
-      if (calm) {
+      if (scene.calm) {
         if (evolving) {
           evolve.run(_fade, (
             to: const <String, double>{'form': 1, 'turn': 1},
@@ -232,7 +232,7 @@ MotionInputs doneWith<N>(MotionScene<N> scene, {bool calm = false}) {
       if (up) {
         badge.run(
           kick,
-          const KickParams(speed: {'scale': 9}, stiffness: 420, damping: 11),
+          KickParams(speed: const {'scale': 9}, spring: _popSpring),
           lane: 'pop',
           at: engine.time().current + levelAt,
         );
@@ -270,6 +270,9 @@ MotionInputs doneWith<N>(MotionScene<N> scene, {bool calm = false}) {
     },
   };
 }
+
+/// The badge's pop on a new level: quick, with plenty of ring.
+final _popSpring = SpringOptions.feel(ms: 305, bounce: 0.73);
 
 const _glowRest = <String, double>{'opacity': 0, 'scale': 0.6};
 

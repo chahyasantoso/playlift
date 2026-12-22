@@ -270,7 +270,6 @@ class _Nudge extends StatelessWidget {
       value: enabled ? 1 : 0.35,
       lerp: (a, b, t) => a + (b - a) * t,
       ms: faceMs.toDouble(),
-      reduced: stage.reduced,
       name: 'nudge $by',
       builder: (context, opacity, child) =>
           Opacity(opacity: opacity, child: child),
@@ -430,7 +429,6 @@ class _BigButton extends StatelessWidget {
                 value: resting || finished ? look.surface : look.accent,
                 ms: faceMs.toDouble(),
                 ease: Eases.cubicOut,
-                reduced: stage.reduced,
                 name: 'done fill',
                 builder: (context, fill, child) => Container(
                   width: doneButtonSize,
@@ -445,7 +443,6 @@ class _BigButton extends StatelessWidget {
                   ease: Eases.cubicOut,
                   enter: const {'opacity': 0, 'scale': 0.6},
                   out: const {'opacity': 0, 'scale': 0.6},
-                  reduced: stage.reduced,
                   name: 'done face',
                   child: KeyedSubtree(
                     key: ValueKey<Object>((phase, gettingReady)),

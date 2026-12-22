@@ -168,8 +168,8 @@ dependency_overrides:
   widget first, with gerak moving what is inside and behind it.
 
 - What Playlift needs from gerak-flutter (bugs, gaps, workarounds kept here) is tracked in
-  `docs/gerak-feedback.md`. Entries 1 to 19 are Done; 20 and 21, about its frame-cost check, are
-  open. Add to it whenever gerak gets in the way, and drop the
+  `docs/gerak-feedback.md`. Entries 1 to 19 are Done. Open: 20 and 21, about its frame-cost
+  check, and 22 and 23, about reduced motion (22 is why rows move through `parts/glide.dart`). Add to it whenever gerak gets in the way, and drop the
   workaround when a fix lands.
 
 - gerak-flutter is a git dependency pinned to `f7c67e5` (Dec 23), gerak-flutter main after

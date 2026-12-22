@@ -49,7 +49,8 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
   /// Taking every picture again as the front changes costs a dropped frame in every swipe.
   final Map<Workout, Widget> _faces = {};
   late Widget _blank = _blankOf(widget.size);
-  late BentMesh _mesh = _meshOf(widget.size);
+  late BentMesh _mesh;
+  bool? _calm;
   final _layerKey = GlobalKey(debugLabel: 'cover flow layer');
   double _pressDx = 0;
 
@@ -59,9 +60,9 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
   BentMesh _meshOf(double size) => BentMesh(
     Size(size + 2 * _bleed, size + 2 * _bleed),
     // Calm, the covers stand flat: a drum so wide it does not bend them.
-    radius: _stage.reduced ? 1e6 : drumRadius,
-    columns: _stage.reduced ? 1 : 18,
-    rows: _stage.reduced ? 1 : 4,
+    radius: _calm! ? 1e6 : drumRadius,
+    columns: _calm! ? 1 : 18,
+    rows: _calm! ? 1 : 4,
   );
 
   @override
@@ -74,6 +75,15 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
         image.addListener(() => FlightLog.mark('cover $i pictured'));
       }
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final calm = context.watch<MotionPolicy>().isReduced;
+    if (calm == _calm) return;
+    _calm = calm;
+    _mesh = _meshOf(widget.size);
   }
 
   @override

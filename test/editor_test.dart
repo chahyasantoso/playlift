@@ -51,8 +51,7 @@ void main() {
       allowOverlap: overlap,
       sheet: sheetPath('editor_calm'),
     );
-    expect(report.errors, isEmpty, reason: '$report');
-    expect(report.clean, isTrue, reason: '$report');
+    expectCalm(report);
   });
 
   for (final (look, calm) in [

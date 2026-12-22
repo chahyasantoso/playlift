@@ -231,6 +231,18 @@ const runsOn = {
   'rest ring',
 };
 
+/// Checks a walk with reduced motion: clean, but for a sheet's rows, which take their new places in
+/// one step when the list changes, as nothing glides.
+void expectCalm(SceneReport report) {
+  expect(report.errors, isEmpty, reason: '$report');
+  expect(report.findings, isEmpty, reason: '$report');
+  expect(
+    report.jumps,
+    everyElement(anyOf(startsWith('add row'), startsWith('queue row'))),
+    reason: '$report',
+  );
+}
+
 /// Gives a throwaway folder for a reel that was not asked for, and the paths to write to.
 ({String out, String? mp4, String? sheet, Directory? temp}) reelPaths(
   String name,

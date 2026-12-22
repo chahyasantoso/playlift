@@ -300,7 +300,6 @@ class _FrontTitle extends StatelessWidget {
             child: SwapText(
               look.loud(title),
               engine: context.read<MotionStage>().engine,
-              reduced: context.read<MotionStage>().reduced,
               name: 'title letter',
               style: look.display.copyWith(fontSize: 42, color: look.ink),
             ),

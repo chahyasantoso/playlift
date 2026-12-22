@@ -1,7 +1,7 @@
-import 'package:gerak/moves.dart' show SheetCascade;
 import 'package:gerak_flutter/gerak_flutter.dart';
 
 import 'motion_stage.dart';
+import 'moves.dart';
 import 'queue_motion.dart';
 
 /// The motion of a past session's details, for a stage whose screen opens them in their sheet:
@@ -14,12 +14,10 @@ mixin PastDetails implements MotionStage {
   late final Value recentShare = engine.value(0);
 
   // Built once: the page steps back as the sheet comes up, finger included.
-  late final GerakElement<GerakNode> _recentBehind =
-      engine.element(node('recent behind'), queueBehindPose(0))..run(
-        onValue,
-        (double t) => queueBehindPose(t, calm: reduced),
-        time: recentShare,
-      );
+  late final GerakElement<GerakNode> _recentBehind = engine.element(
+    node('recent behind'),
+    queueBehindPose(0),
+  )..run(posed, queueBehindPose, time: recentShare);
   late final SheetCascade<GerakNode> _recentRows = SheetCascade(
     engine,
     node,

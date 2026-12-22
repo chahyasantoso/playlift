@@ -15,6 +15,9 @@ import 'past_details.dart';
 import 'plate_motion.dart';
 import 'queue_motion.dart';
 
+/// The big button's spring as it is pressed: quick, with plenty of ring.
+final _pressSpring = SpringOptions.feel(ms: 255, bounce: 0.63);
+
 /// Now playing's motion: one engine for the plate, Moko, the Rep button, the queue and the title,
 /// and the rest ring on a timeline of its own. The screen reads its nodes by name ([node]); the
 /// controller hands it what each tap changed ([apply]).
@@ -24,15 +27,19 @@ final class PlayerStage with PastDetails implements MotionStage {
   /// Whether this stage made [clock], and so stops it when it goes.
   final bool _ownClock;
 
-  /// Whether the phone asks for reduced motion.
+  /// The policy the engine starts with; the page keeps it in step with the phone's setting.
+  final MotionPolicy _policy;
+
+  /// Whether motion is reduced: the engine's policy, now.
   @override
-  final bool reduced;
+  bool get reduced => engine.policy.isReduced;
 
   final WidgetWriter _widgets = WidgetWriter();
   @override
   late final Engine<GerakNode> engine = createEngine(
     clock: clock,
     writer: _widgets,
+    policy: _policy,
   );
   final Map<String, GerakNode> _nodes = {};
 
@@ -78,16 +85,16 @@ final class PlayerStage with PastDetails implements MotionStage {
 
   PlayerStage({
     FrameClock? clock,
-    required this.reduced,
+    this._policy = MotionPolicy.full,
     required int cards,
     this.moko = false,
   }) : _ownClock = clock == null,
        clock = clock ?? FrameClock() {
     final scene = motionScene<GerakNode>(engine, (name, _) => node(name));
-    _plate = plateWith(scene, calm: reduced);
+    _plate = plateWith(scene);
     _moko = moko ? mokoWith(scene, calm: reduced) : MokoInputs.asleep();
-    queue = QueueMotion(scene, rows: cards, calm: reduced);
-    _done = doneWith(scene, calm: reduced);
+    queue = QueueMotion(scene, rows: cards);
+    _done = doneWith(scene);
     _button = engine.element(node('done button'), const {'scale': 1})
       ..lane('press', mode: LaneMode.add, order: 1);
     _clock = engine.element(node('set time'), const {'ms': 0, 'opacity': 0});
@@ -96,16 +103,12 @@ final class PlayerStage with PastDetails implements MotionStage {
     engine
         .element(node('switch bar'), undoBarShown(0))
         .run(
-          onValue,
-          (double t) => undoBarShown(t, calm: reduced),
-          time: engine.smooth(_switched, stiffness: 260, damping: 24),
+          posed,
+          undoBarShown,
+          time: engine.smooth(_switched, spring: springs.spatial.normal),
         );
     // The plate and title under the finger, and "Later" at the side they move off.
-    final aside = engine.smooth(
-      _aside,
-      stiffness: reduced ? 420 : 520,
-      damping: reduced ? 42 : 30,
-    );
+    final aside = engine.smooth(_aside, spring: springs.spatial.fast);
     for (final (name, pose) in [
       ('later swipe', (double dx) => {'x': dx}),
       ('later left', (double dx) => {'opacity': _laterShown(dx)}),
@@ -144,7 +147,7 @@ final class PlayerStage with PastDetails implements MotionStage {
     if (reduced) return;
     _button.run(
       kick,
-      const KickParams(speed: {'scale': -4.2}, stiffness: 600, damping: 18),
+      KickParams(speed: const {'scale': -4.2}, spring: _pressSpring),
       lane: 'press',
     );
   }
@@ -472,11 +475,7 @@ final class PlayerStage with PastDetails implements MotionStage {
       engine.element(node('guide layer'), const {'opacity': 0})..run(
         onValue,
         (double t) => {'opacity': t.clamp(0.0, 1.0)},
-        time: engine.smooth(
-          _guideShown,
-          stiffness: reduced ? 420 : 200,
-          damping: reduced ? 42 : 26,
-        ),
+        time: engine.smooth(_guideShown, spring: springs.effects.slow),
       );
   bool _guideLifted = false;
 

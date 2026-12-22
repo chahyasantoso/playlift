@@ -30,12 +30,8 @@ MotionInputs recent<N>(MotionScene<N> scene) => recentWith(scene, cards: 4);
 /// - `enter(card, place, after)`: card [card] is put at [place], out of sight, and slides on
 ///   [after] ms from now.
 ///
-/// With [calm] (reduced motion) cards fade out and back in at their new place.
-MotionInputs recentWith<N>(
-  MotionScene<N> scene, {
-  required int cards,
-  bool calm = false,
-}) {
+/// With reduced motion (the engine's policy) cards fade out and back in at their new place.
+MotionInputs recentWith<N>(MotionScene<N> scene, {required int cards}) {
   final engine = scene.engine;
   final places = [
     for (var i = 0; i < cards; i++)
@@ -56,7 +52,7 @@ MotionInputs recentWith<N>(
     },
     'move': (num card, num place, num after) {
       final at = after.toDouble();
-      if (!calm) {
+      if (!scene.calm) {
         places[card.round()].run(_glide, (
           from: null,
           to: {'x': place * recentStep},
@@ -80,8 +76,8 @@ MotionInputs recentWith<N>(
       ins[card.round()].run(_glide, (
         from: _outPose,
         to: _inPose,
-        at: after.toDouble() + (calm ? 0 : 120),
-        ms: calm ? 160.0 : recentSlideMs,
+        at: after.toDouble() + (scene.calm ? 0 : 120),
+        ms: scene.calm ? 160.0 : recentSlideMs,
       ));
     },
   };

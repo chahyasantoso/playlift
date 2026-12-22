@@ -45,7 +45,7 @@ class NowPlayingScreen extends StatelessWidget {
     final finished = context.select<PlayerController, bool>(
       (player) => player.session.phase == Phase.finished,
     );
-    final calm = context.read<PlayerStage>().reduced;
+    final calm = context.watch<MotionPolicy>().isReduced;
     // Material gives the text its look's default style (and no debug underline).
     return Material(
       color: look.page,
@@ -504,7 +504,6 @@ class _Exercise extends StatelessWidget {
             child: SwapText(
               look.loud(finished ? 'Workout done' : exercise.name),
               engine: context.read<MotionStage>().engine,
-              reduced: context.read<MotionStage>().reduced,
               name: 'title letter',
               style: look.display.copyWith(fontSize: 40, color: look.ink),
             ),

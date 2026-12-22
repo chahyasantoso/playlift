@@ -22,8 +22,12 @@ final class LibraryStage with PastDetails implements MotionStage {
   /// Whether this stage made [clock], and so stops it when it goes.
   final bool _ownClock;
 
+  /// The policy the engine starts with; the page keeps it in step with the phone's setting.
+  final MotionPolicy _policy;
+
+  /// Whether motion is reduced: the engine's policy, now.
   @override
-  final bool reduced;
+  bool get reduced => engine.policy.isReduced;
 
   /// How many covers there are: one for every workout the library can hold (cover `i` is the
   /// workout made `i`th), then the blank cover ([blankCover]).
@@ -34,6 +38,7 @@ final class LibraryStage with PastDetails implements MotionStage {
   late final Engine<GerakNode> engine = createEngine(
     clock: clock,
     writer: _widgets,
+    policy: _policy,
   );
   final Map<String, GerakNode> _nodes = {};
 
@@ -44,13 +49,16 @@ final class LibraryStage with PastDetails implements MotionStage {
   /// Whether Moko is on (see `features/moko`); while it is off, Moko's inputs do nothing.
   final bool moko;
 
-  LibraryStage({FrameClock? clock, required this.reduced, this.moko = false})
-    : _ownClock = clock == null,
-      clock = clock ?? FrameClock() {
+  LibraryStage({
+    FrameClock? clock,
+    this._policy = MotionPolicy.full,
+    this.moko = false,
+  }) : _ownClock = clock == null,
+       clock = clock ?? FrameClock() {
     final scene = motionScene<GerakNode>(engine, (name, _) => node(name));
-    _shelf = shelfWith(scene, covers: covers, calm: reduced);
+    _shelf = shelfWith(scene, covers: covers);
     _moko = moko ? mokoWith(scene, calm: reduced) : MokoInputs.asleep();
-    _recent = recentWith(scene, cards: shelfSessions, calm: reduced);
+    _recent = recentWith(scene, cards: shelfSessions);
     // The Library stands still under no sheet from the start.
     standStill();
     // The mini player's room rests at none from the start.
@@ -62,14 +70,14 @@ final class LibraryStage with PastDetails implements MotionStage {
         .run(
           onValue,
           editShown,
-          time: engine.smooth(_edit, stiffness: 300, damping: 22),
+          time: engine.smooth(_edit, spring: springs.spatial.normal),
         );
     engine
         .element(node('undo bar'), undoBarShown(0))
         .run(
-          onValue,
-          (double t) => undoBarShown(t, calm: reduced),
-          time: engine.smooth(_undo, stiffness: 260, damping: 24),
+          posed,
+          undoBarShown,
+          time: engine.smooth(_undo, spring: springs.spatial.normal),
         );
   }
 
@@ -80,13 +88,16 @@ final class LibraryStage with PastDetails implements MotionStage {
   /// again while a cover flies.
   Value _miniShift() {
     final shown = engine.value(0);
-    final time = engine.smooth(shown, stiffness: 260, damping: 28);
+    final time = engine.smooth(shown, spring: springs.spatial.normal);
     for (final (name, pose) in [
-      ('mini bar', (double t) => miniBarShown(t, calm: reduced)),
-      ('mini lift', (double t) => {'y': -miniRoom * t}),
-      ('mini lift covers', (double t) => {'y': -miniRoom / 2 * t}),
+      ('mini bar', miniBarShown),
+      ('mini lift', (double t, {bool calm = false}) => {'y': -miniRoom * t}),
+      (
+        'mini lift covers',
+        (double t, {bool calm = false}) => {'y': -miniRoom / 2 * t},
+      ),
     ]) {
-      engine.element(node(name), pose(0)).run(onValue, pose, time: time);
+      engine.element(node(name), pose(0)).run(posed, pose, time: time);
     }
     return shown;
   }

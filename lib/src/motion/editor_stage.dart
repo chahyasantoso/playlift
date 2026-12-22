@@ -15,14 +15,19 @@ final class EditorStage implements MotionStage {
   final FrameClock clock;
   final bool _ownClock;
 
+  /// The policy the engine starts with; the page keeps it in step with the phone's setting.
+  final MotionPolicy _policy;
+
+  /// Whether motion is reduced: the engine's policy, now.
   @override
-  final bool reduced;
+  bool get reduced => engine.policy.isReduced;
 
   final WidgetWriter _widgets = WidgetWriter();
   @override
   late final Engine<GerakNode> engine = createEngine(
     clock: clock,
     writer: _widgets,
+    policy: _policy,
   );
   final Map<String, GerakNode> _nodes = {};
 
@@ -51,7 +56,7 @@ final class EditorStage implements MotionStage {
   late final _undo = engine.value(0);
   late final _ideas = engine.value(1);
 
-  EditorStage({FrameClock? clock, required this.reduced})
+  EditorStage({FrameClock? clock, this._policy = MotionPolicy.full})
     : _ownClock = clock == null,
       clock = clock ?? FrameClock() {
     engine
@@ -59,14 +64,14 @@ final class EditorStage implements MotionStage {
         .run(
           onValue,
           coverFlipped,
-          time: engine.smooth(_flips, stiffness: 120, damping: 14),
+          time: engine.smooth(_flips, spring: springs.spatial.slow),
         );
     engine
         .element(node('name ideas'), ideasShown(1))
         .run(
           onValue,
           ideasShown,
-          time: engine.smooth(_ideas, stiffness: 260, damping: 26),
+          time: engine.smooth(_ideas, spring: springs.effects.slow),
         );
     engine
         .element(node('own undo bar'), undoBarShown(0))
@@ -106,7 +111,6 @@ final class EditorStage implements MotionStage {
       node(name, label: 'row'),
       node('$name slide', label: 'row slide'),
       y: place * rowHeight,
-      calm: reduced,
       dropping: dropping,
     );
     _rows[id] = (name: name, values: values);
