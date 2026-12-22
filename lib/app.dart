@@ -294,6 +294,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
             // to its own place again.
             final library = context.read<LibraryController>();
             library.onOpen = (workout) => _open(context, library, workout);
+            library.onPass = () => _feel.cue(Cue.cover);
             // The blank cover at the end makes a new workout, and a held cover's Edit changes one:
             // either way the cover flies into the editor.
             library.onCreate = () {

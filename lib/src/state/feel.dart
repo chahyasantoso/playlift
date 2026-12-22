@@ -32,6 +32,9 @@ enum Cue {
 
   /// − or + changed the reps or the rest: a tick.
   nudge,
+
+  /// Another cover came to the Library's front as the drum turned: the lightest tick.
+  cover,
 }
 
 /// What actually buzzes and clicks: the phone, or a recorder in tests.
@@ -65,7 +68,7 @@ final class PhoneFeel implements FeelOut {
       case Cue.autoplay || Cue.restOver:
         HapticFeedback.mediumImpact();
         Timer(const Duration(milliseconds: 110), HapticFeedback.mediumImpact);
-      case Cue.nudge:
+      case Cue.nudge || Cue.cover:
         HapticFeedback.selectionClick();
     }
   }
@@ -233,7 +236,7 @@ class Feel extends ChangeNotifier {
         out.click(up: false);
       case Cue.countdown:
         out.tick();
-      case Cue.nudge || Cue.ready || Cue.restOver:
+      case Cue.nudge || Cue.ready || Cue.restOver || Cue.cover:
         break;
     }
   }

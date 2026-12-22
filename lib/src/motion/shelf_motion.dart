@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:gerak/gerak.dart';
+import 'package:gerak/moves.dart' show SpringOptions;
 import 'package:gerak/tools.dart' show MotionInputs, MotionScene;
 
 import 'moves.dart';
@@ -13,6 +14,24 @@ const drumReach = 2.6;
 
 /// How far apart the covers stand in a row with reduced motion, in px.
 const rowStep = 210.0;
+
+/// How far past its first or last cover the drum can be pulled at most, in places: it gives less
+/// the further it is pulled, like rubber.
+const drumGive = 1.0;
+
+/// How long a flick carries the drum: it comes to rest about where its speed would take it in this
+/// time, in seconds.
+const flickSeconds = 0.3;
+
+/// The spring that brings the drum to rest [distance] places away when it is let go at [speed]
+/// places a second. It slows all the way and never hurries first: the softest spring that has no
+/// need to speed up to get there, within bounds so a gentle release doesn't dawdle and one past the
+/// end is pulled back firmly.
+SpringOptions coastSpring(double distance, double speed) {
+  final onward = distance * speed > 0;
+  final pace = onward ? (2 * speed / distance).clamp(7.0, 14.0) : 14.0;
+  return SpringOptions(stiffness: pace * pace, damping: 2 * pace);
+}
 
 /// Where a cover stands at place [s]: 0 is the front, 1 the next one round to the right, -1 the
 /// one before it to the left. The covers stand on the outside of an upright drum, each facing out
@@ -69,9 +88,12 @@ double placeOfPose(Pose pose, {bool calm = false}) =>
 /// that isn't there yet makes it, and every one before it.
 ///
 /// The inputs:
-/// - `place(cover, s)`: cover [cover]'s place on the drum (see [coverPose]); it springs there.
-///   Turning the drum sets every cover's place; moving a held cover changes only the covers that
-///   swap, so they glide past each other.
+/// - `place(cover, s)`: cover [cover] springs to place `s` on the drum (see [coverPose]). Turning
+///   the drum does it for every cover; moving a held cover only for the covers that swap, so they
+///   glide past each other. `put(cover, s)` puts it there at once, unseen.
+/// - `pull(by)`: every cover moves by that many places at once, under the finger.
+/// - `fling(cover, s, speed)`: cover [cover], let go at `speed` places a second, coasts to rest at
+///   place `s` (see [coastSpring]).
 /// - `lift(cover, share)`: cover [cover] lifted off the drum to be moved, 1, or set back, 0.
 /// - `gone(cover, share)`: cover [cover] falls off the drum and fades, 1, or rises back, 0;
 ///   `gone now(cover, share)` sets it at once, unseen.
@@ -98,11 +120,7 @@ MotionInputs shelfWith<N>(MotionScene<N> scene, {required int covers}) {
       ..lane('lift', mode: LaneMode.add, order: 1)
       ..lane('lean', mode: LaneMode.add, order: 2)
       ..lane('gone', mode: LaneMode.add, order: 3)
-      ..run(
-        posed,
-        coverPose,
-        time: engine.smooth(places[i], spring: springs.spatial.slow),
-      )
+      ..run(posed, coverPose, time: places[i])
       ..run(
         posed,
         coverLifted,
@@ -133,9 +151,25 @@ MotionInputs shelfWith<N>(MotionScene<N> scene, {required int covers}) {
   if (covers > 0) made(covers - 1.0);
 
   return {
-    'place': (double cover, double s) => places[made(cover)].set(s),
+    'place': (double cover, double s) => places[made(cover)].flingTo(
+      snap: (_) => s,
+      spring: springs.spatial.slow,
+    ),
     // Puts a cover at its place at once, unseen: under the editor, as a new workout is saved.
     'put': (double cover, double s) => places[made(cover)].set(s, jump: true),
+    'pull': (double by) {
+      for (final place in places) {
+        place.set(place.current + by);
+      }
+    },
+    'fling': (double cover, double s, double speed) {
+      final place = places[made(cover)];
+      place.flingTo(
+        speed: speed,
+        snap: (_) => s,
+        spring: coastSpring(s - place.current, speed),
+      );
+    },
     'lift': (double cover, double share) => lifts[made(cover)].set(share),
     'gone': (double cover, double share) => gones[made(cover)].set(share),
     'gone now': (double cover, double share) =>

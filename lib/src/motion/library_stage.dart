@@ -121,8 +121,8 @@ final class LibraryStage with PastDetails implements MotionStage {
   GerakNode node(String name) =>
       _nodes.putIfAbsent(name, () => GerakNode(name: name));
 
-  /// The place each cover was last sent to, whether it is near or not.
-  final Map<int, double> _aims = {};
+  /// Where each cover stands on the shelf, in places from its start, whether it is near or not.
+  final Map<int, double> _spots = {};
 
   /// The covers that fell off the drum.
   final Set<int> _gone = {};
@@ -133,27 +133,6 @@ final class LibraryStage with PastDetails implements MotionStage {
   /// The nodes made so far that no cover has now, and how many were made.
   final List<int> _free = [];
   int _made = 0;
-
-  /// The covers put at a place this instant. gerak forgets a jump when a glide starts at the same
-  /// moment, so one of these sets off for its place ([_aims]) at the next frame.
-  final Set<int> _landing = {};
-  bool _disposed = false;
-
-  void _land(int cover, int slot, double s) {
-    if (_landing.isEmpty) clock.schedule(_setOff);
-    _landing.add(cover);
-    _shelf['put']!(slot.toDouble(), s);
-  }
-
-  void _setOff() {
-    if (_disposed) return;
-    for (final cover in _landing) {
-      if (_slots[cover] case final slot?) {
-        _shelf['place']!(slot.toDouble(), _aims[cover]!);
-      }
-    }
-    _landing.clear();
-  }
 
   /// The covers near the front, or passing it, nearest first: those that have a node.
   ValueListenable<List<int>> get near => _near;
@@ -178,45 +157,102 @@ final class LibraryStage with PastDetails implements MotionStage {
     if (_slots.remove(cover) case final slot?) _free.add(slot);
   }
 
-  /// Puts cover [cover] at place [s] on the drum, 0 at the front.
-  void place(int cover, double s) {
-    final from = _aims[cover] ?? s;
-    _aims[cover] = s;
-    if (_slots[cover] case final slot?) {
-      if (!_landing.contains(cover)) _shelf['place']!(slot.toDouble(), s);
-    } else if (!_far(from, s)) {
-      // It comes near, or passes the front: it sets off from where it was out of sight.
-      _land(cover, _take(cover), from);
-    }
+  /// Where the drum is turned, in places: the front's place, between places as it moves. The
+  /// covers move with it, each on its own value, so a moved cover can glide past the others.
+  late final _turn = engine.value(0);
+
+  /// The place the drum is on its way to, or where it stands under the finger.
+  double _front = 0;
+
+  /// Where the drum is turned now, in places.
+  double get turn => _turn.current;
+
+  /// Calls [passed] each time the drum's nearest place changes as it turns.
+  void Function() onPlace(void Function(int place) passed) {
+    int? last;
+    return engine.watch(_turn, (turn) {
+      final place = turn.round();
+      if (last != null && place != last) passed(place);
+      last = place;
+    });
   }
 
-  /// Puts cover [cover] at place [s] at once, with no glide: only where it is not seen.
-  void put(int cover, double s) {
-    _aims[cover] = s;
+  /// The drum turns to [place]: with [speed], let go at that many places a second, else at the
+  /// speed it has. With [now], at once. Its covers are then placed on their own ([place], [put]).
+  void turnTo(double place, {double? speed, bool now = false}) {
+    _front = place;
+    if (now) return _turn.set(place, jump: true);
+    _turn.flingTo(
+      speed: speed,
+      snap: (_) => place,
+      spring: speed == null
+          ? springs.spatial.slow
+          : coastSpring(place - turn, speed),
+    );
+  }
+
+  /// The drum and every cover on it turn by [places] at once, under the finger.
+  void pull(double places) {
+    _turn.set(turn + places);
+    _front = turn;
+    _shelf['pull']!(-places);
+    for (final MapEntry(key: cover, value: spot) in _spots.entries) {
+      if (_slots.containsKey(cover) || _gone.contains(cover)) continue;
+      final s = spot - _front;
+      if (!_far(s, s)) _shelf['put']!(_take(cover).toDouble(), s);
+    }
+    placed();
+  }
+
+  /// Cover [cover] stands at [spot] on the shelf now, and goes there with the drum on its way
+  /// ([turnTo]): on a spring, or let go with it at [speed] places a second.
+  void place(int cover, double spot, {double? speed}) {
+    final from = (_spots[cover] ?? spot) - turn;
+    final to = spot - _front;
+    _spots[cover] = spot;
+    var slot = _slots[cover];
+    if (slot == null) {
+      if (_far(from, to)) return;
+      // It comes near, or passes the front: it sets off from where it was out of sight.
+      slot = _take(cover);
+      _shelf['put']!(slot.toDouble(), from);
+    }
+    speed == null
+        ? _shelf['place']!(slot.toDouble(), to)
+        : _shelf['fling']!(slot.toDouble(), to, -speed);
+  }
+
+  /// Puts cover [cover] at [spot] on the shelf at once, with no glide, or at the front whatever its
+  /// spot if [front]: only where it is not seen.
+  void put(int cover, double spot, {bool front = false}) {
+    _spots[cover] = spot;
+    final s = front ? 0.0 : spot - _front;
     if (_far(s, s)) {
       _drop(cover);
     } else {
-      _land(cover, _slots[cover] ?? _take(cover), s);
+      _shelf['put']!((_slots[cover] ?? _take(cover)).toDouble(), s);
     }
   }
 
-  /// Whether a cover stays far from the front all the way from [a] to [b].
-  static bool _far(double a, double b) =>
-      a.abs() > nearReach && b.abs() > nearReach && a.sign == b.sign;
+  /// Whether a cover stays further than [reach] from the front all the way from [a] to [b].
+  static bool _far(double a, double b, [double reach = nearReach]) =>
+      a.abs() > reach && b.abs() > reach && a.sign == b.sign;
 
-  /// Once every cover was sent to its place: those now far from the front, or fallen and faded,
-  /// give up their nodes, and [near] is up to date.
+  /// Once every cover was sent to its place: those out of sight that stay far from the front, or
+  /// fell and faded, give up their nodes, and [near] is up to date.
   void placed() {
+    double aim(int cover) => (_spots[cover]! - _front).abs();
     for (final cover in [..._slots.keys]) {
-      final node = this.cover(cover)!;
-      final at = placeOfPose(node.pose, calm: reduced);
-      if (_far(at, _aims[cover]!) ||
-          (_gone.contains(cover) && node.opacity <= 0)) {
+      if (this.cover(cover)!.opacity > 0) continue;
+      final spot = _spots[cover]!;
+      // A place further than where it came near, so a finger that wavers there doesn't have its
+      // picture taken again and again.
+      if (_gone.contains(cover) ||
+          _far(spot - turn, spot - _front, nearReach + 1)) {
         _drop(cover);
       }
     }
-    final near = [..._slots.keys]
-      ..sort((a, b) => _aims[a]!.abs().compareTo(_aims[b]!.abs()));
+    final near = [..._slots.keys]..sort((a, b) => aim(a).compareTo(aim(b)));
     if (!listEquals(near, _near.value)) _near.value = near;
   }
 
@@ -261,7 +297,6 @@ final class LibraryStage with PastDetails implements MotionStage {
 
   /// The engine stops for good and closes its writer; then the clock stops, if this stage made it.
   void dispose() {
-    _disposed = true;
     _near.dispose();
     engine.dispose();
     if (_ownClock) clock.stop();

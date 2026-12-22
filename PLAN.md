@@ -141,6 +141,9 @@ transition has one clear star.
   way you swipe. Hold the front cover to lift it; drag to move it along the shelf; let go or tap
   to put it down, and Moko cheers. Tap the front cover to open it; tap a side cover to bring it
   to the front. Now playing has a back button to the Library. Calm (reduced motion): a flat row.
+  Since Dec 23 a flick coasts, slowing all the way, to rest on a cover; a finger can catch it on the
+  way; the shelf's ends give like rubber; and the phone ticks lightly as each cover comes to the
+  front.
 
 ### Transitions (milestone 3)
 

@@ -120,7 +120,6 @@ void main() {
   ) async {
     final library = await open(tester, 60);
     final stage = library.stage;
-    var slack = 1.1;
     void spaced() {
       final places = [
         for (final cover in [...stage.near.value.where((c) => c >= 0)]..sort())
@@ -129,18 +128,15 @@ void main() {
       ];
       expect(places, isNotEmpty);
       for (var i = 1; i < places.length; i++) {
-        expect(places[i] - places[i - 1], inInclusiveRange(0.9, slack));
+        expect(places[i] - places[i - 1], inInclusiveRange(0.95, 1.05));
       }
     }
 
     for (final speed in [800.0, 3000.0, 6000.0, 9000.0, -9000.0, 5000.0]) {
-      // A cover that comes near as a very hard flick sets off lags a little, in the blur.
-      slack = speed.abs() > 4000 ? 1.45 : 1.1;
       await tester.fling(drum, Offset(-200 * speed.sign, 0), speed.abs());
       await frames(tester, 60, spaced);
     }
     expect(library.shelf.focus, greaterThan(10));
-    slack = 1.1;
     // Far off, the shelf is simply there: nothing whirls past.
     library.bringToFront('m55');
     await frames(tester, 30, () {
