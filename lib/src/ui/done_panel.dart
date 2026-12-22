@@ -11,6 +11,7 @@ import '../features/moko/ui/moko_level.dart';
 import '../state/player_controller.dart';
 import 'parts/accent_button.dart';
 import 'parts/rolling_number.dart';
+import 'parts/set_controls.dart' show SmallAction;
 
 /// The Done screen's panel, where the player's controls were: the workout's time, sets, reps and
 /// exercises, each count rolling up from 0 as it lands; when Moko is on, Moko's level badge and
@@ -33,6 +34,7 @@ class DonePanel extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            const _Undo(),
             Row(
               children: [
                 _Stat(
@@ -93,6 +95,38 @@ class DonePanel extends StatelessWidget {
               child: _BackButton(onTap: () => Navigator.of(context).maybePop()),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Undo for the Done that ended the workout, for a few seconds: the last set plays on. It keeps its
+/// place once it has gone, so nothing moves.
+class _Undo extends StatelessWidget {
+  const _Undo();
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    final player = context.read<PlayerController>();
+    final shown = context.select<PlayerController, bool>((p) => p.canUndoEnd);
+    return Moved(
+      node: context.read<PlayerStage>().node('done undo'),
+      child: IgnorePointer(
+        ignoring: !shown,
+        child: ExcludeSemantics(
+          excluding: !shown,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: SmallAction(
+              id: 'undo end',
+              label: 'Undo the last set',
+              icon: Icons.undo,
+              text: look.loud('Undo last set'),
+              onTap: player.undoEnd,
+            ),
+          ),
         ),
       ),
     );

@@ -10,6 +10,7 @@ import '../motion/player_stage.dart';
 import '../features/moko/ui/moko_art.dart';
 import 'feel.dart';
 import 'history_store.dart';
+import 'phone.dart';
 import '../features/moko/state/moko_growth.dart';
 import 'workout_store.dart';
 
@@ -60,6 +61,10 @@ class PlayerController extends ChangeNotifier {
   /// The phone's buzz and the plate's click on Play, Done, autoplay and − / +.
   final Feel? feel;
 
+  /// The phone's screen and notifications: kept on while a set or a rest shows, and standing in
+  /// for the app while it is out of sight.
+  final PhoneOut? phone;
+
   /// Called after every change, to keep the workout in progress on the phone.
   void Function(PlayerController player)? onChanged;
 
@@ -73,6 +78,7 @@ class PlayerController extends ChangeNotifier {
     this.history,
     this.store,
     this.feel,
+    this.phone,
   }) : _session = Session.start(workout),
        faces = [workout.exercises.first.id];
 
@@ -84,6 +90,7 @@ class PlayerController extends ChangeNotifier {
     HistoryStore? history,
     WorkoutStore? store,
     Feel? feel,
+    PhoneOut? phone,
   }) {
     try {
       if (json case {'session': final Object sessionJson}) {
@@ -98,6 +105,7 @@ class PlayerController extends ChangeNotifier {
           history: history,
           store: store,
           feel: feel,
+          phone: phone,
         );
         player._session = session;
         player.faces
@@ -106,7 +114,7 @@ class PlayerController extends ChangeNotifier {
         player._startedAt = json['startedAt'] as int?;
         if (session.phase == Phase.resting) {
           player._restStartedAt = json['restStartedAt'] as int?;
-          player._restMs = session.restFor(session.playing!) * 1000;
+          player._restMs = session.restSeconds * 1000;
           player._restStartedAt ??= now();
         }
         player._watchRest();
@@ -120,9 +128,10 @@ class PlayerController extends ChangeNotifier {
     return null;
   }
 
-  /// The workout in progress as JSON, for [fromJson].
+  /// The workout in progress as JSON, for [fromJson]; one just ended, as it was before its last
+  /// Done, for as long as Undo can bring it back.
   Map<String, Object?> toJson() => {
-    'session': _session.toJson(),
+    'session': (_beforeEnd ?? _session).toJson(),
     'startedAt': _startedAt,
     'restStartedAt': _restStartedAt,
   };
@@ -162,7 +171,9 @@ class PlayerController extends ChangeNotifier {
   /// where it had got to, or the rest ring part drained), and plays what changes from here.
   void attach(PlayerStage stage) {
     _stage = stage;
-    stage.onRestOver = _restRanOut;
+    stage
+      ..onRestOver = _restRanOut
+      ..onRestTick = () => feel?.cue(Cue.countdown);
     faces
       ..clear()
       ..add(_session.playing ?? _session.workout.exercises.first.id);
@@ -180,24 +191,80 @@ class PlayerController extends ChangeNotifier {
       stage.startGuide(after: guideDelayMs);
     }
     _watchRest();
+    _light();
   }
 
   /// Now playing's page has gone with [stage]: the workout runs on without it.
   void detach(PlayerStage stage) {
     if (_stage != stage) return;
-    stage.onRestOver = null;
+    stage
+      ..onRestOver = null
+      ..onRestTick = null;
     _stage = null;
+    _dropSwitch();
     _watchRest();
+    _light();
   }
 
+  /// The screen stays on while Now playing shows a set or a rest, and sleeps as usual otherwise.
+  void _light() {
+    final on =
+        !_stopped &&
+        _stage != null &&
+        (_session.phase == Phase.working || _session.phase == Phase.resting);
+    if (on == _lit) return;
+    _lit = on;
+    phone?.keepAwake(on);
+  }
+
+  bool _lit = false;
+
+  /// The app went out of sight (the phone locked, or another app came up): a workout just ended
+  /// is kept, and one in progress is left to the phone's notifications.
+  void away() {
+    keep();
+    final playing = _session.playing;
+    if (finished || discarded || playing == null) return;
+    final exercise = _session.exercise(playing);
+    final set = _session.progressOf(playing).sets + 1;
+    final left = restLeftMs ?? 0;
+    // After an exercise's last set the next one comes up.
+    final done = _session.isDone(playing);
+    final next = done ? _session.nextAfter(playing) : null;
+    final what = next == null
+        ? '${exercise.name}, set $set of ${exercise.sets}'
+        : _session.exercise(next).name;
+    phone?.away(
+      Notice(
+        title: '${_session.workout.title} · ${exercise.name}',
+        text: switch (_session.phase) {
+          Phase.working => 'Set $set of ${exercise.sets}',
+          Phase.resting when left > 0 =>
+            next == null
+                ? 'Rest, then set $set of ${exercise.sets}'
+                : 'Rest, then $what',
+          _ => next == null ? 'Set $set of ${exercise.sets} · Ready' : what,
+        },
+        since: _session.phase == Phase.working ? _session.startedAt : null,
+        restEnds: left > 0 ? now() + left : null,
+        next: what,
+      ),
+    );
+  }
+
+  /// The app is back in sight: its notifications go.
+  void back() => phone?.back();
+
   /// The stage's ring ran out (or was dragged to its end) on screen. Found well after the rest's
-  /// end, the phone was away meanwhile (locked, or the app hidden), so the next set waits on Play.
+  /// end, the phone was away meanwhile (locked, or the app hidden), so the next set waits on Play,
+  /// and nothing buzzes again. It waits on Play too with autoplay switched off.
   void _restRanOut() {
     final left = restLeftMs;
     final late = left == null
         ? false
         : left == 0 && now() - (_restStartedAt! + _restMs) > lateMs;
-    send(RestOver(now(), autoplay: !late));
+    final autoplay = feel?.autoplay ?? true;
+    _send(RestOver(now(), autoplay: autoplay && !late), silent: late);
   }
 
   /// How long after a rest's end it counts as found late, in ms.
@@ -219,10 +286,14 @@ class PlayerController extends ChangeNotifier {
   Best? bestOf(String id) => history?.bestOf(id);
 
   /// Hands [event] to the session's rules, and the stage (if any) plays what changed.
-  void send(SessionEvent event) {
-    final (next, effects) = step(_session, event);
-    if (identical(next, _session) && effects.isEmpty) return;
+  void send(SessionEvent event) => _send(event);
+
+  void _send(SessionEvent event, {bool silent = false}) {
+    final before = _session;
+    final (next, effects) = step(before, event);
+    if (identical(next, before) && effects.isEmpty) return;
     _session = next;
+    _offerSwitchBack(before, event, effects);
     for (final effect in effects) {
       if (effect is Switched) faces.add(effect.to);
       if (effect is Started || effect is Logged) _startedAt ??= now();
@@ -240,16 +311,153 @@ class PlayerController extends ChangeNotifier {
       }
       if (effect is Resumed || effect is Finished) _restStartedAt = null;
     }
-    _cue(event, effects);
+    if (!silent) _cue(event, effects);
     _stage?.apply(next, effects);
-    if (effects.any((e) => e is Finished)) _finish();
+    if (effects.any((e) => e is Finished)) {
+      // The last set can be taken back for a moment. With Moko on it can't: its points are given
+      // as the workout ends.
+      final last = event is SetLogged && growth == null && _stage != null;
+      _finish(before: last ? before : null);
+    }
+    if (_stage != null && effects.any((e) => e is Rested)) _askToNotify();
+    _changed();
+  }
+
+  void _changed() {
     _watchRest();
+    _light();
     onChanged?.call(this);
     notifyListeners();
   }
 
-  /// The phone answers what [event] did: a buzz (and a click) as a set starts or ends, a tick as
-  /// − or + changes it.
+  /// At the first rest, the phone is asked once whether it may buzz when one ends.
+  void _askToNotify() {
+    final feel = this.feel;
+    final phone = this.phone;
+    if (feel == null || phone == null || feel.asked) return;
+    feel.markAsked();
+    phone.askToNotify();
+  }
+
+  /// How long Undo stays up after another exercise took the playing one's place, and how long
+  /// after the last Done, whose Undo comes up with the Done panel, about a second later; in ms.
+  static const undoSwitchMs = 5000;
+  static const undoEndMs = 6000;
+
+  Session? _beforeSwitch;
+  Timer? _switchTimer;
+
+  /// The exercise that just took the playing one's place, while Undo can still put it back; null
+  /// otherwise.
+  String? get switchedTo => _beforeSwitch == null || _session.playing == null
+      ? null
+      : _session.exercise(_session.playing!).name;
+
+  /// After [event], offers to undo it if it left a set unlogged, or sent the playing exercise to
+  /// the end; whatever is done next takes the offer away.
+  void _offerSwitchBack(
+    Session before,
+    SessionEvent event,
+    List<SessionEffect> effects,
+  ) {
+    final switched =
+        effects.any((e) => e is Switched) &&
+        (event is SentToEnd ||
+            event is Picked && before.phase == Phase.working);
+    if (!switched) {
+      _dropSwitch();
+      return;
+    }
+    // Nothing to show it on, and nothing on the Library switches.
+    if (_stage == null) return;
+    _beforeSwitch = before;
+    _stage!.switchBar(true);
+    _switchTimer?.cancel();
+    _switchTimer = Timer(const Duration(milliseconds: undoSwitchMs), () {
+      _dropSwitch();
+      notifyListeners();
+    });
+  }
+
+  void _dropSwitch() {
+    _switchTimer?.cancel();
+    _switchTimer = null;
+    if (_beforeSwitch == null) return;
+    _beforeSwitch = null;
+    _stage?.switchBar(false);
+  }
+
+  /// Undo after a switch: the exercise that was playing is back as it was, its set still running
+  /// from its start, and the queue in its old order.
+  void undoSwitch() {
+    final before = _beforeSwitch;
+    final from = _session.playing;
+    final to = before?.playing;
+    if (before == null || from == null || to == null) return;
+    _dropSwitch();
+    _session = before;
+    faces.add(to);
+    _stage?.apply(before, [
+      Switched(from, to, resting: before.phase == Phase.resting),
+      if (setMs case final ms?) Started(ms),
+    ]);
+    _changed();
+  }
+
+  Session? _beforeEnd;
+  Timer? _keepTimer;
+
+  /// Whether Undo can still take back the Done that ended the workout.
+  bool get canUndoEnd => _beforeEnd != null;
+
+  /// Undo on the Done panel: the last set is taken back, and it plays on from its start (or waits
+  /// on Play, if it was logged without Play).
+  void undoEnd() {
+    final before = _beforeEnd;
+    if (before == null) return;
+    _keepTimer?.cancel();
+    _beforeEnd = null;
+    _session = before;
+    _endedAt = null;
+    beaten = const [];
+    _stage
+      ?..hideDone()
+      ..apply(before, [
+        Unlogged(before.repsFor(before.playing!)),
+        if (setMs case final ms?) Started(ms),
+      ]);
+    _changed();
+  }
+
+  /// The workout that ended is kept in the history, and Undo goes: its time is up, the page is
+  /// left, or the app goes out of sight.
+  void keep() {
+    if (_beforeEnd == null) return;
+    _keepTimer?.cancel();
+    _beforeEnd = null;
+    _stage?.undoEndGone();
+    _record();
+    onChanged?.call(this);
+    notifyListeners();
+  }
+
+  void _record() {
+    history?.record(_session, ms: workoutMs);
+    store?.rememberRests(_session.rests);
+  }
+
+  /// The workout is dropped with nothing kept, as when it is ended with no set logged.
+  void discard() {
+    if (finished || discarded) return;
+    discarded = true;
+    onChanged?.call(this);
+  }
+
+  /// Whether the workout was dropped ([discard]).
+  bool discarded = false;
+
+  /// The phone answers what [event] did: a buzz (and a click) as a set starts or ends, a buzz as a
+  /// rest ends with nothing playing by itself, a tick as − or + changes it.
   void _cue(SessionEvent event, List<SessionEffect> effects) {
     final feel = this.feel;
     if (feel == null) return;
@@ -259,6 +467,9 @@ class PlayerController extends ChangeNotifier {
           feel.cue(Cue.play);
         case Started() when event is RestOver:
           feel.cue(Cue.autoplay);
+        case Resumed()
+            when event is RestOver && !effects.any((e) => e is Started):
+          feel.cue(Cue.restOver);
         case Logged():
           feel.cue(Cue.done);
         case Planned() || RestChanged()
@@ -348,8 +559,9 @@ class PlayerController extends ChangeNotifier {
   bool _quiet = false;
 
   /// The workout is over: Moko gets its points (if any set was logged, and Moko is on), and Done
-  /// plays.
-  void _finish() {
+  /// plays. With [before], the workout as it was, the last Done can be undone for a moment, and it
+  /// is kept after that.
+  void _finish({Session? before}) {
     _endedAt = now();
     final totals = _session.totals;
     final growth = this.growth;
@@ -365,8 +577,13 @@ class PlayerController extends ChangeNotifier {
           );
     gain = won;
     if (totals.sets > 0) {
-      beaten = history?.record(_session, ms: workoutMs) ?? const [];
-      store?.rememberRests(_session.rests);
+      beaten = history?.beatenBy(_session) ?? const [];
+      if (before == null) {
+        _record();
+      } else {
+        _beforeEnd = before;
+        _keepTimer = Timer(const Duration(milliseconds: undoEndMs), keep);
+      }
     }
     if (_quiet) return;
     final evolves = won?.evolves ?? false;
@@ -377,6 +594,7 @@ class PlayerController extends ChangeNotifier {
       won?.toFill ?? 0,
       evolves: evolves,
       best: beaten.isNotEmpty,
+      undo: canUndoEnd,
     );
   }
 
@@ -385,7 +603,10 @@ class PlayerController extends ChangeNotifier {
   void stop() {
     _restTimer?.cancel();
     _restTimer = null;
+    _switchTimer?.cancel();
+    _keepTimer?.cancel();
     _stopped = true;
+    _light();
   }
 
   bool _stopped = false;
@@ -393,7 +614,9 @@ class PlayerController extends ChangeNotifier {
   @override
   void dispose() {
     stop();
-    _stage?.onRestOver = null;
+    _stage
+      ?..onRestOver = null
+      ..onRestTick = null;
     super.dispose();
   }
 }

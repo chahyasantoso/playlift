@@ -33,6 +33,10 @@ dependencies:
   shared_preferences: ^2.5.6
   vector_math: ^2.1.4
   audioplayers: ^6.8.1
+  # A workout in progress while the app is away, and the screen on during a set.
+  flutter_local_notifications: ^23.2.0
+  timezone: ^0.11.2
+  wakelock_plus: ^1.8.2
 
 dev_dependencies:
   flutter_test:

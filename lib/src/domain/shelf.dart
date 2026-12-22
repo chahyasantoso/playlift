@@ -68,13 +68,6 @@ final class Shelf {
     return _with(order: moved, focus: to);
   }
 
-  /// Workout [id] moved to the start of the shelf and to the front: the newest album, after it
-  /// was played to the end.
-  Shelf newest(String id) {
-    if (!order.contains(id)) return this;
-    return Shelf(order: [id, ...order.where((o) => o != id)], spare: spare);
-  }
-
   /// A new workout [id] put at the start of the shelf, at the front; [spare] says whether the
   /// spare place stays (the library is not full yet).
   Shelf add(String id, {required bool spare}) =>

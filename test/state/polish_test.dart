@@ -94,13 +94,25 @@ void main() {
       },
     );
 
-    test('the sound switch and the guide seen are kept', () async {
+    test('the countdown ticks, and a rest over alone buzzes', () {
+      final out = RecordedFeel();
+      Feel(out: out)
+        ..cue(Cue.countdown)
+        ..cue(Cue.restOver);
+      expect(out.heard, ['buzz countdown', 'tick', 'buzz restOver']);
+    });
+
+    test('the switches and the guide seen are kept', () async {
       final saver = MemorySaver();
       Feel(saver: saver)
         ..sound = false
+        ..autoplay = false
+        ..markAsked()
         ..markGuided();
       final kept = await Feel.load(saver);
       expect(kept.sound, isFalse);
+      expect(kept.autoplay, isFalse);
+      expect(kept.asked, isTrue);
       expect(kept.guided, isTrue);
     });
   });

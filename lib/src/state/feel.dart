@@ -18,6 +18,12 @@ enum Cue {
   /// A rest ended and the next set started by itself: a double pulse, and the spin-up click.
   autoplay,
 
+  /// A rest ended and nothing plays by itself: the double pulse alone.
+  restOver,
+
+  /// A rest has 3, 2 or 1 seconds left: a light tick, and a soft one to hear.
+  countdown,
+
   /// − or + changed the reps or the rest: a tick.
   nudge,
 }
@@ -28,22 +34,26 @@ abstract interface class FeelOut {
 
   /// The plate's click: [up] as it spins up, otherwise as it settles.
   void click({required bool up});
+
+  /// The countdown's soft tick.
+  void tick();
 }
 
-/// Buzzes with the phone's haptics, and clicks with the two short sounds in `assets/sounds`
+/// Buzzes with the phone's haptics, and clicks with the short sounds in `assets/sounds`
 /// (made by `tool/sound/click.py`). The clicks follow the phone's silent switch.
 final class PhoneFeel implements FeelOut {
   AudioPlayer? _up;
   AudioPlayer? _down;
+  AudioPlayer? _tick;
 
   @override
   void buzz(Cue cue) {
     switch (cue) {
-      case Cue.play:
+      case Cue.play || Cue.countdown:
         HapticFeedback.lightImpact();
       case Cue.done:
         HapticFeedback.heavyImpact();
-      case Cue.autoplay:
+      case Cue.autoplay || Cue.restOver:
         HapticFeedback.mediumImpact();
         Timer(const Duration(milliseconds: 110), HapticFeedback.mediumImpact);
       case Cue.nudge:
@@ -59,6 +69,12 @@ final class PhoneFeel implements FeelOut {
     unawaited(
       _play(player, up ? 'sounds/plate_up.wav' : 'sounds/plate_down.wav'),
     );
+  }
+
+  @override
+  void tick() {
+    const asset = 'sounds/rest_tick.wav';
+    unawaited(_play(_tick ??= _player(asset), asset));
   }
 
   static AudioPlayer _player(String asset) {
@@ -94,45 +110,91 @@ final class RecordedFeel implements FeelOut {
 
   @override
   void click({required bool up}) => heard.add(up ? 'click up' : 'click down');
+
+  @override
+  void tick() => heard.add('tick');
 }
 
 /// How the app feels and what it remembers about the user's first run: whether the plate clicks,
-/// and whether the first-run guide was seen. Both are kept on the phone.
+/// whether the next set plays by itself after a rest, and whether the first-run guide was seen
+/// and the phone's notifications asked for. All are kept on the phone.
 class Feel extends ChangeNotifier {
   final FeelOut out;
   final WorkoutSaver? saver;
   bool _sound;
+  bool _autoplay;
   bool _guided;
+  bool _asked;
 
-  Feel({FeelOut? out, this.saver, bool sound = true, bool guided = false})
-    : out = out ?? RecordedFeel(),
-      // ignore: prefer_initializing_formals
-      _sound = sound,
-      // ignore: prefer_initializing_formals
-      _guided = guided;
+  Feel({
+    FeelOut? out,
+    this.saver,
+    bool sound = true,
+    bool autoplay = true,
+    bool guided = false,
+    bool asked = false,
+  }) : out = out ?? RecordedFeel(),
+       // ignore: prefer_initializing_formals
+       _sound = sound,
+       // ignore: prefer_initializing_formals
+       _autoplay = autoplay,
+       // ignore: prefer_initializing_formals
+       _asked = asked,
+       // ignore: prefer_initializing_formals
+       _guided = guided;
 
   /// The feel kept under [saver], answered by the phone.
   static Future<Feel> load(WorkoutSaver saver) async {
     final json = await saver.read();
     var sound = true;
+    var autoplay = true;
     var guided = false;
+    var asked = false;
     if (json != null) {
       try {
         final map = jsonDecode(json) as Map<String, Object?>;
         sound = map['sound'] as bool? ?? true;
+        autoplay = map['autoplay'] as bool? ?? true;
         guided = map['guided'] as bool? ?? false;
+        asked = map['asked'] as bool? ?? false;
       } on Object {
         // A broken record starts afresh.
       }
     }
-    return Feel(out: PhoneFeel(), saver: saver, sound: sound, guided: guided);
+    return Feel(
+      out: PhoneFeel(),
+      saver: saver,
+      sound: sound,
+      autoplay: autoplay,
+      guided: guided,
+      asked: asked,
+    );
   }
 
   /// Whether the plate clicks on Play and Done.
   bool get sound => _sound;
 
+  /// Whether the next set plays by itself when a rest ends; otherwise it waits on Play.
+  bool get autoplay => _autoplay;
+
   /// Whether the first-run guide on Now playing has been seen.
   bool get guided => _guided;
+
+  /// Whether the phone's leave to send notifications has been asked for.
+  bool get asked => _asked;
+
+  set autoplay(bool on) {
+    if (on == _autoplay) return;
+    _autoplay = on;
+    _changed();
+  }
+
+  /// The phone's leave to send notifications was asked for: it isn't asked for again.
+  void markAsked() {
+    if (_asked) return;
+    _asked = true;
+    _changed();
+  }
 
   set sound(bool on) {
     if (on == _sound) return;
@@ -157,13 +219,22 @@ class Feel extends ChangeNotifier {
         out.click(up: true);
       case Cue.done:
         out.click(up: false);
-      case Cue.nudge:
+      case Cue.countdown:
+        out.tick();
+      case Cue.nudge || Cue.restOver:
         break;
     }
   }
 
   void _changed() {
     notifyListeners();
-    saver?.write(jsonEncode({'sound': _sound, 'guided': _guided}));
+    saver?.write(
+      jsonEncode({
+        'sound': _sound,
+        'autoplay': _autoplay,
+        'guided': _guided,
+        'asked': _asked,
+      }),
+    );
   }
 }

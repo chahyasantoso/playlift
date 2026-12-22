@@ -10,6 +10,7 @@ import 'done_motion.dart';
 import 'guide_motion.dart';
 import '../features/moko/motion/moko_motion.dart';
 import 'motion_stage.dart';
+import 'moves.dart';
 import 'plate_motion.dart';
 import 'queue_motion.dart';
 
@@ -50,6 +51,9 @@ final class PlayerStage implements MotionStage {
   /// Called once when a rest has run out (or been dragged to its end).
   void Function()? onRestOver;
 
+  /// Called as a rest has 3, 2 and 1 seconds left.
+  void Function()? onRestTick;
+
   /// While Moko does a logged set: a clock that runs as long as the set, and what waits for the
   /// set to end (Moko's rest and cheer), so neither cuts the set short.
   final GerakNode _setNode = GerakNode(name: 'set clock');
@@ -76,11 +80,41 @@ final class PlayerStage implements MotionStage {
     _clock = engine.element(node('set time'), const {'ms': 0, 'opacity': 0});
     // A new exercise waits on Play: Moko stands breathing with the bar down.
     _moko.rest();
+    engine
+        .element(node('switch bar'), undoBarShown(0))
+        .run(
+          onValue,
+          (double t) => undoBarShown(t, calm: reduced),
+          time: engine.smooth(_switched, stiffness: 260, damping: 24),
+        );
+    // The plate and title under the finger, and "Later" at the side they move off.
+    final aside = engine.smooth(
+      _aside,
+      stiffness: reduced ? 420 : 520,
+      damping: reduced ? 42 : 30,
+    );
+    for (final (name, pose) in [
+      ('later swipe', (double dx) => {'x': dx}),
+      ('later left', (double dx) => {'opacity': _laterShown(dx)}),
+      ('later right', (double dx) => {'opacity': _laterShown(-dx)}),
+    ]) {
+      engine.element(node(name), pose(0)).run(onValue, pose, time: aside);
+    }
     // The guide's layer rests hidden from the start, so it never shows before a guide plays.
     _guideLayer;
   }
 
   late final GerakElement<GerakNode> _clock;
+
+  late final _switched = engine.value(0);
+  late final _aside = engine.value(0);
+
+  /// The bar that says another exercise took the playing one's place, with Undo: it rises, or
+  /// goes.
+  void switchBar(bool shown) => _switched.set(shown ? 1 : 0);
+
+  /// The plate and title are dragged aside by [dx] px; at 0 they spring back.
+  void swipeAside(double dx) => _aside.set(dx);
 
   /// The app's clock now, in ms: when Play, Done and the end of a rest happen.
   int get now => engine.time().current.round();
@@ -142,9 +176,9 @@ final class PlayerStage implements MotionStage {
           _endRest();
         case Ticked():
           _whenSetDone(() => _moko.cheer(0));
-        case Switched():
+        case Switched(:final resting):
           _endSet();
-          _endRest();
+          if (!resting) _endRest();
           _clock.stop();
           _plate['flip']!();
           _plate['rest']!();
@@ -169,11 +203,13 @@ final class PlayerStage implements MotionStage {
     double to, {
     bool evolves = false,
     bool best = false,
+    bool undo = false,
   }) {
     _whenSetDone(() => _moko.cheer(0));
     // The big button turns to its ✓ and holds it a beat before the controls give way.
-    engine.after(doneHoldMs, () {
-      _done['show']!(from, to, evolves ? 1 : 0, best ? 1 : 0);
+    _cancelDone = engine.after(doneHoldMs, () {
+      _cancelDone = null;
+      _done['show']!(from, to, evolves ? 1 : 0, best ? 1 : 0, undo ? 1 : 0);
       if (evolves) {
         _moko.cheer(swapAt + evolveTurnMs);
       } else if (to.floor() > from.floor()) {
@@ -181,6 +217,21 @@ final class PlayerStage implements MotionStage {
       }
     });
   }
+
+  void Function()? _cancelDone;
+
+  /// Done was undone: its panel sinks away (or never comes), and the controls come back.
+  void hideDone() {
+    if (_cancelDone case final cancel?) {
+      cancel();
+      _cancelDone = null;
+      return;
+    }
+    _done['hide']!();
+  }
+
+  /// The last Done can't be undone any more: its Undo fades from the Done panel.
+  void undoEndGone() => _done['undo gone']!();
 
   void _startSet(double ms) {
     _endSet();
@@ -256,8 +307,16 @@ final class PlayerStage implements MotionStage {
           engine.element(ring, const {'left': 1, 'opacity': 0}).run(_drain, ms),
     );
     _rest = rest;
+    var last = from;
     rest
       ..onTime((time) {
+        // Only as it runs: not as the ring is dragged on, or found later on.
+        if (time > last && time - last < 400) {
+          for (final left in const [3000, 2000, 1000]) {
+            if (last < ms - left && time >= ms - left) onRestTick?.call();
+          }
+        }
+        last = time;
         if (time >= ms && !_restOver) {
           _restOver = true;
           scheduleMicrotask(() => onRestOver?.call());
@@ -390,6 +449,13 @@ final class PlayerStage implements MotionStage {
     if (_ownClock) clock.stop();
   }
 }
+
+/// How much of "Later" shows with the plate dragged [dx] px off it.
+double _laterShown(double dx) => (dx / laterDrag).clamp(0.0, 1.0);
+
+/// How far the plate, or a row of the queue, is dragged sideways before letting go sends its
+/// exercise to the end, in px.
+const laterDrag = 72.0;
 
 /// The rest ring draining over [ms]: `left` falls evenly from 1 to 0 as it fades in.
 final _drain = Move<double>((t, _, ms, _) {

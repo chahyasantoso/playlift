@@ -611,19 +611,38 @@ each shown before the next.
 
 ### Phase 2: no set lost by one tap (P1)
 
-- **Screen stays on** while Now playing shows a set or a rest (`wakelock_plus`).
-- **Rest ends with a buzz when locked:** a notification scheduled for the rest's end, and an
-  ongoing "workout in progress" notification with the countdown (the user's yes, Dec 21).
-- **Undo for 5 seconds** on the Done panel after the last set; history is written once it lapses.
+- **Screen stays on** while Now playing shows a set or a rest (`wakelock_plus`); waiting on Play,
+  Done and the Library let it sleep as usual.
+- **Rest ends with a buzz when locked.** As the app goes out of sight (the phone locked, another
+  app) with a workout in progress, two notifications stand in for it
+  (`flutter_local_notifications`), and both go when it is back:
+  - "Arm day · Bicep curl", ongoing and silent, with the set's clock running or the rest counting
+    down (Android only; iOS has no such notification).
+  - "Rest over", scheduled for the rest's end, buzzing. On Android it uses an exact alarm
+    (`USE_EXACT_ALARM`, given without asking), as the phone sleeps through anything else. Google
+    Play only allows that for alarm and timer apps, so it is to be looked at again before a store
+    release.
+  - The phone's permission is asked for once, at the first rest.
+- **A rest's end is felt in the app too:** a tick at 3, 2 and 1 seconds left on Now playing, and a
+  double buzz when the rest ends without the next set playing by itself.
+- **Undo for 5 seconds** on the Done panel after the last set: the set plays on from its start.
+  History is written once Undo goes, on Back to Library, or as the app goes out of sight. With Moko
+  on (dormant) there is no Undo there, as Moko's points are given at once.
 - **End workout asks** "End workout? 2 exercises left"; with nothing logged it offers Discard and
-  goes straight back.
-- **Picking another exercise mid-set** shows "Switched to Hammer curl · Undo"; a rest carries over
-  to the new exercise.
-- **Later for the exercise playing now:** swipe the plate or title, or its queue row.
+  goes straight back to the Library, with no Done screen.
+- **Picking another exercise mid-set** shows "Switched to Hammer curl · Undo" for 5 seconds along
+  the bottom, and Undo brings the set back with its clock still running. A rest carries over: it
+  runs on over the new exercise, which waits on Play when it ends; Undo during it still takes back
+  the set that started it.
+- **Later for the exercise playing now:** swipe the plate or title aside, or its queue row. The same
+  bar with Undo shows.
 - **The Library keeps the user's order:** a finished workout no longer jumps to the front (the
   user's answer, Dec 21); Recently played shows what's new.
-- **Autoplay becomes a setting** in the ⋯ menu (the user's answer, Dec 21), with a 3-2-1 tick at
-  the end of each rest.
+- **Autoplay becomes a setting** in Now playing's ⋯ menu (the user's answer, Dec 21), kept on the
+  phone. Off, the next set waits on Play after each rest.
+- **Proof:** domain tests for the carried rest and its undo; widget tests for each item above with a
+  recorded phone (what it was asked to show, schedule and keep awake); the scene checks and reels
+  stay clean; a release build for Android.
 
 ### Phase 3: polish (P2)
 

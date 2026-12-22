@@ -81,9 +81,14 @@ final class Session {
   final Map<String, int> rests;
 
   /// The exercise playing now; null once the session is over. While resting it is still the
-  /// exercise whose set was just logged, even when that set was its last.
+  /// exercise whose set was just logged, even when that set was its last, unless another was
+  /// picked meanwhile (see [restOf]).
   final String? playing;
   final Phase phase;
+
+  /// While resting: the exercise whose set started the rest, when another exercise was picked
+  /// during it and is [playing] now; otherwise null.
+  final String? restOf;
 
   /// When the set playing now (or the one just logged with Play) started, in ms on the app's
   /// clock; null when no set has been played since the exercise came up.
@@ -97,6 +102,7 @@ final class Session {
     required this.rests,
     required this.playing,
     required this.phase,
+    this.restOf,
     this.startedAt,
   });
 
@@ -111,6 +117,7 @@ final class Session {
     phase: Phase.ready,
   );
 
+  /// This session with what is given changed. [restOf] only lasts as long as it is given again.
   Session _copy({
     List<String>? queue,
     Map<String, Progress>? progress,
@@ -118,6 +125,7 @@ final class Session {
     Map<String, int>? rests,
     String? Function()? playing,
     Phase? phase,
+    String? restOf,
     int? Function()? startedAt,
   }) => Session._(
     workout: workout,
@@ -127,6 +135,7 @@ final class Session {
     rests: rests ?? this.rests,
     playing: playing == null ? this.playing : playing(),
     phase: phase ?? this.phase,
+    restOf: restOf,
     startedAt: startedAt == null ? this.startedAt : startedAt(),
   );
 
@@ -142,6 +151,7 @@ final class Session {
     'rests': rests,
     'playing': playing,
     'phase': phase.name,
+    'restOf': restOf,
     'startedAt': startedAt,
   };
 
@@ -162,6 +172,7 @@ final class Session {
         throw FormatException('queue does not match the workout: $json');
       }
       final playing = json['playing'];
+      final restOf = json['restOf'];
       return Session._(
         workout: w,
         queue: order,
@@ -189,6 +200,7 @@ final class Session {
         },
         playing: playing is String && ids.contains(playing) ? playing : null,
         phase: Phase.values.byName(phase),
+        restOf: restOf is String && ids.contains(restOf) ? restOf : null,
         startedAt: json['startedAt'] as int?,
       );
     }
@@ -208,6 +220,15 @@ final class Session {
 
   /// The rest after a set of [id], in seconds: its plan, unless − or + changed it.
   int restFor(String id) => rests[id] ?? exercise(id).restSeconds;
+
+  /// The exercise whose set started the rest running now; null when no rest runs.
+  String? get restingFrom => phase == Phase.resting ? restOf ?? playing : null;
+
+  /// How long the rest running now is in all, in seconds; 0 when none runs.
+  int get restSeconds => switch (restingFrom) {
+    final id? => restFor(id),
+    null => 0,
+  };
 
   /// Whether exercise [id] is ticked: all its sets logged.
   bool isDone(String id) => progressOf(id).doneFor(exercise(id));
@@ -290,7 +311,8 @@ final class RestOver extends SessionEvent {
   const RestOver(this.at, {this.autoplay = true});
 }
 
-/// Tapped an exercise in the queue to play it now.
+/// Tapped an exercise in the queue to play it now. A set being done is left unlogged; a rest runs
+/// on over the new exercise.
 final class Picked extends SessionEvent {
   final String id;
   const Picked(this.id);
@@ -368,11 +390,12 @@ final class Ticked extends SessionEffect {
   const Ticked(this.id);
 }
 
-/// A different exercise plays: [to] in place of [from].
+/// A different exercise plays: [to] in place of [from]. With [resting], the rest runs on.
 final class Switched extends SessionEffect {
   final String from;
   final String to;
-  const Switched(this.from, this.to);
+  final bool resting;
+  const Switched(this.from, this.to, {this.resting = false});
 }
 
 /// The queue's order changed: [id] went to the end.
@@ -436,11 +459,12 @@ final class Finished extends SessionEffect {
       if (reps == s.repsFor(playing)) return (s, const []);
       return (s._copy(planned: {...s.planned, playing: reps}), [Planned(reps)]);
     case RestNudged(:final by):
-      if (s.phase != Phase.resting) return (s, const []);
-      final rest = (s.restFor(playing) + by).clamp(minRest, maxRest);
-      if (rest == s.restFor(playing)) return (s, const []);
+      final of = s.restingFrom;
+      if (of == null) return (s, const []);
+      final rest = (s.restFor(of) + by).clamp(minRest, maxRest);
+      if (rest == s.restFor(of)) return (s, const []);
       return (
-        s._copy(rests: {...s.rests, playing: rest}),
+        s._copy(rests: {...s.rests, of: rest}, restOf: s.restOf),
         [RestChanged(rest * 1000)],
       );
     case SetUndone():
@@ -452,33 +476,37 @@ final class Finished extends SessionEffect {
           const [Stopped()],
         );
       }
-      if (s.phase != Phase.resting) return (s, const []);
-      final p = s.progressOf(playing);
+      // The set that started the rest, which may be another exercise's by now.
+      final of = s.restingFrom;
+      if (of == null) return (s, const []);
+      final p = s.progressOf(of);
       if (p.sets == 0) return (s, const []);
       final reps = p.logged.last;
       final ms = p.times.last;
       // The set comes back as it was logged, so Done shows the same reps again.
-      final planned = {...s.planned}..remove(playing);
-      if (reps != s.exercise(playing).reps) planned[playing] = reps;
+      final planned = {...s.planned}..remove(of);
+      if (reps != s.exercise(of).reps) planned[of] = reps;
       final back = s._copy(
-        progress: {...s.progress, playing: p.less()},
+        progress: {...s.progress, of: p.less()},
         planned: planned,
+        playing: () => of,
       );
+      final switched = [if (of != playing) Switched(playing, of)];
       if (ms == null) {
         return (
           back._copy(phase: Phase.ready, startedAt: () => null),
-          [Unlogged(reps), const Resumed()],
+          [Unlogged(reps), ...switched, const Resumed()],
         );
       }
       // Played: the set plays on from its start, as if Done had not been tapped.
       return (
         back._copy(phase: Phase.working),
-        [Unlogged(reps), const Resumed(), Started(ms)],
+        [Unlogged(reps), ...switched, const Resumed(), Started(ms)],
       );
     case RestOver(:final at, :final autoplay):
       if (s.phase != Phase.resting) return (s, const []);
-      if (!s.isDone(playing) && !autoplay) {
-        // Unseen: the next set waits on Play.
+      if (!s.isDone(playing) && (!autoplay || s.restOf != null)) {
+        // Unseen, autoplay off, or another exercise picked during the rest: it waits on Play.
         return (
           s._copy(phase: Phase.ready, startedAt: () => null),
           const [Resumed()],
@@ -504,12 +532,12 @@ final class Finished extends SessionEffect {
       if (id == playing || !s.queue.contains(id) || s.isDone(id)) {
         return (s, const []);
       }
-      return (s._upNext(id), [Switched(playing, id)]);
+      return _switch(s, playing, id);
     case SentToEnd(:final id):
       if (!s.queue.contains(id) || s.isDone(id)) return (s, const []);
       final queue = [...s.queue]..remove(id);
       queue.add(id);
-      final moved = s._copy(queue: queue);
+      final moved = s._copy(queue: queue, restOf: s.restOf);
       if (id != playing) return (moved, [Reordered(id)]);
       // The playing one is busy: the next one that waits comes up, if any; the one sent keeps its
       // sets for later.
@@ -523,11 +551,23 @@ final class Finished extends SessionEffect {
         }
       }
       if (next == null) return (moved, [Reordered(id)]);
-      return (moved._upNext(next), [Reordered(id), Switched(id, next)]);
+      final (switched, effects) = _switch(moved, id, next);
+      return (switched, [Reordered(id), ...effects]);
     case EndPressed():
       return (
         s._copy(playing: () => null, phase: Phase.finished),
         const [Finished()],
       );
   }
+}
+
+/// [s] with exercise [to] up in place of [from], waiting on Play; a rest running on runs on, still
+/// the rest of the set that started it.
+(Session, List<SessionEffect>) _switch(Session s, String from, String to) {
+  final of = s.restingFrom;
+  if (of == null) return (s._upNext(to), [Switched(from, to)]);
+  return (
+    s._copy(playing: () => to, restOf: of == to ? null : of),
+    [Switched(from, to, resting: true)],
+  );
 }

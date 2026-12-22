@@ -31,6 +31,10 @@ void main() {
         expect(contrast(look.onAccent, look.accent), greaterThanOrEqualTo(4.5));
       });
 
+      test('Undo stands out on its bar, which is in the ink', () {
+        expect(contrast(look.accent, look.ink), greaterThanOrEqualTo(2.5));
+      });
+
       test("a done row's tick and quiet text read on the sheet", () {
         expect(contrast(look.card, look.tick), greaterThanOrEqualTo(3));
         expect(contrast(look.tick, look.surface), greaterThanOrEqualTo(3));

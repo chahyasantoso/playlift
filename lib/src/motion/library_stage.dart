@@ -194,11 +194,5 @@ Pose miniBarShown(double t, {bool calm = false}) => {
   'opacity': t.clamp(0, 1),
 };
 
-/// The bar that brings a deleted workout back, risen by [t] (0 below, out of sight; 1 in place).
-Pose undoBarShown(double t, {bool calm = false}) => {
-  'y': calm ? 0 : 30 * (1 - t),
-  'opacity': t.clamp(0, 1),
-};
-
 /// The Edit button over a held cover, risen by [t] (0 sunk out of sight, 1 in place).
 Pose editShown(double t) => {'y': 14 * (1 - t), 'opacity': t.clamp(0, 1)};

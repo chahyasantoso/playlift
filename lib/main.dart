@@ -8,6 +8,7 @@ import 'src/features/moko/ui/moko_3d.dart';
 import 'src/features/moko/ui/moko_art.dart';
 import 'src/state/feel.dart';
 import 'src/state/history_store.dart';
+import 'src/state/phone.dart';
 import 'src/state/workout_store.dart';
 
 Future<void> main() async {
@@ -41,6 +42,7 @@ Future<void> main() async {
       growth: growth,
       history: history,
       feel: feel,
+      phone: RealPhone(),
       session: session,
       inProgress: inProgress,
     ),

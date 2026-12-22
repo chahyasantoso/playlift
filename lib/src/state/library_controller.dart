@@ -181,18 +181,9 @@ class LibraryController extends ChangeNotifier {
   /// A workout was changed in the editor: its cover and title show the change.
   void edited() => notifyListeners();
 
-  /// Workout [id] was played to the end: its cover goes to the start of the shelf, at the front,
-  /// the drum turning round to it, and Moko cheers [after] ms from now (once it is back).
-  void newest(String id, {double after = 0}) {
-    final moved = _shelf.newest(id);
-    if (!identical(moved, _shelf)) {
-      _shelf = moved;
-      store.reorder(_shelf.order);
-      _settle();
-      notifyListeners();
-    }
-    stage.cheer(after);
-  }
+  /// A workout was played to the end: Moko cheers [after] ms from now (once it is back). The
+  /// shelf keeps the user's order; Recently played shows what is new.
+  void played({double after = 0}) => stage.cheer(after);
 
   /// How long the Undo for a deleted workout stays up, in ms.
   static const undoMs = 5000;

@@ -6,8 +6,8 @@ import 'player_tests.dart';
 /// the plate. Two sets of Squat: Play, Done, the rest skipped, the next set playing by itself and
 /// logged. The leg press is busy, so it goes to the end of the queue and Walking lunge is picked;
 /// a set done already is logged, the rest skipped and the next set logged with Done. End workout
-/// plays Done: the stats roll in over confetti and Moko reaches a new level and evolves. Back to Library flies
-/// the cover home, where Leg day is now the newest album, first on the shelf.
+/// asks first, then plays Done: the stats roll in over confetti and Moko reaches a new level and evolves. Back to Library flies
+/// the cover home, to the place Leg day has on the shelf.
 final doneWalk = SceneScript.parse('''{"steps": [
   {"wait": 1500},
   {"frame": "library"},
@@ -45,6 +45,9 @@ final doneWalk = SceneScript.parse('''{"steps": [
   {"tap": {"key": "menu"}},
   {"wait": 500},
   {"tap": {"key": "menu end"}},
+  {"wait": 600},
+  {"frame": "asks first"},
+  {"tap": {"key": "end workout"}},
   {"wait": 750},
   {"frame": "holds its tick"},
   {"wait": 800},
@@ -61,7 +64,7 @@ final doneWalk = SceneScript.parse('''{"steps": [
   {"wait": 400},
   {"frame": "flying home"},
   {"wait": 2800},
-  {"frame": "newest album"},
+  {"frame": "in its own place"},
   {"wait": 3000},
   {"frame": "settled"}
 ]}''');
@@ -98,6 +101,8 @@ final doneReel = SceneScript.parse('''{"steps": [
   {"tap": {"key": "menu"}},
   {"wait": 600},
   {"tap": {"key": "menu end"}},
+  {"wait": 900},
+  {"tap": {"key": "end workout"}},
   {"wait": 4500},
   {"tap": {"key": "done back"}},
   {"wait": 2500}
@@ -122,6 +127,7 @@ final doneOverlap = {
   'level badge',
   'level glow',
   'done back',
+  'done undo',
   'roll in',
   'evolve name',
   'evolve flash',
