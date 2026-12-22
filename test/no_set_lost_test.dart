@@ -318,6 +318,26 @@ void main() {
   });
 
   group('Autoplay', () {
+    testWidgets('the menu shows each switch as it is, right after a tap', (
+      tester,
+    ) async {
+      await open(tester);
+      for (final (item, name) in [
+        ('menu autoplay', 'Autoplay next set'),
+        ('menu sound', 'Click sound'),
+      ]) {
+        await tap(tester, 'menu');
+        expect(find.text('$name: On'), findsOneWidget);
+        await tap(tester, item);
+        await tap(tester, 'menu');
+        expect(find.text('$name: Off'), findsOneWidget);
+        await tap(tester, item);
+        await tap(tester, 'menu');
+        expect(find.text('$name: On'), findsOneWidget);
+        await tap(tester, item);
+      }
+    });
+
     testWidgets('off: a rest ends with a buzz, and waits on Play', (
       tester,
     ) async {

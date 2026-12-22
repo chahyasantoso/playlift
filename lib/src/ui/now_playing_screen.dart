@@ -286,7 +286,8 @@ class _TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = Look.of(context);
     final player = context.read<PlayerController>();
-    final feel = context.read<Feel>();
+    // Watched, so the menu says On or Off as it is now each time it opens.
+    final feel = context.watch<Feel>();
     return TitleBar(
       eyebrow: 'Playing from',
       title: player.session.workout.title,
