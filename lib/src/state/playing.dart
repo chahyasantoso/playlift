@@ -20,16 +20,18 @@ class Playing extends ChangeNotifier {
 
   Playing({required this.make, WorkoutSaver? saver, PlayerController? resumed})
     : saver = saver ?? MemorySaver() {
-    if (resumed != null) _take(resumed);
+    if (resumed != null && resumed.begun) _take(resumed);
   }
 
   /// The workout in progress, or null when none is. A finished one stays until its Now playing
   /// page has gone ([end]).
   PlayerController? get current => _current;
 
-  /// The workout in progress that isn't over yet, or null.
+  /// The workout in progress that has begun and isn't over yet, or null: one only opened, with
+  /// nothing played, isn't in progress.
   PlayerController? get live => switch (_current) {
-    final player? when !player.finished && !player.discarded => player,
+    final player? when player.begun && !player.finished && !player.discarded =>
+      player,
     _ => null,
   };
 
@@ -64,8 +66,11 @@ class Playing extends ChangeNotifier {
   }
 
   void _save(PlayerController player) {
-    // One just ended stays, as before its last Done, for as long as Undo can bring it back.
-    final over = player.discarded || (player.finished && !player.canUndoEnd);
+    // One not begun has nothing to come back to. One just ended stays, as before its last Done, for as long as Undo can bring it back.
+    final over =
+        !player.begun ||
+        player.discarded ||
+        (player.finished && !player.canUndoEnd);
     saver.write(over ? '' : jsonEncode(player.toJson()));
   }
 

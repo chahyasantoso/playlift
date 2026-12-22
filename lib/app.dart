@@ -473,11 +473,11 @@ class _PlayliftAppState extends State<PlayliftApp> {
         );
       },
     );
-    // Done and back, or dropped: there is no workout in progress now. Back mid-workout leaves it
-    // going.
+    // Done and back, dropped, or never begun: there is no workout in progress now. Back mid-workout
+    // leaves it going.
     route.popped.then((_) {
       player.keep();
-      if ((player.finished || player.discarded) &&
+      if ((player.finished || player.discarded || !player.begun) &&
           identical(_playing.current, player)) {
         _playing.end();
       }

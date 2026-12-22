@@ -141,6 +141,14 @@ class PlayerController extends ChangeNotifier {
   /// Whether the workout is over.
   bool get finished => _session.phase == Phase.finished;
 
+  /// Whether the workout has begun: a set is logged, playing or being rested from. Until the first
+  /// Play or Log (or once they are taken back) it is only open, not in progress, and there is
+  /// nothing to come back to.
+  bool get begun =>
+      _session.phase == Phase.working ||
+      _session.phase == Phase.resting ||
+      _session.totals.sets > 0;
+
   /// The stage attached now, while Now playing is on screen.
   PlayerStage? get stage => _stage;
 
@@ -224,7 +232,7 @@ class PlayerController extends ChangeNotifier {
   void away() {
     keep();
     final playing = _session.playing;
-    if (finished || discarded || playing == null) return;
+    if (finished || discarded || !begun || playing == null) return;
     final exercise = _session.exercise(playing);
     final set = _session.progressOf(playing).sets + 1;
     final left = restLeftMs ?? 0;

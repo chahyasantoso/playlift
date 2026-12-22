@@ -589,6 +589,9 @@ each shown before the next.
   opens Now playing. The covers and the Recently played shelf shift up to make room. They only
   shift, and never while a page opens or closes over the Library: laying the room out again redrew
   every cover on each frame, and opening or editing an album stuttered on the phone (Dec 22).
+- **In progress from the first Play** (or Log), not from opening (the user's phone check, Dec 22):
+  opening a workout to look at it and going back leaves no mini player, no question when another is
+  opened, nothing to resume and no notification. The same goes once the only set is taken back.
 - **Starting another workout asks once.** Tapping another workout's front cover while one is in
   progress asks: "Arm day is in progress" with **Resume Arm day**, **End it and start Leg day** and
   **Cancel**. Ending it this way keeps what was logged in Recently played (no Done screen), and the

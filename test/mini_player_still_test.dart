@@ -4,6 +4,7 @@ import 'package:gerak_flutter/testing.dart' show loadSdkFonts;
 import 'package:material_ui/material_ui.dart';
 import 'package:playlift/app.dart';
 import 'package:playlift/src/state/library_controller.dart';
+import 'package:playlift/src/state/playing.dart';
 import 'package:provider/provider.dart';
 
 import 'support/history_tests.dart';
@@ -89,6 +90,8 @@ void main() {
     await open(tester);
     library(tester).tap(0);
     await frames(tester, 1600);
+    await tester.tap(find.byKey(const ValueKey<String>('play')));
+    await frames(tester, 600);
     back(tester);
     await frames(tester, 1600);
     final shelf = find.byKey(const ValueKey<String>('recent shelf'));
@@ -109,6 +112,8 @@ void main() {
     await open(tester);
     library(tester).tap(0);
     await frames(tester, 200);
+    // Begun before the page has landed.
+    Provider.of<Playing>(tester.element(flow), listen: false).current!.play();
     back(tester);
     await frames(tester, 2000);
     expect(mini.hitTestable(), findsOneWidget);
