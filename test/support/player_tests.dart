@@ -210,6 +210,21 @@ const playOverlap = {
   'moko lower R',
 };
 
+/// Big fades the frame-cost check lets through: the pages crossing over as a trip goes, and the
+/// controls giving way to Done's panel. Each is short and plays once. (The Library's page also
+/// counts while another page covers it, though it isn't drawn then: gerak-feedback 20.)
+const pageFades = {
+  'library page',
+  'player page',
+  'editor page',
+  'play parts',
+  'done panel',
+};
+
+/// What may still run when a walk ends in the middle of a set or a rest. (The set clock and the
+/// rest ring count even once their timelines are gone: gerak-feedback 21.)
+const runsOn = {'plate spin', 'set time', 'set clock', 'rest ring'};
+
 /// Gives a throwaway folder for a reel that was not asked for, and the paths to write to.
 ({String out, String? mp4, String? sheet, Directory? temp}) reelPaths(
   String name,
