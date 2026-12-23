@@ -16,6 +16,7 @@ import '../features/moko/state/moko_growth.dart';
 import '../features/moko/ui/moko_level.dart';
 import '../state/player_controller.dart';
 import '../motion/trip_stage.dart';
+import '../perf/flight_log.dart';
 import 'done_panel.dart';
 import 'guide_layer.dart';
 import '../features/moko/ui/moko_evolve.dart';
@@ -39,6 +40,7 @@ class NowPlayingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    FlightLog.mark('built Now playing');
     final look = Look.of(context);
     final finished = context.select<PlayerController, bool>(
       (player) => player.session.phase == Phase.finished,

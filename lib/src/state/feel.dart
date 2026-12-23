@@ -89,7 +89,10 @@ final class PhoneFeel implements FeelOut {
   static AudioPlayer _player(String asset) {
     final player = AudioPlayer()
       ..setPlayerMode(PlayerMode.lowLatency)
-      ..setReleaseMode(ReleaseMode.stop);
+      ..setReleaseMode(ReleaseMode.stop)
+      // Nobody asks how far a click has got. Left on, it asks the phone on every frame, and for
+      // good: in low latency mode a player never hears that its sound is over.
+      ..positionUpdater = null;
     // Quiet when the phone is on silent, and under any music that is playing.
     player.setAudioContext(
       AudioContextConfig(

@@ -16,6 +16,7 @@ import 'src/motion/motion_stage.dart';
 import 'src/motion/player_stage.dart';
 import 'src/motion/trip_stage.dart';
 import 'src/motion/trip_motion.dart';
+import 'src/perf/flight_log.dart';
 import 'src/state/feel.dart';
 import 'src/state/editor_controller.dart';
 import 'src/state/library_controller.dart';
@@ -30,6 +31,7 @@ import 'src/ui/edit_route.dart';
 import 'src/ui/editor_screen.dart';
 import 'src/ui/library_screen.dart';
 import 'src/ui/now_playing_screen.dart';
+import 'src/ui/page_veil.dart';
 import 'src/ui/parts/look_dialog.dart';
 import 'src/ui/play_route.dart';
 import 'src/ui/trip_layer.dart';
@@ -225,6 +227,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
           theme: look.theme,
           builder: (context, navigator) {
             final trip = _tripFor(context);
+            FlightLog.follow(trip);
             return MultiProvider(
               providers: [
                 Provider<TripStage>.value(value: trip),
@@ -301,7 +304,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
               route.trip.beginEdit(route.cover, workout);
               Navigator.of(context).push(route);
             };
-            return Moved(
+            return PageVeil(
               node: context.read<TripStage>().node('library page'),
               child: const _Bars(child: LibraryScreen()),
             );
