@@ -48,10 +48,8 @@ void main() {
 
   test('the order is kept, and what cannot be read starts afresh', () async {
     final saver = MemorySaver();
-    final store = WorkoutStore(saver: saver)
-      ..reorder(['leg', 'arm', 'push', 'pull', 'core']);
+    WorkoutStore(saver: saver).reorder(['leg', 'arm', 'push', 'pull', 'core']);
     expect((await WorkoutStore.load(saver)).order.first, 'leg');
     expect((await WorkoutStore.load(MemorySaver('{oops'))).order.first, 'arm');
-    expect(store.full, isFalse);
   });
 }

@@ -5,9 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/workout.dart';
 
-/// How many workouts the Library holds at most; with that many, the blank cover goes.
-const maxWorkouts = 12;
-
 /// Where the workouts are kept between runs: one JSON string.
 abstract interface class WorkoutSaver {
   /// What was written last, or null on a first run.
@@ -49,8 +46,8 @@ final class MemorySaver implements WorkoutSaver {
 ///
 /// A workout keeps its place in [workouts] for good (a new one goes at the end), so its place is
 /// also its cover's on the Library's drum; [order] is the shelf's order, which the user changes.
-/// A deleted workout leaves [order] but keeps its place, so it can be brought back; a new workout
-/// takes a deleted one's place only once every place is taken.
+/// A deleted workout leaves [order] but keeps its place, so it can be brought back, until a new
+/// workout takes the place.
 class WorkoutStore extends ChangeNotifier {
   final WorkoutSaver saver;
   final List<Workout> _workouts;
@@ -167,16 +164,18 @@ class WorkoutStore extends ChangeNotifier {
   /// The workouts' ids in the Library's order.
   List<String> get order => List.unmodifiable(_order);
 
-  /// Whether the Library holds as many workouts as it can.
-  bool get full => _workouts.length - _removed.length >= maxWorkouts;
-
   /// Whether workout [id] was deleted.
   bool isRemoved(String id) => _removed.contains(id);
 
   Workout workout(String id) => _workouts.firstWhere((w) => w.id == id);
 
   /// Where workout [id] stands among [workouts]: its cover on the drum.
-  int coverOf(String id) => _workouts.indexWhere((w) => w.id == id);
+  int coverOf(String id) => _covers[id] ?? -1;
+
+  /// Each workout's place in [_workouts]: asked for every cover each time the drum turns.
+  late final Map<String, int> _covers = {
+    for (final (i, w) in _workouts.indexed) w.id: i,
+  };
 
   /// An id no workout has yet.
   String newId() {
@@ -194,13 +193,16 @@ class WorkoutStore extends ChangeNotifier {
     if (at >= 0) {
       _workouts[at] = workout;
     } else {
-      if (full) return;
-      if (_workouts.length >= maxWorkouts) {
-        // Every place is taken: the new workout takes the first deleted one's for good.
-        final slot = _workouts.indexWhere((w) => _removed.contains(w.id));
-        _removed.remove(_workouts[slot].id);
-        _workouts[slot] = workout;
+      final gone = _workouts.indexWhere((w) => _removed.contains(w.id));
+      if (gone >= 0) {
+        // The new workout takes the first deleted one's place for good.
+        final id = _workouts[gone].id;
+        _removed.remove(id);
+        _covers.remove(id);
+        _workouts[gone] = workout;
+        _covers[workout.id] = gone;
       } else {
+        _covers[workout.id] = _workouts.length;
         _workouts.add(workout);
       }
       _order = [workout.id, ..._order];
