@@ -30,7 +30,7 @@ void main() {
         size: phone.size,
         padding: padding,
         checkCost: true,
-        allowCostlyOpacity: pageFades,
+        allowCostlyOpacity: editorFades,
         idle: runsOn,
         allowOverlap: overlap,
         sheet: sheetPath('editor_${look.name.toLowerCase()}_${phone.name}'),
@@ -68,6 +68,9 @@ void main() {
         ownWalk,
         size: phone.size,
         padding: padding,
+        checkCost: !calm,
+        allowCostlyOpacity: editorFades,
+        idle: runsOn,
         allowOverlap: overlap,
         sheet: sheetPath('own_$name'),
       );
