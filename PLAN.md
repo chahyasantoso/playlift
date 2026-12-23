@@ -222,6 +222,8 @@ tracks.
   and type themselves in letter by letter when tapped; they fade once a name is there. A hold
   lifts a row until it is dragged, so a finger that shakes a few px still leaves it lifted; while
   a row is up, a drag anywhere on the list moves it, and a tap puts it down.
+  Since Dec 23 the list is gerak's `GerakReorder`: hold and drag in one go, the list scrolls when
+  the held row nears its top or bottom edge, and letting go puts the row down.
 
 ## The creature in the prototype
 

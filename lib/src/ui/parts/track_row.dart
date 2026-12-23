@@ -14,7 +14,7 @@ class TrackRow extends StatelessWidget {
   /// Whether it is lifted to be moved.
   final bool lifted;
 
-  /// Called with a setting and a step, +1 or -1; null when the row is on its way out.
+  /// Called with a setting and a step, +1 or -1; null when it can't be changed.
   final void Function(Setting setting, int step)? onChange;
 
   const TrackRow({

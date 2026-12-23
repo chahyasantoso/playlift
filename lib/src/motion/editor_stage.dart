@@ -31,7 +31,7 @@ final class EditorStage implements MotionStage {
   );
   final Map<String, GerakNode> _nodes = {};
 
-  final Map<String, ({String name, RowValues values})> _rows = {};
+  final Map<String, ({String name, Value swipe})> _rows = {};
   var _made = 0;
 
   late final _flips = engine.value(0);
@@ -99,52 +99,27 @@ final class EditorStage implements MotionStage {
   GerakNode node(String name, {String? label}) =>
       _nodes.putIfAbsent(name, () => GerakNode(name: label ?? name));
 
-  /// The name of row [id]'s motion, made at place [place] the first time it is asked for;
-  /// [dropping] for a row just added, which drops in.
-  String row(String id, {required int place, bool dropping = false}) {
+  /// The name of row [id]'s motion, made the first time it is asked for; [dropping] for a row just
+  /// added, which drops in.
+  String row(String id, {bool dropping = false}) {
     final made = _rows[id];
     if (made != null) return made.name;
-    final name = 'row ${_made++}';
-    final values = rowWith(
+    final name = 'row ${_made++} slide';
+    // Every row's motion carries the same label, so checks can speak of rows as one.
+    final swipe = rowWith(
       engine,
-      // Every row's motion carries the same label, so checks can speak of rows as one.
-      node(name, label: 'row'),
-      node('$name slide', label: 'row slide'),
-      y: place * rowHeight,
+      node(name, label: 'row slide'),
       dropping: dropping,
     );
-    _rows[id] = (name: name, values: values);
+    _rows[id] = (name: name, swipe: swipe);
     return name;
   }
 
-  /// Row [id] glides to its place [place].
-  void place(String id, int place) =>
-      _rows[id]?.values.y.set(place * rowHeight);
-
-  /// Row [id] follows a finger to [y] px down the list.
-  void follow(String id, double y) => _rows[id]?.values.y.set(y);
-
-  /// Row [id] lifts to be moved, or sets down.
-  void lift(String id, bool up) => _rows[id]?.values.lift.set(up ? 1 : 0);
-
   /// Row [id] is swiped [x] px sideways.
-  void swipe(String id, double x) => _rows[id]?.values.x.set(x);
+  void swipe(String id, double x) => _rows[id]?.swipe.set(x);
 
-  /// Row [id] is swiped out to the left and goes; [gone] is called once it is out of sight.
-  void swipeOut(String id, void Function() gone) {
-    final made = _rows.remove(id);
-    if (made == null) return gone();
-    made.values.x.set(-swipeOutPx);
-    // A stand-in holds until the slide is out, then lets the row go.
-    final stand = GerakNode(
-      name: '${made.name} out',
-      onRemoved: (node) {
-        node.dispose();
-        gone();
-      },
-    );
-    engine.element(stand, const {'opacity': 1}).removeWith(rowGone, rowOutMs);
-  }
+  /// Row [id] is swiped out to the left; the list keeps drawing it until it is gone ([rowGone]).
+  void swipeOut(String id) => _rows.remove(id)?.swipe.set(-swipeOutPx);
 
   /// The cover has turned [flips] times, once for each colour change.
   void flip(int flips) => _flips.set(flips.toDouble());

@@ -13,7 +13,7 @@ import 'support/player_tests.dart';
 void main() {
   final phone = phones[1];
   final padding = EdgeInsets.only(top: phone.top, bottom: phone.bottom);
-  const overlap = {
+  final overlap = {
     ...libraryOverlap,
     ...tripOverlap,
     ...editorOverlap,

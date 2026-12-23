@@ -1,7 +1,6 @@
 {
   "bursts": [
     [{"call": "add"}],
-    [{"call": "lift", "args": [1, 1]}, {"call": "at", "args": [1, 1.4], "after": 120}, {"call": "at", "args": [1, 2.2], "after": 120}, {"call": "at", "args": [2, 1], "after": 40}, {"call": "at", "args": [1, 2], "after": 200}, {"call": "lift", "args": [1, 0]}],
     [{"call": "swipe", "args": [3, -60]}, {"call": "swipe", "args": [3, -140], "after": 120}, {"call": "swipe", "args": [3, -440], "after": 60}],
     [{"call": "swipe", "args": [0, -50]}, {"call": "swipe", "args": [0, 0], "after": 160}],
     [{"call": "flip", "args": [1]}],

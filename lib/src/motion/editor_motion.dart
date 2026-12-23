@@ -5,7 +5,7 @@ import 'package:gerak/tools.dart' show MotionInputs, MotionScene;
 
 import 'moves.dart';
 
-/// A track row's height in the editor, in px: each row's place is its number times this.
+/// A track row's height in the editor, in px.
 const rowHeight = 104.0;
 
 /// How far a row is swiped before it goes, in px; and how far it slides out when it does.
@@ -38,15 +38,6 @@ final rowGone = Move<double>(
   (t, start, ms, _) => t >= ms ? null : start.pose,
   name: 'row gone',
 );
-
-/// A row's place in the list as it goes: `y` its top, in px.
-Pose rowAt(double y) => {'y': y};
-
-/// A row lifted to be moved: it grows a little and stands out over the others.
-Pose rowLifted(double t, {bool calm = false}) => {
-  'scale': 1 + (calm ? 0.02 : 0.04) * t,
-  'depth': t,
-};
 
 /// A row swiped sideways by [x] px: it fades as it goes out.
 Pose rowSwiped(double x) => {
@@ -102,41 +93,11 @@ Value blankWith<N>(Engine<N> engine, N Function(String name) node) {
   return open;
 }
 
-/// The values that move one track row: where it is ([y], px), how lifted ([lift], 0 or 1) and
-/// how far it is swiped ([x], px).
-final class RowValues {
-  final Value y;
-  final Value lift;
-  final Value x;
-
-  const RowValues(this.y, this.lift, this.x);
-}
-
-/// One track row's motion on [engine]: [row] glides to its place on a spring, lifts when held,
-/// and [slide] (inside it) follows a swipe; a new row drops in ([dropping]).
-RowValues rowWith<N>(
-  Engine<N> engine,
-  N row,
-  N slide, {
-  required double y,
-  bool dropping = false,
-}) {
-  final at = engine.value(y);
-  final lift = engine.value(0);
+/// One track row's own motion on [engine], inside the list's (gerak's `GerakReorder` lifts, moves
+/// and glides the rows): it follows a swipe, and a new row drops in ([dropping]). Returns the
+/// swipe, in px.
+Value rowWith<N>(Engine<N> engine, N slide, {bool dropping = false}) {
   final x = engine.value(0);
-  engine.element(row, rowAt(y))
-    ..lane('lift', mode: LaneMode.add, order: 1)
-    ..run(
-      onValue,
-      rowAt,
-      time: engine.smooth(at, spring: springs.spatial.normal),
-    )
-    ..run(
-      posed,
-      rowLifted,
-      lane: 'lift',
-      time: engine.smooth(lift, spring: springs.spatial.normal),
-    );
   final swiped = engine.element(slide, rowSwiped(0))
     ..lane('in', mode: LaneMode.add, order: 1)
     ..run(
@@ -145,24 +106,17 @@ RowValues rowWith<N>(
       time: engine.smooth(x, spring: springs.spatial.fast),
     );
   if (dropping) swiped.run(rowIn, rowInMs, lane: 'in');
-  return RowValues(at, lift, x);
+  return x;
 }
 
-/// The editor's rows, for `dart run gerak_flutter:check`: four rows, `at(row, place)` gliding a
-/// row to a place, `lift(row, up)` lifting it, `swipe(row, px)` sliding it, and `add()` dropping
-/// in a fifth. `sheet(t)` puts Add's sheet [t] of the way up, with five rows in it, as its route
+/// The editor's rows, for `dart run gerak_flutter:check`: four rows, `swipe(row, px)` sliding
+/// one, and `add()` dropping in a fifth. `sheet(t)` puts Add's sheet [t] of the way up, with five rows in it, as its route
 /// would (the finger included); `picked()` takes its third row out, and the rows follow in their
 /// new order; `form(1)` opens the blank track into its form, and `form(0)` shuts it.
 MotionInputs rows<N>(MotionScene<N> scene) {
   final engine = scene.engine;
   final rows = [
-    for (var i = 0; i < 4; i++)
-      rowWith(
-        engine,
-        scene.node('row $i'),
-        scene.node('row $i slide'),
-        y: i * rowHeight,
-      ),
+    for (var i = 0; i < 4; i++) rowWith(engine, scene.node('row $i slide')),
   ];
   final flips = engine.value(0);
   engine
@@ -180,17 +134,8 @@ MotionInputs rows<N>(MotionScene<N> scene) {
     ..follow(share, order)
     ..arrive(share, now: 0, order: order);
   return {
-    'at': (double row, double place) =>
-        rows[row.round()].y.set(place * rowHeight),
-    'lift': (double row, double up) => rows[row.round()].lift.set(up),
-    'swipe': (double row, double px) => rows[row.round()].x.set(px),
-    'add': () => rowWith(
-      engine,
-      scene.node('row 4'),
-      scene.node('row 4 slide'),
-      y: 4 * rowHeight,
-      dropping: true,
-    ),
+    'swipe': (double row, double px) => rows[row.round()].set(px),
+    'add': () => rowWith(engine, scene.node('row 4 slide'), dropping: true),
     'flip': (double n) => flips.set(n),
     'sheet': (double t) => share.set(t, jump: true),
     'picked': () => sheet.follow(share, [0, 1, 3, 4]),
