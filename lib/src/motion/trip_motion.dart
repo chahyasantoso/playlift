@@ -63,7 +63,7 @@ const _firstLook = 0.02;
 /// At 1 it is drawn under the other page, which hides it: the way back starts there, and nothing
 /// moves yet, so that is the moment for the phone to draw it again.
 Pose libraryPageAt(double p, {bool calm = false}) {
-  if (calm) return {'opacity': 1 - p};
+  if (calm) return {'opacity': 1 - p, 'veil': 0};
   return {
     'opacity': p < _pagesMeet || p >= 1 ? 1 : 0,
     'veil': _step(0, _pagesMeet, p),
@@ -77,7 +77,7 @@ Pose libraryPageAt(double p, {bool calm = false}) {
 /// ([_firstLook]): that is the moment for the phone to draw the page for the first time, and not
 /// halfway through the flight.
 Pose playerPageAt(double p, {bool calm = false}) {
-  if (calm) return {'y': 0, 'opacity': p.clamp(0.0, 1.0)};
+  if (calm) return {'y': 0, 'opacity': p.clamp(0.0, 1.0), 'veil': 0};
   final f = _step(0.08, 0.5, p);
   return {
     'y': 36 * (1 - f),

@@ -8,7 +8,8 @@ abstract interface class MotionStage {
   /// The engine every move on this screen runs on.
   Engine<GerakNode> get engine;
 
-  /// Whether the phone asks for reduced motion.
+  /// Whether motion is reduced, by the engine's policy (`MotionPolicy`), which each page keeps in
+  /// step with the phone's setting.
   bool get reduced;
 
   /// The node named [name], made the first time it is asked for.

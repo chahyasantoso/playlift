@@ -15,9 +15,13 @@ const swipeOutPx = 440.0;
 /// How long a removed row takes to slide out, in ms.
 const rowOutMs = 280.0;
 
+/// How long a new row takes to drop in, in ms.
+const rowInMs = 560.0;
+
 /// A new row drops into the list from just above its place and settles; calm, it only fades in.
-final rowIn = Move<bool>((t, _, calm, _) {
-  final ms = calm ? 200.0 : 560.0;
+final rowIn = Move<double>((t, start, full, _) {
+  final calm = start.calm;
+  final ms = calm ? 200.0 : full;
   if (t >= ms + 1) return null;
   final u = (t / ms).clamp(0.0, 1.0);
   if (calm) return {'opacity': u};
@@ -84,16 +88,10 @@ Pose listBehind(double t) => {'opacity': 1 - _over(t, 0, 0.6), 'y': 24 * t};
 Pose underForm(double t) => {'opacity': _over(t, 0.3, 1), 'y': 16 * (1 - t)};
 
 /// Ties the blank track, the list and what is under the form to one number, 0 the list and 1 the
-/// form; calm, they change over at once.
-Value blankWith<N>(
-  Engine<N> engine,
-  N Function(String name) node, {
-  bool calm = false,
-}) {
+/// form.
+Value blankWith<N>(Engine<N> engine, N Function(String name) node) {
   final open = engine.value(0);
-  final Signal time = calm
-      ? open
-      : engine.smooth(open, stiffness: 260, damping: 30);
+  final time = engine.smooth(open, spring: springs.spatial.normal);
   for (final (name, pose) in [
     ('blank track', blankOpened),
     ('add list', listBehind),
@@ -121,7 +119,6 @@ RowValues rowWith<N>(
   N row,
   N slide, {
   required double y,
-  bool calm = false,
   bool dropping = false,
 }) {
   final at = engine.value(y);
@@ -132,26 +129,22 @@ RowValues rowWith<N>(
     ..run(
       onValue,
       rowAt,
-      time: engine.smooth(
-        at,
-        stiffness: calm ? 520 : 320,
-        damping: calm ? 46 : 30,
-      ),
+      time: engine.smooth(at, spring: springs.spatial.normal),
     )
     ..run(
-      onValue,
-      (double t) => rowLifted(t, calm: calm),
+      posed,
+      rowLifted,
       lane: 'lift',
-      time: engine.smooth(lift, stiffness: 300, damping: 22),
+      time: engine.smooth(lift, spring: springs.spatial.normal),
     );
   final swiped = engine.element(slide, rowSwiped(0))
     ..lane('in', mode: LaneMode.add, order: 1)
     ..run(
       onValue,
       rowSwiped,
-      time: engine.smooth(x, stiffness: 700, damping: 48),
+      time: engine.smooth(x, spring: springs.spatial.fast),
     );
-  if (dropping) swiped.run(rowIn, calm, lane: 'in');
+  if (dropping) swiped.run(rowIn, rowInMs, lane: 'in');
   return RowValues(at, lift, x);
 }
 
@@ -177,7 +170,7 @@ MotionInputs rows<N>(MotionScene<N> scene) {
       .run(
         onValue,
         coverFlipped,
-        time: engine.smooth(flips, stiffness: 120, damping: 14),
+        time: engine.smooth(flips, spring: springs.spatial.slow),
       );
   final share = engine.value(0);
   final sheet = SheetCascade(engine, scene.node, 'add row', layout: true);

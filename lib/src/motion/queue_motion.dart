@@ -34,9 +34,8 @@ MotionInputs queue<N>(MotionScene<N> scene) => queueWith(scene, rows: 4);
 MotionInputs queueWith<N>(
   MotionScene<N> scene, {
   required int rows,
-  bool calm = false,
 }) {
-  final motion = QueueMotion(scene, rows: rows, calm: calm);
+  final motion = QueueMotion(scene, rows: rows);
   final order = [for (var i = 0; i < rows; i++) i];
   motion.arrive(now: 0, order: order);
   return {
@@ -48,7 +47,6 @@ MotionInputs queueWith<N>(
 /// The queue's elements, built once against [share], the sheet's way up, which the sheet binds
 /// its route to each time it opens.
 final class QueueMotion<N> {
-  final bool calm;
   final Engine<N> _engine;
 
   /// The sheet's way up, 0 shut and 1 open, which everything here follows.
@@ -63,19 +61,16 @@ final class QueueMotion<N> {
   factory QueueMotion(
     MotionScene<N> scene, {
     required int rows,
-    bool calm = false,
   }) => QueueMotion._(
     scene,
-    SheetCascade(scene.engine, scene.node, 'queue row', calm: calm, layout: true),
+    SheetCascade(scene.engine, scene.node, 'queue row', calm: scene.calm, layout: true),
     rows: rows,
-    calm: calm,
   );
 
   QueueMotion._(
     MotionScene<N> scene,
     this._rows, {
     required int rows,
-    required this.calm,
   }) : _engine = scene.engine,
        share = scene.engine.value(0),
        behind = scene.engine.element(
@@ -90,18 +85,10 @@ final class QueueMotion<N> {
           .run(
             onValue,
             (double dx) => {'x': dx},
-            time: _engine.smooth(
-              _swipes[i],
-              stiffness: calm ? 420 : 520,
-              damping: calm ? 42 : 30,
-            ),
+            time: _engine.smooth(_swipes[i], spring: springs.spatial.fast),
           );
     }
-    behind.run(
-      onValue,
-      (double t) => queueBehindPose(t, calm: calm),
-      time: share,
-    );
+    behind.run(posed, queueBehindPose, time: share);
     follow(order: [for (var i = 0; i < rows; i++) i]);
   }
 

@@ -5,47 +5,11 @@ import 'package:playlift/app.dart';
 import 'package:playlift/src/motion/trip_motion.dart';
 import 'package:playlift/src/motion/trip_stage.dart';
 import 'package:playlift/src/ui/now_playing_screen.dart';
-import 'package:playlift/src/ui/steady_route.dart';
 import 'package:provider/provider.dart';
 
 /// Opening a workout builds the whole of Now playing in one frame, which takes a phone longer
 /// than a frame. The cover must not set off in it and then jump: it starts from the next frame.
 void main() {
-  test('an opening starts evenly, however long its page took to build', () {
-    final open = SteadyFlight(1);
-    expect(open.x(0), 0);
-    const built = 0.05;
-    expect(open.x(built), closeTo(1 / 120, 1e-9));
-    expect(open.x(built + 0.02), closeTo(1 / 120 + 0.02, 1e-9));
-    expect(open.isDone(built + 0.02), isFalse);
-  });
-
-  test('the way back starts evenly too', () {
-    final back = SteadyFlight.back(1);
-    expect(back.x(0), 1);
-    expect(back.x(0.18), closeTo(1 - 1 / 120, 1e-9));
-    expect(back.x(0.2), closeTo(1 - 1 / 120 - 0.02, 1e-9));
-    expect(back.dx(0.2), -1);
-  });
-
-  test('a frame held up on the way holds the flight up', () {
-    final open = SteadyFlight(1)..x(0);
-    final before = open.x(0.01);
-    expect(open.x(0.135), closeTo(before + 1 / 30, 1e-9));
-    // Asked again for the same frame, it has not moved on.
-    expect(open.x(0.135), closeTo(before + 1 / 30, 1e-9));
-  });
-
-  test('a phone slow throughout still lands', () {
-    final open = SteadyFlight(1)..x(0);
-    var frames = 0;
-    while (!open.isDone(frames * 0.1)) {
-      frames++;
-    }
-    expect(open.x(frames * 0.1), 1);
-    expect(frames * 0.1, lessThan(1.45));
-  });
-
   test('only one of the two pages is drawn at a time', () {
     for (var i = 0; i < 100; i++) {
       final library = libraryPageAt(i / 100), player = playerPageAt(i / 100);

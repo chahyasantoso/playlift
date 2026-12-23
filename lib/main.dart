@@ -13,9 +13,7 @@ import 'src/state/phone.dart';
 import 'src/state/workout_store.dart';
 
 Future<void> main() async {
-  flightLog
-      ? FlightBinding.ensureInitialized()
-      : WidgetsFlutterBinding.ensureInitialized();
+  startFlightLog();
   // Playlift is made for a portrait phone.
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);

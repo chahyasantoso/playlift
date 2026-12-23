@@ -20,6 +20,7 @@ void main() {
         checkCost: true,
         allowCostlyOpacity: pageFades,
         idle: runsOn,
+        allowResizedText: smallTexts,
         allowOverlap: playOverlap,
         sheet: sheetPath('queue_${look.name.toLowerCase()}'),
       );

@@ -16,6 +16,9 @@ const flipMs = 640.0;
 /// The least time between two dips of the plate, in ms.
 const _bumpGapMs = 180.0;
 
+/// The bump's spring: quick, with plenty of ring.
+final _bumpSpring = SpringOptions.feel(ms: 275, bounce: 0.63);
+
 /// The plate, for `dart run gerak_flutter:check`: see [plateWith].
 MotionInputs plate<N>(MotionScene<N> scene) => plateWith(scene);
 
@@ -30,9 +33,9 @@ MotionInputs plate<N>(MotionScene<N> scene) => plateWith(scene);
 /// - `flip()`: the next exercise: the plate turns over through 180 degrees, its new face on the
 ///   back (the screen draws face `n` where `rotateY` is near `n * 180`).
 ///
-/// With [calm] (reduced motion) the face stands still, a rep does not bump the plate, and a flip
+/// With reduced motion (the engine's policy) the face stands still, a rep does not bump the plate, and a flip
 /// shows the next face at once.
-MotionInputs plateWith<N>(MotionScene<N> scene, {bool calm = false}) {
+MotionInputs plateWith<N>(MotionScene<N> scene) {
   final engine = scene.engine;
   final plate = engine.element(scene.node('plate'), const {
     'rotateX': plateTilt,
@@ -47,30 +50,29 @@ MotionInputs plateWith<N>(MotionScene<N> scene, {bool calm = false}) {
 
   return {
     'work': () {
-      if (calm) return;
+      if (scene.calm) return;
       face.run(spin, (rate: workRate, rampMs: 700.0));
     },
     'rest': () {
-      if (calm) return;
+      if (scene.calm) return;
       face.run(spin, (rate: 0.0, rampMs: 1200.0));
     },
     'bump': () {
       final now = engine.time().current;
-      if (calm || now - bumped < _bumpGapMs) return;
+      if (scene.calm || now - bumped < _bumpGapMs) return;
       bumped = now;
       plate.run(
         kick,
-        const KickParams(
-          speed: {'rotateX': 140, 'scale': -0.9},
-          stiffness: 520,
-          damping: 17,
+        KickParams(
+          speed: const {'rotateX': 140, 'scale': -0.9},
+          spring: _bumpSpring,
         ),
         lane: 'bump',
       );
     },
     'flip': () {
       side += 180;
-      if (calm) {
+      if (scene.calm) {
         plate
           ..cut()
           ..run(jumpTo, {'rotateX': plateTilt, 'rotateY': side, 'scale': 1.0});

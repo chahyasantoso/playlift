@@ -8,6 +8,7 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 import '../domain/workout.dart';
 import '../features/moko/motion/moko_motion.dart';
 import 'motion_stage.dart';
+import 'moves.dart';
 import 'plate_motion.dart';
 import 'trip_motion.dart';
 
@@ -67,14 +68,19 @@ final class TripStage implements MotionStage {
   final FrameClock clock;
   final bool _ownClock;
 
+  /// The policy the engine starts with; the page keeps it in step with the phone's setting.
+  final MotionPolicy _policy;
+
+  /// Whether motion is reduced: the engine's policy, now.
   @override
-  final bool reduced;
+  bool get reduced => engine.policy.isReduced;
 
   final WidgetWriter _widgets = WidgetWriter();
   @override
   late final Engine<GerakNode> engine = createEngine(
     clock: clock,
     writer: _widgets,
+    policy: _policy,
   );
   final Map<String, GerakNode> _nodes = {};
 
@@ -107,7 +113,7 @@ final class TripStage implements MotionStage {
   /// [route] is where the trip starts: 1 when the app opens straight into Now playing.
   TripStage({
     FrameClock? clock,
-    required this.reduced,
+    this._policy = MotionPolicy.full,
     double route = 0,
     this.moko = false,
   }) : _ownClock = clock == null,
@@ -118,25 +124,13 @@ final class TripStage implements MotionStage {
     if (moko) mokoWith(scene, calm: reduced).rest();
     engine
         .element(node('library page'), libraryPageAt(route, calm: reduced))
-        .run(
-          onValue,
-          (double p) => libraryPageAt(p, calm: reduced),
-          time: _route,
-        );
+        .run(posed, libraryPageAt, time: _route);
     engine
         .element(node('player page'), playerPageAt(route, calm: reduced))
-        .run(
-          onValue,
-          (double p) => playerPageAt(p, calm: reduced),
-          time: _route,
-        );
+        .run(posed, playerPageAt, time: _route);
     engine
         .element(node('editor page'), editorPageAt(0, calm: reduced))
-        .run(
-          onValue,
-          (double p) => editorPageAt(p, calm: reduced),
-          time: _route,
-        );
+        .run(posed, editorPageAt, time: _route);
   }
 
   /// The node named [name]. Moko's parts here are the flying Moko's, named apart from the

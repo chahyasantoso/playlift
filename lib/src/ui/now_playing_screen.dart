@@ -40,12 +40,12 @@ class NowPlayingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    FlightLog.mark('built Now playing');
+    flights.note('built Now playing');
     final look = Look.of(context);
     final finished = context.select<PlayerController, bool>(
       (player) => player.session.phase == Phase.finished,
     );
-    final calm = context.read<PlayerStage>().reduced;
+    final calm = context.watch<MotionPolicy>().isReduced;
     // Material gives the text its look's default style (and no debug underline).
     return Material(
       color: look.page,
@@ -504,7 +504,6 @@ class _Exercise extends StatelessWidget {
             child: SwapText(
               look.loud(finished ? 'Workout done' : exercise.name),
               engine: context.read<MotionStage>().engine,
-              reduced: context.read<MotionStage>().reduced,
               name: 'title letter',
               style: look.display.copyWith(fontSize: 40, color: look.ink),
             ),
@@ -683,7 +682,6 @@ class _SoFar extends StatelessWidget {
       ms: 260,
       enter: const {'opacity': 0},
       out: const {'opacity': 0},
-      reduced: stage.reduced,
       name: 'so far',
       child: Row(
         key: ValueKey<Object>((showReps, showHeld)),

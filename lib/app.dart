@@ -31,7 +31,6 @@ import 'src/ui/edit_route.dart';
 import 'src/ui/editor_screen.dart';
 import 'src/ui/library_screen.dart';
 import 'src/ui/now_playing_screen.dart';
-import 'src/ui/page_veil.dart';
 import 'src/ui/parts/look_dialog.dart';
 import 'src/ui/play_route.dart';
 import 'src/ui/trip_layer.dart';
@@ -169,13 +168,20 @@ class _PlayliftAppState extends State<PlayliftApp> {
     }
   }
 
+  /// How much moves: the phone's reduced motion setting, followed as it changes, unless a test
+  /// says.
+  MotionPolicy _policyFor(BuildContext context) =>
+      reduced ?? reducedMotion(context)
+      ? MotionPolicy.reduced
+      : MotionPolicy.full;
+
   /// The trip between the Library and Now playing; made with the first build, where the phone's
   /// reduced motion setting can be read.
   TripStage? _trip;
 
   TripStage _tripFor(BuildContext context) => _trip ??= TripStage(
     clock: clock,
-    reduced: reduced ?? reducedMotion(context),
+    policy: _policyFor(context),
     route: widget.open == null ? 0 : 1,
     moko: widget.moko,
   );
@@ -228,17 +234,20 @@ class _PlayliftAppState extends State<PlayliftApp> {
           theme: look.theme,
           builder: (context, navigator) {
             final trip = _tripFor(context);
-            FlightLog.follow(trip);
+            followFlights(trip);
             return MultiProvider(
               providers: [
+                Provider<MotionPolicy>.value(value: _policyFor(context)),
                 Provider<TripStage>.value(value: trip),
                 Provider<MotionStage>.value(value: trip),
               ],
               // Its frame times are the whole app's; its counts are the trip's engine alone.
-              child: GerakPerfOverlay(
-                engine: trip.engine,
-                enabled: perfOverlay,
-                child: TripLayer(trip: trip, child: navigator!),
+              child: _FollowsPolicy(
+                child: GerakPerfOverlay(
+                  engine: trip.engine,
+                  enabled: perfOverlay,
+                  child: TripLayer(trip: trip, child: navigator!),
+                ),
               ),
             );
           },
@@ -261,12 +270,14 @@ class _PlayliftAppState extends State<PlayliftApp> {
     transitionDuration: Duration.zero,
     opaque: true,
     builder: (context) {
-      final calm = reduced ?? reducedMotion(context);
       return MultiProvider(
         providers: [
           Provider<LibraryStage>(
-            create: (_) =>
-                LibraryStage(clock: clock, reduced: calm, moko: widget.moko),
+            create: (c) => LibraryStage(
+              clock: clock,
+              policy: c.read<MotionPolicy>(),
+              moko: widget.moko,
+            ),
             dispose: (_, stage) => stage.dispose(),
           ),
           Provider<MotionStage>(create: (c) => c.read<LibraryStage>()),
@@ -307,7 +318,8 @@ class _PlayliftAppState extends State<PlayliftApp> {
             };
             return PageVeil(
               node: context.read<TripStage>().node('library page'),
-              child: const _Bars(child: LibraryScreen()),
+              color: Look.of(context).page,
+              child: const _FollowsPolicy(child: _Bars(child: LibraryScreen())),
             );
           },
         ),
@@ -412,11 +424,11 @@ class _PlayliftAppState extends State<PlayliftApp> {
       workout: draft.toWorkout('new'),
       trip: _tripFor(context),
       builder: (context) {
-        final calm = reduced ?? reducedMotion(context);
         return MultiProvider(
           providers: [
             Provider<EditorStage>(
-              create: (_) => EditorStage(clock: clock, reduced: calm),
+              create: (c) =>
+                  EditorStage(clock: clock, policy: c.read<MotionPolicy>()),
               dispose: (_, stage) => stage.dispose(),
             ),
             Provider<MotionStage>(create: (c) => c.read<EditorStage>()),
@@ -442,7 +454,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
                     },
             ),
           ],
-          child: const _Bars(child: EditorScreen()),
+          child: const _FollowsPolicy(child: _Bars(child: EditorScreen())),
         );
       },
     );
@@ -461,14 +473,13 @@ class _PlayliftAppState extends State<PlayliftApp> {
       cover: _store.coverOf(workout.id),
       trip: _tripFor(context),
       builder: (context) {
-        final calm = reduced ?? reducedMotion(context);
         return MultiProvider(
           providers: [
             Provider<PlayerStage>(
-              create: (_) {
+              create: (c) {
                 final stage = PlayerStage(
                   clock: clock,
-                  reduced: calm,
+                  policy: c.read<MotionPolicy>(),
                   cards: workout.exercises.length,
                   moko: widget.moko,
                 );
@@ -483,7 +494,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
             Provider<MotionStage>(create: (c) => c.read<PlayerStage>()),
             ChangeNotifierProvider<PlayerController>.value(value: player),
           ],
-          child: const _Bars(child: NowPlayingScreen()),
+          child: const _FollowsPolicy(child: _Bars(child: NowPlayingScreen())),
         );
       },
     );
@@ -498,6 +509,21 @@ class _PlayliftAppState extends State<PlayliftApp> {
     });
     return route;
   }
+}
+
+/// Keeps the engine of the [MotionStage] above it in step with the app's [MotionPolicy], so a
+/// change of the phone's reduced motion setting is followed at once.
+class _FollowsPolicy extends StatelessWidget {
+  final Widget child;
+
+  const _FollowsPolicy({required this.child});
+
+  @override
+  Widget build(BuildContext context) => GerakMotionScope(
+    engine: context.read<MotionStage>().engine,
+    policy: context.watch<MotionPolicy>(),
+    child: child,
+  );
 }
 
 /// The status bar and navigation bar in the look's colours, around a screen.

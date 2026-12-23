@@ -3,8 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:playlift/app.dart';
 import 'package:playlift/src/domain/workout.dart';
+import 'package:playlift/src/look/look.dart';
 import 'package:playlift/src/state/library_controller.dart';
 import 'package:playlift/src/state/workout_store.dart';
+import 'package:playlift/src/ui/parts/cover_face.dart';
 import 'package:provider/provider.dart';
 
 /// Every cover on the drum is a picture taken of a live widget, large enough to stay sharp, so
@@ -82,5 +84,28 @@ void main() {
     await tester.fling(drum, const Offset(-160, 0), 600);
     await frames(tester, 60);
     expect(taken, 1);
+  });
+
+  testWidgets('another look takes each cover once, not on every frame of it', (
+    tester,
+  ) async {
+    await openLibrary(tester);
+    final drum = find.byKey(const ValueKey<String>('cover flow'));
+    Provider.of<LookChoice>(tester.element(drum), listen: false).next();
+    await frames(tester, 60);
+    expect(taken, store.workouts.length + 1);
+  });
+
+  testWidgets('a cover keeps the text style of the page it lies on', (
+    tester,
+  ) async {
+    await openLibrary(tester);
+    final flow = tester.element(
+      find.byKey(const ValueKey<String>('cover flow')),
+    );
+    final face = tester.element(
+      find.byType(CoverFace, skipOffstage: false).first,
+    );
+    expect(DefaultTextStyle.of(face).style, DefaultTextStyle.of(flow).style);
   });
 }

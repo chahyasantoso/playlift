@@ -518,6 +518,7 @@ void main() {
         size: phones[1].size,
         padding: EdgeInsets.only(top: phones[1].top, bottom: phones[1].bottom),
         checkCost: !calm,
+        allowResizedText: smallTexts,
         allowCostlyOpacity: pageFades,
         idle: runsOn,
         allowOverlap: {
@@ -542,6 +543,7 @@ void main() {
         size: phones[1].size,
         padding: EdgeInsets.only(top: phones[1].top, bottom: phones[1].bottom),
         checkCost: !calm,
+        allowResizedText: smallTexts,
         allowCostlyOpacity: editorFades,
         idle: runsOn,
         allowOverlap: const {

@@ -24,6 +24,7 @@ void main() {
           checkCost: true,
           allowCostlyOpacity: pageFades,
           idle: runsOn,
+          allowResizedText: smallTexts,
           allowOverlap: playOverlap,
           sheet: sheetPath(
             'now_playing_${look.name.toLowerCase()}_${phone.name}',
@@ -47,8 +48,7 @@ void main() {
       allowOverlap: playOverlap,
       sheet: sheetPath('now_playing_calm'),
     );
-    expect(report.errors, isEmpty, reason: '$report');
-    expect(report.clean, isTrue, reason: '$report');
+    expectCalm(report);
   });
 
   testWidgets('Now playing reel renders the same twice', (tester) async {

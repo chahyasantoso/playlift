@@ -88,7 +88,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
   @override
   Widget build(BuildContext context) {
     final player = context.watch<Playing>().live;
-    FlightLog.mark('built the mini player');
+    flights.note('built the mini player');
     return Moved(
       node: _stage.node('mini bar'),
       // Its clock ticks on a layer of its own, so a second going by repaints only the bar.

@@ -1,10 +1,24 @@
 import 'dart:math' as math;
 
 import 'package:gerak/gerak.dart';
+import 'package:gerak/moves.dart' show GerakMotion;
 
 // gerak's own onValue (a pose as a function of a value's number) and its sheet-row cascade, for
 // the motion files that import this.
 export 'package:gerak/moves.dart' show SheetCascade, onValue;
+
+/// Playlift's springs, gerak's lively set: `springs.spatial` for what moves, turns or grows and
+/// `springs.effects` for what only fades, each `fast`, `normal` or `slow`. A motion with a bounce of
+/// its own (the plate's bump, the big button's press, Done's pop) writes it by feel instead.
+const springs = GerakMotion.expressiveDefaults;
+
+/// As [onValue], for a pose that is calmer with reduced motion: it is told so by the engine's
+/// policy, so it follows the phone's setting even as it changes. The calm pose must set every key
+/// the full one does: one it leaves out stays at the last number the full one gave it.
+final posed = Move<Pose Function(double t, {bool calm})>(
+  (t, start, pose, _) => pose(t, calm: start.calm),
+  name: 'posed',
+);
 
 /// Parameters for [spin]: the turning speed to reach, in degrees a second, and how long it takes
 /// to get there from the speed it had.
@@ -15,12 +29,13 @@ double turned(double degrees) => ((degrees % 360) + 360) % 360;
 
 /// Turns `rotate` at a speed that changes evenly from the one it had to `rate` over `rampMs`, then
 /// keeps turning at `rate`. The angle is kept within one turn, so `rotate` steps from 360 back to
-/// 0 on purpose (a check lists it as a stepping key).
+/// 0 on purpose (a check lists it as a stepping key). With reduced motion it stops where it is.
 ///
 /// A `rate` of 0 stops the turn upright, at 0: it slows evenly to a stop on the next whole turn
 /// at least `rampMs` away, so it always comes to rest the same way up.
 final spin = Move<SpinParams>((t, start, params, _) {
   final from = turned(start.pose['rotate'] ?? 0);
+  if (start.calm) return t >= 1 ? null : {'rotate': from};
   // A speed past two turns a second is the step from 360 to 0, not a real speed.
   final measured = start.speed['rotate'] ?? 0;
   final r0 = measured.abs() > 720 ? 0.0 : measured;

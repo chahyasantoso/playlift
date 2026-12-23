@@ -210,26 +210,28 @@ const playOverlap = {
   'moko lower R',
 };
 
-/// Big fades the frame-cost check lets through: the pages crossing over as a trip goes, and the
-/// controls giving way to Done's panel. Each is short and plays once. (The Library's page also
-/// counts while another page covers it, though it isn't drawn then: gerak-feedback 20.)
-const pageFades = {
-  'library page',
-  'player page',
-  'editor page',
-  'play parts',
-  'done panel',
-};
+/// Big fades the frame-cost check lets through: the controls giving way to Done's panel. Each is
+/// short and plays once.
+const pageFades = {'play parts', 'done panel'};
 
-/// What may still run when a walk ends in the middle of a set or a rest. (The set clock, the
-/// hold's time and the rest ring count even once their timelines are gone: gerak-feedback 21.)
-const runsOn = {
-  'plate spin',
-  'set time',
-  'set clock',
-  'hold time',
-  'rest ring',
-};
+/// What may still run when a walk ends in the middle of a set or a rest.
+const runsOn = {'plate spin', 'set time', 'hold time', 'rest ring'};
+
+/// The few letters that may change size as they move, on purpose: a held track lifting, the big
+/// button giving under the finger, and a past session's card coming in. Never a page of text.
+const smallTexts = {'row', 'done button', 'recent card 4'};
+
+/// Checks a walk with reduced motion: clean, but for a sheet's rows, which take their new places in
+/// one step when the list changes, as nothing glides.
+void expectCalm(SceneReport report) {
+  expect(report.errors, isEmpty, reason: '$report');
+  expect(report.findings, isEmpty, reason: '$report');
+  expect(
+    report.jumps,
+    everyElement(anyOf(startsWith('add row'), startsWith('queue row'))),
+    reason: '$report',
+  );
+}
 
 /// Gives a throwaway folder for a reel that was not asked for, and the paths to write to.
 ({String out, String? mp4, String? sheet, Directory? temp}) reelPaths(

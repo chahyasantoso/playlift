@@ -38,6 +38,7 @@ void main() {
         checkCost: true,
         allowCostlyOpacity: pageFades,
         idle: runsOn,
+        allowResizedText: smallTexts,
         allowOverlap: overlap,
         sheet: sheetPath('done_${look.name.toLowerCase()}_${phone.name}'),
       );
@@ -57,8 +58,7 @@ void main() {
       allowOverlap: overlap,
       sheet: sheetPath('done_calm'),
     );
-    expect(report.errors, isEmpty, reason: '$report');
-    expect(report.clean, isTrue, reason: '$report');
+    expectCalm(report);
   });
 
   testWidgets('Done reel renders the same twice', (tester) async {

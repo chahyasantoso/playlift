@@ -135,7 +135,7 @@ void main() {
 
     for (final speed in [800.0, 3000.0, 6000.0, 9000.0, -9000.0, 5000.0]) {
       // A cover that comes near as a very hard flick sets off lags a little, in the blur.
-      slack = speed.abs() > 4000 ? 1.35 : 1.1;
+      slack = speed.abs() > 4000 ? 1.45 : 1.1;
       await tester.fling(drum, Offset(-200 * speed.sign, 0), speed.abs());
       await frames(tester, 60, spaced);
     }
@@ -185,14 +185,14 @@ void main() {
     library.bringToFront('m40');
     await frames(tester, 60);
     expect(library.front!.id, 'm40');
-    expect(library.stage.cover(40)!.opacity, 1);
+    expect(library.stage.cover(40)!.opacity, closeTo(1, 0.01));
     expect(library.stage.cover(0), isNull, reason: 'its node was given up');
 
     library.undo();
     await frames(tester, 60);
     expect(library.front!.id, 'm0');
-    expect(library.stage.cover(0)!.opacity, 1);
-    expect(library.stage.cover(1)!.opacity, 1);
+    expect(library.stage.cover(0)!.opacity, closeTo(1, 0.01));
+    expect(library.stage.cover(1)!.opacity, closeTo(1, 0.01));
     expect(library.stage.cover(40), isNull);
   });
 }

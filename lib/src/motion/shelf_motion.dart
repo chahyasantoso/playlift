@@ -42,6 +42,21 @@ Pose coverPose(double s, {bool calm = false}) {
   };
 }
 
+/// What being lifted off the drum by [t] adds to a cover: 0 on the drum, 1 up to be moved.
+Pose coverLifted(double t, {bool calm = false}) => calm
+    ? {'y': 0, 'scale': 1 + 0.04 * t, 'depth': 40 * t}
+    : {'y': -22 * t, 'scale': 1 + 0.07 * t, 'depth': 40 * t};
+
+/// What falling off the drum by [t] adds to a cover: 0 on the drum, 1 gone. Scale and opacity
+/// multiply in an added lane, so 1 leaves the cover as it is.
+Pose coverGone(double t, {bool calm = false}) => calm
+    ? {'y': 0, 'scale': 1, 'opacity': (1 - t).clamp(0.0, 1.0)}
+    : {
+        'y': 120 * t,
+        'scale': 1 - 0.18 * t,
+        'opacity': (1 - 1.2 * t).clamp(0.0, 1.0),
+      };
+
 /// The shelf, for `dart run gerak_flutter:check`: five covers; see [shelfWith].
 MotionInputs shelf<N>(MotionScene<N> scene) => shelfWith(scene, covers: 5);
 
@@ -63,81 +78,49 @@ double placeOfPose(Pose pose, {bool calm = false}) =>
 /// - `lean(degrees)`: every cover leans round by that many degrees, as a swipe's speed pulls them;
 ///   it springs there, and back when set to 0.
 ///
-/// With [calm] (reduced motion) the covers stand in a flat row, never lean, and every spring is
-/// short and firm.
-MotionInputs shelfWith<N>(
-  MotionScene<N> scene, {
-  required int covers,
-  bool calm = false,
-}) {
+/// With reduced motion (the engine's policy) the covers stand in a flat row and never lean.
+MotionInputs shelfWith<N>(MotionScene<N> scene, {required int covers}) {
   final engine = scene.engine;
-  double stiff(double soft) => calm ? 420 : soft;
-  double firm(double soft) => calm ? 42 : soft;
-
   final places = <Value>[];
   final lifts = <Value>[];
   final gones = <Value>[];
   final lean = engine.value(0);
-  final leaned = engine.smooth(lean, stiffness: 120, damping: 14);
+  final leaned = engine.smooth(lean, spring: springs.spatial.slow);
   void make() {
     final i = places.length;
     places.add(engine.value(i.toDouble()));
     lifts.add(engine.value(0));
     gones.add(engine.value(0));
-    final cover =
-        engine.element(
-            scene.node('cover $i'),
-            coverPose(i.toDouble(), calm: calm),
-          )
-          ..lane('lift', mode: LaneMode.add, order: 1)
-          ..lane('lean', mode: LaneMode.add, order: 2)
-          ..lane('gone', mode: LaneMode.add, order: 3)
-          ..run(
-            onValue,
-            (double s) => coverPose(s, calm: calm),
-            time: engine.smooth(
-              places[i],
-              stiffness: stiff(190),
-              damping: firm(24),
-            ),
-          )
-          ..run(
-            onValue,
-            (double t) => calm
-                ? {'scale': 1 + 0.04 * t, 'depth': 40 * t}
-                : {'y': -22 * t, 'scale': 1 + 0.07 * t, 'depth': 40 * t},
-            lane: 'lift',
-            time: engine.smooth(
-              lifts[i],
-              stiffness: stiff(260),
-              damping: firm(18),
-            ),
-          )
-          ..run(
-            onValue,
-            // Scale and opacity multiply in an added lane, so 1 leaves the cover as it is.
-            (double t) => calm
-                ? {'opacity': (1 - t).clamp(0.0, 1.0)}
-                : {
-                    'y': 120 * t,
-                    'scale': 1 - 0.18 * t,
-                    'opacity': (1 - 1.2 * t).clamp(0.0, 1.0),
-                  },
-            lane: 'gone',
-            time: engine.smooth(
-              gones[i],
-              stiffness: stiff(150),
-              damping: firm(22),
-            ),
-          );
-    if (!calm) {
-      cover.run(
-        onValue,
-        (double t) => {'rotateY': t},
+    engine.element(
+        scene.node('cover $i'),
+        coverPose(i.toDouble(), calm: scene.calm),
+      )
+      ..lane('lift', mode: LaneMode.add, order: 1)
+      ..lane('lean', mode: LaneMode.add, order: 2)
+      ..lane('gone', mode: LaneMode.add, order: 3)
+      ..run(
+        posed,
+        coverPose,
+        time: engine.smooth(places[i], spring: springs.spatial.slow),
+      )
+      ..run(
+        posed,
+        coverLifted,
+        lane: 'lift',
+        time: engine.smooth(lifts[i], spring: springs.spatial.normal),
+      )
+      ..run(
+        posed,
+        coverGone,
+        lane: 'gone',
+        time: engine.smooth(gones[i], spring: springs.spatial.slow),
+      )
+      ..run(
+        posed,
+        (double t, {bool calm = false}) => {'rotateY': calm ? 0.0 : t},
         lane: 'lean',
         time: leaned,
       );
-    }
   }
 
   int made(double cover) {
@@ -157,6 +140,6 @@ MotionInputs shelfWith<N>(
     'gone': (double cover, double share) => gones[made(cover)].set(share),
     'gone now': (double cover, double share) =>
         gones[made(cover)].set(share, jump: true),
-    'lean': (double degrees) => lean.set(calm ? 0 : degrees.clamp(-16, 16)),
+    'lean': (double degrees) => lean.set(degrees.clamp(-16, 16)),
   };
 }

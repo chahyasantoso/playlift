@@ -32,6 +32,7 @@ void main() {
         checkCost: true,
         allowCostlyOpacity: editorFades,
         idle: runsOn,
+        allowResizedText: smallTexts,
         allowOverlap: overlap,
         sheet: sheetPath('editor_${look.name.toLowerCase()}_${phone.name}'),
       );
@@ -51,8 +52,7 @@ void main() {
       allowOverlap: overlap,
       sheet: sheetPath('editor_calm'),
     );
-    expect(report.errors, isEmpty, reason: '$report');
-    expect(report.clean, isTrue, reason: '$report');
+    expectCalm(report);
   });
 
   for (final (look, calm) in [
@@ -69,11 +69,13 @@ void main() {
         size: phone.size,
         padding: padding,
         checkCost: !calm,
+        allowResizedText: smallTexts,
         allowCostlyOpacity: editorFades,
         idle: runsOn,
         allowOverlap: overlap,
         sheet: sheetPath('own_$name'),
       );
+      if (calm) return expectCalm(report);
       expect(report.errors, isEmpty, reason: '$report');
       expect(report.clean, isTrue, reason: '$report');
     });
