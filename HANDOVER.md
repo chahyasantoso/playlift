@@ -7,7 +7,7 @@ Read this first, then PLAN.md. Update this file at the end of every milestone.
 Summary: milestones 1 to 8 are done and on main, and Moko is dormant (off by default). Since then:
 a workout keeps playing after you leave Now playing (a mini player, saved sessions, a buzz on a
 locked phone), you can add exercises of your own and exercises counted in time, the Library holds
-any number of workouts, and the motion runs on the newest gerak (`983c14e`) with nothing open in
+any number of workouts, and the motion runs on the newest gerak (`983c14e`) with eight open findings (A to H) in
 `docs/gerak-feedback.md`. The queue, past-session and Add panels are real bottom sheets. CI runs
 analyze and test on every PR. The dated entries below are the log.
 
@@ -213,7 +213,7 @@ dependency_overrides:
   widget first, with gerak moving what is inside and behind it.
 
 - What Playlift needs from gerak-flutter (bugs, gaps, workarounds kept here) is tracked in
-  `docs/gerak-feedback.md`. Nothing is open. Add to it whenever gerak gets in the way, and drop the
+  `docs/gerak-feedback.md`. Eight findings (A to H, Dec 23) are open in gerak and were sent to the gerak-flutter project; the rest is Done. Add to it whenever gerak gets in the way, and drop the
   workaround when a fix lands.
 
 - gerak-flutter is a git dependency pinned to `983c14e` (Dec 23), gerak-flutter main after

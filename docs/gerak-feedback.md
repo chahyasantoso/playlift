@@ -9,7 +9,79 @@ Pinned gerak-flutter: `983c14e` (Dec 23, 2026), main after PR 35 merged.
 
 ## Open
 
-Nothing is open.
+Found while moving Playlift to gerak `983c14e` (Dec 23, 2026), named A to H. They were sent to the
+gerak-flutter project. Most important first.
+
+### A. A pose that leaves a key out keeps its old value, and nothing warns about it (pitfall, high)
+
+- **What happened:** Playlift's page fade returned `{opacity, veil}` normally and only `{opacity}`
+  when calm. With "Remove animations" switched on while the app was open, `veil` stayed at 1 and
+  two pages were blank. Tests that start calm pass, so it hid.
+- **Playlift now:** every calm pose names every key, and `test/reduced_motion_test.dart` compares
+  the keys of both versions.
+- **Fix in gerak:** say under "Reduced motion" in the guide that a move returns the same keys at
+  every `t`, calm version included. In debug, warn when a run stops writing a key it wrote before,
+  or put a key that disappears back to its identity.
+
+### B. The scene check can't switch reduced motion while a scene runs (gap, medium)
+
+- `checkScene(calm: true)` is calm from the start, which is exactly the case that worked in A.
+- **Fix in gerak:** a script step such as `{"calm": true}`.
+
+### C. "Only fades" is not what users see for page transitions (documentation, medium)
+
+- **What happens:** with Android's "Remove animations" on, Flutter shortens normal animation
+  controllers to 5% of their length, and `GerakPageRoute` lets it, on purpose. Playlift's 260 ms fade
+  measured about 13 ms, so pages appear at once. The user noticed and asked if it was normal. The guide
+  says the ready-made transitions "only fade" under reduced motion; by the code they go the same
+  way, but that was not measured.
+- **Fix in gerak:** say in the guide that appearing at once is the answer to "Remove animations",
+  and that motion on the engine's own clock keeps its length. A real fade needs a controller with
+  `AnimationBehavior.preserve`.
+
+### D. `FrameLog` counts waiting as slowness at the end of a stretch (rough edge, medium)
+
+- **What happens:** it keeps counting frames for a while after the landing. When nothing needs
+  drawing, the next frame comes 100 or 125 ms later and is listed as slow, with a UI time of 5 ms.
+  It looks like a stutter and isn't. The "slow" count is also hard to use: smooth movements still had
+  5 to 20 slow frames out of about 100.
+- **Fix in gerak:** leave out gaps where no frame was asked for, and add a line for the middle of
+  the movement alone (10% to 90%): longest gap and worst GPU time. That line matched what the user
+  felt. Doing this first makes the log much easier to read.
+
+### E. `GerakReorder` doesn't tell a row where it is shown during a drag (gap, low)
+
+- `ReorderItemContext.index` stays the old place until the drop, so a row that shows its number has
+  to work out its new one from `DraggingReorder.fromIndex` and `targetIndex`.
+- **Playlift now:** `_shownAt` in `lib/src/ui/editor_screen.dart`.
+- **Fix in gerak:** a `shownIndex` on `ReorderItemContext`.
+
+### F. `GerakReorder` builds every row again on each change of the drag (performance, low)
+
+- Playlift keeps each row's widget and hands back the same one while nothing it shows has changed.
+  With that, a drag with scrolling took at most 13 ms UI on the phone. Without it was not measured.
+- **Fix in gerak:** document the pattern, or build only the rows whose context changed.
+
+### G. No way back from `rubberBand` (gap, low)
+
+- To catch something with a finger while it is stretched past its end, you need the pull that gives
+  that stretch. Playlift inverts the formula by hand and repeats its 0.55, which breaks silently if
+  gerak changes it (`_unbanded` in `lib/src/state/library_controller.dart`).
+- **Fix in gerak:** an `unband` next to `rubberBand`.
+
+### H. Drawing a page once before it moves is only built into the ready-made transitions (gap, low)
+
+- A page that gerak moves itself does it by hand: opacity 0.004 for the first 2% of the way, then 0
+  until it shows. Playlift's own flights copy that (`firstLook` in `lib/src/motion/trip_motion.dart`,
+  also used in `grow_motion.dart`).
+- **Fix in gerak:** offer it next to `PageVeil`.
+
+### What Playlift still does itself, on purpose
+
+- The cover's flight onto the plate and into the editor (it spins, turns into a disc and flips,
+  which no ready-made flight does).
+- The mini player's growth (`lib/src/motion/grow_motion.dart`, on `MorphBox`). If a second app needs
+  it, a ready-made "grow a page out of a bar" would be worth having in gerak.
 
 ## Done
 
