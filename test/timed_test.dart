@@ -386,6 +386,9 @@ void main() {
         walk,
         size: phones[1].size,
         padding: EdgeInsets.only(top: phones[1].top, bottom: phones[1].bottom),
+        checkCost: !calm,
+        allowCostlyOpacity: pageFades,
+        idle: runsOn,
         allowOverlap: {
           ...libraryOverlap,
           ...playOverlap,
@@ -407,6 +410,9 @@ void main() {
         timedWalk,
         size: phones[1].size,
         padding: EdgeInsets.only(top: phones[1].top, bottom: phones[1].bottom),
+        checkCost: !calm,
+        allowCostlyOpacity: editorFades,
+        idle: runsOn,
         allowOverlap: const {
           ...libraryOverlap,
           ...tripOverlap,

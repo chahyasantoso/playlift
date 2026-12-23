@@ -221,9 +221,15 @@ const pageFades = {
   'done panel',
 };
 
-/// What may still run when a walk ends in the middle of a set or a rest. (The set clock and the
-/// rest ring count even once their timelines are gone: gerak-feedback 21.)
-const runsOn = {'plate spin', 'set time', 'set clock', 'rest ring'};
+/// What may still run when a walk ends in the middle of a set or a rest. (The set clock, the
+/// hold's time and the rest ring count even once their timelines are gone: gerak-feedback 21.)
+const runsOn = {
+  'plate spin',
+  'set time',
+  'set clock',
+  'hold time',
+  'rest ring',
+};
 
 /// Gives a throwaway folder for a reel that was not asked for, and the paths to write to.
 ({String out, String? mp4, String? sheet, Directory? temp}) reelPaths(
