@@ -286,7 +286,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
             // The blank cover at the end makes a new workout, and a held cover's Edit changes one:
             // either way the cover flies into the editor.
             library.onCreate = () {
-              final draft = Draft.blank(_store.workouts.length);
+              final draft = Draft.blank(_store.order.length);
               final route = _editRoute(
                 context,
                 draft,

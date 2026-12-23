@@ -18,10 +18,14 @@ import 'cover_face.dart';
 /// How far the eye is from the covers, in px: the shared perspective of the drum.
 const coverDistance = 900.0;
 
-/// The Library's cover flow: every workout's cover, bent round the drum it stands on and seen
-/// through one perspective. Each cover is built as a normal widget, kept hidden in a [Snapshot],
-/// and its picture drawn on a [BentMesh] through its node's transform, nearest last. With reduced
-/// motion the covers stay flat.
+/// The Library's cover flow: the workouts' covers, bent round the drum they stand on and seen
+/// through one perspective. Each cover near the front ([LibraryStage.near]) is built as a normal
+/// widget, kept hidden in a [Snapshot], and its picture drawn on a [BentMesh] through its node's
+/// transform, nearest last. With reduced motion the covers stay flat.
+///
+/// Taking a picture is the costly part, so a cover that comes near has it taken places before it
+/// shows, no more than one a frame; one that shows sooner is its plain colour until then. A cover
+/// that goes far off gives its picture up.
 ///
 /// The whole flow takes the gestures, and traces each one back to the cover under the finger: a
 /// drag sideways turns the drum (or moves a held cover), a tap brings a cover round or opens the
@@ -39,25 +43,26 @@ class CoverFlow extends StatefulWidget {
 class _CoverFlowState extends State<CoverFlow> implements CoverSource {
   late final LibraryStage _stage = context.read<LibraryStage>();
   late final LibraryController _controller = context.read<LibraryController>();
-  late final List<SnapshotImage> _images = [
-    for (var i = 0; i < _stage.covers; i++) SnapshotImage(),
-  ];
+
+  /// The picture of each cover that is built, by cover. The blank cover's is always kept.
+  final Map<int, SnapshotImage> _images = {};
   late final TripStage _trip = context.read<TripStage>();
 
-  /// The live covers as last built, by workout: an unchanged one is given back as it was, so
+  /// The live covers near the front as last built, by workout: an unchanged one is given back, so
   /// Flutter neither builds nor paints it again and its [Snapshot] keeps the picture it has.
   /// Taking every picture again as the front changes costs a dropped frame in every swipe.
   final Map<Workout, Widget> _faces = {};
   late Widget _blank = _blankOf(widget.size);
-  late BentMesh _mesh = _meshOf(widget.size);
+  late BentMesh _mesh = _meshOf(widget.size, bleed: _bleed);
+  late BentMesh _plainMesh = _meshOf(widget.size);
   final _layerKey = GlobalKey(debugLabel: 'cover flow layer');
   double _pressDx = 0;
 
   /// How far each cover's picture reaches past its box, so its shadow bends with it.
   static const _bleed = 24.0;
 
-  BentMesh _meshOf(double size) => BentMesh(
-    Size(size + 2 * _bleed, size + 2 * _bleed),
+  BentMesh _meshOf(double size, {double bleed = 0}) => BentMesh(
+    Size(size + 2 * bleed, size + 2 * bleed),
     // Calm, the covers stand flat: a drum so wide it does not bend them.
     radius: _stage.reduced ? 1e6 : drumRadius,
     columns: _stage.reduced ? 1 : 18,
@@ -69,18 +74,29 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
     super.initState();
     // The trip to Now playing takes its cover off this drum.
     _trip.covers = this;
-    if (flightLog) {
-      for (final (i, image) in _images.indexed) {
-        image.addListener(() => FlightLog.mark('cover $i pictured'));
-      }
-    }
+    _stage.near.addListener(_changed);
   }
+
+  /// The covers near the front changed, or the next one's turn to be built has come.
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  SnapshotImage _imageOf(int cover) => _images.putIfAbsent(cover, () {
+    final image = SnapshotImage();
+    if (flightLog) {
+      image.addListener(() => FlightLog.mark('cover $cover pictured'));
+    }
+    return image;
+  });
 
   @override
   Box? rectOf(int cover) {
     final layer = _layerKey.currentContext?.findRenderObject();
     if (layer is! RenderBox || !layer.attached || !layer.hasSize) return null;
-    final matrix = _matrixOf(layer.size, _stage.cover(cover));
+    final node = _stage.cover(cover);
+    if (node == null) return null;
+    final matrix = _matrixOf(layer.size, node);
     final size = widget.size;
     final corners = [
       for (final (x, y) in [(0.0, 0.0), (size, 0.0), (0.0, size), (size, size)])
@@ -103,8 +119,8 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
   @override
   CoverPicture? pictureOf(int cover) {
     final picture = _images[cover];
-    final image = picture.image;
-    if (image == null) return null;
+    final image = picture?.image;
+    if (picture == null || image == null) return null;
     return (
       image: image,
       ratio: picture.ratio,
@@ -117,24 +133,52 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
   void didUpdateWidget(CoverFlow old) {
     super.didUpdateWidget(old);
     if (old.size == widget.size) return;
-    _mesh = _meshOf(widget.size);
+    _mesh = _meshOf(widget.size, bleed: _bleed);
+    _plainMesh = _meshOf(widget.size);
     _faces.clear();
     _blank = _blankOf(widget.size);
   }
 
-  /// Every workout's live cover, building only those that are new or changed.
+  /// The live covers of the workouts near the front, building only those that are new or changed.
+  /// Of those that just came near, one is built a frame, the nearest first; as the Library opens,
+  /// all those in sight are.
   List<Widget> _facesOf(List<Workout> workouts) {
-    final faces = [
-      for (final (i, workout) in workouts.indexed)
-        _faces[workout] ?? _faceOf(i, workout),
+    final near = [
+      for (final cover in _stage.near.value)
+        if (cover != blankCover) cover,
     ];
+    final opening = _faces.isEmpty;
+    final faces = <Workout, Widget>{};
+    final kept = {blankCover};
+    var room = opening ? drumReach.ceil() : 1;
+    var waiting = false;
+    for (final cover in near) {
+      if (!_images.containsKey(cover)) {
+        if (room == 0) {
+          waiting = true;
+          continue;
+        }
+        room -= 1;
+      }
+      final workout = workouts[cover];
+      faces[workout] = _faces[workout] ?? _faceOf(cover, workout);
+      kept.add(cover);
+    }
     _faces
       ..clear()
-      ..addAll({
-        for (final (i, workout) in workouts.indexed) workout: faces[i],
-      });
-    return faces;
+      ..addAll(faces);
+    for (final cover in [..._images.keys]) {
+      if (!kept.contains(cover)) _letGo(_images.remove(cover)!);
+    }
+    if (waiting) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _changed());
+    }
+    return [...faces.values];
   }
+
+  /// Lets go of a picture once this frame no longer draws it.
+  static void _letGo(SnapshotImage image) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) => image.dispose());
 
   // The live covers are only pictures to draw; they sit far off screen (placed there, not moved),
   // so their text never lies under the title or another screen's letters.
@@ -142,7 +186,7 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
     key: ValueKey<String>('cover ${workout.id}'),
     left: -4000,
     child: Snapshot(
-      image: _images[cover],
+      image: _imageOf(cover),
       bleed: _bleed,
       child: CoverFace(workout: workout, size: widget.size),
     ),
@@ -152,7 +196,7 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
     key: const ValueKey<String>('cover blank'),
     left: -4000,
     child: Snapshot(
-      image: _images[blankCover],
+      image: _imageOf(blankCover),
       bleed: _bleed,
       child: BlankFace(size: size),
     ),
@@ -161,23 +205,19 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
   @override
   void dispose() {
     if (_trip.covers == this) _trip.covers = null;
-    for (final image in _images) {
+    _stage.near.removeListener(_changed);
+    for (final image in _images.values) {
       image.dispose();
     }
     super.dispose();
   }
 
-  /// Every cover as drawn this frame, furthest first.
+  /// Every cover in sight this frame, furthest first.
   List<_Shown> _shown(Size layer) {
     final shown = [
-      for (var i = 0; i < _stage.covers; i++)
-        _Shown(
-          i,
-          _stage.cover(i),
-          _images[i],
-          _matrixOf(layer, _stage.cover(i)),
-          _mesh,
-        ),
+      for (final cover in _stage.near.value)
+        if (_stage.cover(cover) case final node? when node.opacity > 0)
+          _Shown(cover, node, _images[cover], _matrixOf(layer, node), _mesh),
     ];
     shown.sort((a, b) => a.depth.compareTo(b.depth));
     return shown;
@@ -261,12 +301,20 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
                       away: () => _trip.trip.value?.cover,
                       repaint: Listenable.merge([
                         _trip.trip,
-                        for (var i = 0; i < _stage.covers; i++) _stage.cover(i),
-                        ..._images,
+                        for (final cover in _stage.near.value)
+                          _stage.cover(cover),
+                        ..._images.values,
                       ]),
-                      label: (cover) => cover < workouts.length
-                          ? _label(workouts[cover])
-                          : 'New workout',
+                      plain: (
+                        mesh: _plainMesh,
+                        bleed: _bleed,
+                        colour: (cover) => cover == blankCover
+                            ? null
+                            : Color(workouts[cover].cover),
+                      ),
+                      label: (cover) => cover == blankCover
+                          ? 'New workout'
+                          : _label(workouts[cover]),
                       onTap: (cover) {
                         final place = _controller.placeOfCover(cover);
                         if (place != null) _controller.tap(place);
@@ -291,7 +339,7 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
 final class _Shown {
   final int cover;
   final GerakNode node;
-  final SnapshotImage image;
+  final SnapshotImage? image;
   final Matrix4 matrix;
   final BentMesh mesh;
   late final List<Offset> projected = mesh.project(matrix);
@@ -314,6 +362,11 @@ class _BentPainter extends CustomPainter {
   final void Function(int cover) onTap;
   final TextDirection direction;
 
+  /// What stands in for a cover whose picture isn't taken yet: its `colour`, on a `mesh` without
+  /// the picture's `bleed`.
+  final ({BentMesh mesh, double bleed, Color? Function(int cover) colour})
+  plain;
+
   _BentPainter({
     required this.shown,
     required this.away,
@@ -321,6 +374,7 @@ class _BentPainter extends CustomPainter {
     required this.label,
     required this.onTap,
     required this.direction,
+    required this.plain,
   }) : super(repaint: repaint);
 
   @override
@@ -329,10 +383,14 @@ class _BentPainter extends CustomPainter {
     final gone = away();
     for (final cover in shown()) {
       if (cover.cover == gone) continue;
-      final image = cover.image.image;
       final opacity = cover.node.opacity;
-      if (image == null || opacity <= 0) continue;
-      final ratio = cover.image.ratio;
+      final picture = cover.image;
+      final image = picture?.image;
+      if (picture == null || image == null) {
+        _paintPlain(canvas, cover, opacity);
+        continue;
+      }
+      final ratio = picture.ratio;
       final vertices = ui.Vertices(
         VertexMode.triangles,
         cover.projected,
@@ -354,13 +412,31 @@ class _BentPainter extends CustomPainter {
     }
   }
 
+  void _paintPlain(Canvas canvas, _Shown cover, double opacity) {
+    final colour = plain.colour(cover.cover);
+    if (colour == null) return;
+    final matrix = cover.matrix.clone()
+      ..multiply(Matrix4.translationValues(plain.bleed, plain.bleed, 0));
+    final vertices = ui.Vertices(
+      VertexMode.triangles,
+      plain.mesh.project(matrix),
+      indices: plain.mesh.triangles,
+    );
+    canvas.drawVertices(
+      vertices,
+      BlendMode.dst,
+      Paint()..color = colour.withValues(alpha: opacity),
+    );
+    vertices.dispose();
+  }
+
   @override
   SemanticsBuilderCallback get semanticsBuilder =>
       (size) => [
         for (final cover in shown().reversed)
-          if (cover.node.opacity > 0.3 && cover.image.image != null)
+          if (cover.node.opacity > 0.3)
             CustomPainterSemantics(
-              key: ValueKey(cover.node),
+              key: ValueKey(cover.cover),
               rect: BentMesh.bounds(cover.projected),
               properties: SemanticsProperties(
                 label: label(cover.cover),

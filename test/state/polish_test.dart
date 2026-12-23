@@ -36,33 +36,41 @@ void main() {
       },
     );
 
-    test('a new workout takes a deleted one\'s place only when every place is taken', () {
+    test('a new workout takes a deleted one\'s place', () {
       final store = WorkoutStore();
-      var n = 0;
-      while (!store.full) {
-        store.put(_copy(store.workout('arm'), 'extra${n++}'));
-      }
-      expect(store.workouts.length, maxWorkouts);
+      final many = store.workouts.length;
+      final place = store.coverOf('core');
       store.remove('core');
-      expect(store.full, isFalse);
-      store.put(_copy(store.workout('arm'), 'last'));
-      expect(store.workouts.length, maxWorkouts);
+      store.put(_copy(store.workout('arm'), 'new'));
+      expect(store.workouts.length, many);
+      expect(store.coverOf('new'), place);
+      expect(store.coverOf('core'), -1);
       expect(store.isRemoved('core'), isFalse);
-      expect(store.workouts.map((w) => w.id), isNot(contains('core')));
-      expect(store.order.first, 'last');
+      expect(store.order.first, 'new');
+      store.put(_copy(store.workout('arm'), 'newer'));
+      expect(store.coverOf('newer'), many);
+      expect(store.workout('newer').id, 'newer');
+    });
+
+    test('there is always room for another workout', () {
+      final saver = MemorySaver();
+      final store = WorkoutStore(saver: saver);
+      final before = store.workouts.length;
+      for (var i = 0; i < 100; i++) {
+        store.put(_copy(store.workout('arm'), store.newId()));
+      }
+      expect(store.order.toSet().length, before + 100);
+      expect(WorkoutStore.decode(saver.written!).order, store.order);
     });
 
     test('the shelf closes the gap and opens it again', () {
-      const shelf = Shelf(order: ['a', 'b', 'c'], focus: 1, spare: true);
-      final gone = shelf.remove('b', spare: true);
+      const shelf = Shelf(order: ['a', 'b', 'c'], focus: 1);
+      final gone = shelf.remove('b');
       expect(gone.order, ['a', 'c']);
       expect(gone.front, 'c');
-      final last = const Shelf(
-        order: ['a', 'b'],
-        focus: 1,
-      ).remove('b', spare: false);
-      expect(last.front, 'a');
-      final back = gone.restore('b', 1, spare: true);
+      final last = const Shelf(order: ['a', 'b'], focus: 1).remove('b');
+      expect(last.onSpare, isTrue);
+      final back = gone.restore('b', 1);
       expect(back.order, ['a', 'b', 'c']);
       expect(back.front, 'b');
     });

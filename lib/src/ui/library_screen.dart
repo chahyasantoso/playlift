@@ -131,11 +131,17 @@ class _TopBar extends StatelessWidget {
       title: 'Your workouts',
       menu: MoreMenu(
         onSelected: (choice) => switch (choice) {
+          'new' => library.create(),
           'edit' => library.editFront(),
           'delete' => library.deleteFront(),
           _ => null,
         },
         items: [
+          PopupMenuItem(
+            key: const ValueKey<String>('menu new'),
+            value: 'new',
+            child: words('New workout'),
+          ),
           if (front != null) ...[
             PopupMenuItem(
               key: const ValueKey<String>('menu edit'),
