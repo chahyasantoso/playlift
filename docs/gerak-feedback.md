@@ -5,13 +5,17 @@ they can be fixed in gerak itself. Each entry says what happened, what Playlift 
 for now, and what would fix it in gerak. When a fix lands in gerak, bump the pin in
 `pubspec.yaml`, remove Playlift's workaround, and move the entry to **Done**.
 
-Pinned gerak-flutter: `e1459d2` (Dec 23, 2026), main after PR 33 merged.
+Pinned gerak-flutter: `983c14e` (Dec 23, 2026), main after PR 35 merged.
 
 ## Open
 
-- **35. `checkCost` fails on text that has left the screen (bug, medium)** The new check for text that changes size (34) reads the words of every text it saw once the walk is over. A text that is gone by then has been disposed, and `checkScene` throws "Null check operator used on a null value" (`scene_check.dart`, where it reads `text.text`), which any walk with a sheet or a page does. Playlift turns that check off (`anyTextSizes` in `test/support/player_tests.dart`). Fix: keep the words in `_TextSizes` when a new size is added. With that done in a scratch copy, it names only small pops here: the Done button, a shelf card and a picked-up row.
+Nothing is open.
 
 ## Done
+
+In gerak-flutter `983c14e` (PR 35, Dec 23, 2026):
+
+- **35. `checkCost` failed on text that had left the screen (bug, medium)** Any walk with a sheet or a page threw. The check is on now, and `smallTexts` in `test/support/player_tests.dart` names the few small pops it finds on purpose: the big button, a shelf card and a picked-up row.
 
 In gerak-flutter `e1459d2` (PRs 32 and 33, Dec 23, 2026):
 
@@ -24,7 +28,7 @@ In gerak-flutter `e1459d2` (PRs 32 and 33, Dec 23, 2026):
 - **29. Page transitions shrink and grow live text (performance, high)** and **32. A page that fades in late is first drawn in the middle of the transition (performance, medium)** The presets move a picture of the page, and draw a late page once at the start. Playlift uses none of them; its own flights do the same.
 - **30. Page transitions fade whole pages through a layer (performance, high)** `PageVeil`, and `veil:` on the presets. Playlift's own `PageVeil` is gone.
 - **33. Nothing said why a frame was slow (idea, medium)** `FrameLog`. `lib/src/perf/flight_log.dart` only tells it when a flight starts and lands; its lines start with `FRAMES`.
-- **34. `checkCost` couldn't see text that changes size (gap, low)** It reports it, but see 35.
+- **34. `checkCost` couldn't see text that changes size (gap, low)** It reports it.
 
 - **26. A touch between frames made the time steps uneven (bug, medium)** `FrameClock` let a touch handled just after a vsync push that frame's time past it, by however late the UI thread was, so the covers stepped unevenly under a finger. Fixed in gerak PR 31: between frames that follow one another, `now()` stays at the last frame's time.
 - **22. `relayout` left widgets at their old places with reduced motion (bug, high)** They were drawn, and tapped, one move away. Fixed in gerak PR 31.

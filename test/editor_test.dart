@@ -32,7 +32,7 @@ void main() {
         checkCost: true,
         allowCostlyOpacity: editorFades,
         idle: runsOn,
-        maxTextSizes: anyTextSizes,
+        allowResizedText: smallTexts,
         allowOverlap: overlap,
         sheet: sheetPath('editor_${look.name.toLowerCase()}_${phone.name}'),
       );
@@ -69,7 +69,7 @@ void main() {
         size: phone.size,
         padding: padding,
         checkCost: !calm,
-        maxTextSizes: anyTextSizes,
+        allowResizedText: smallTexts,
         allowCostlyOpacity: editorFades,
         idle: runsOn,
         allowOverlap: overlap,

@@ -14,7 +14,10 @@ void main() {
   test('focus stays within the shelf', () {
     expect(shelf.focusOn(3).front, 'pull');
     expect(shelf.focusOn(-2).focus, 0);
-    expect(shelf.focusOn(9).focus, 4);
+    final end = shelf.focusOn(9);
+    expect(end.focus, 5, reason: 'the spare place, after the last workout');
+    expect(end.onSpare, isTrue);
+    expect(end.hold(), same(end));
   });
 
   test('holding lifts the front workout and keeps the front on it', () {

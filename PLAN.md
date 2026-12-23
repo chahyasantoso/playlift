@@ -761,9 +761,12 @@ canvas, https://claude.ai/artifact/A79zovcKbEohq7Ynp9KDSn) and OK'd it on Dec 23
   on. So as the app comes back in sight the set, hold or rest on screen is put where it really is, and
   one that ended meanwhile is over, with no second buzz.
 - **Xiaomi phones** freeze an app about 5 seconds after it leaves the screen and hold back its alarms,
-  so nothing buzzes while locked, for a hold or a rest, until Playlift's Battery saver setting is "No
-  restrictions" (found and confirmed on the user's phone, Dec 23). A foreground service might do without
-  the setting; it isn't built, as the user hasn't asked for it.
+  so a scheduled notification never buzzed while locked, for a hold or a rest, unless Playlift's
+  Battery saver setting was "No restrictions" (found on the user's phone, Dec 23). So while one runs
+  and the app is away, a foreground service (`WorkoutService.kt`) counts it down and buzzes, holding a
+  wake lock until the last of the ends; it stops as the app is back. A set counted in reps has no end,
+  and needs none. Where the phone won't run the service, and on iOS, the buzz is scheduled as before.
+  Google Play asks what its "special use" is for before a store release.
 - **Numbers:** the best is the longest hold. Time held adds up on its own and is never counted as
   reps: under the title, on Done, in the queue, on the shelf and in the details, each showing only
   the kinds there are. A logged hold is put right 5 seconds at a time.

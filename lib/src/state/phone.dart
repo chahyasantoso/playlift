@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -42,10 +43,44 @@ final class Notice {
     this.next = '',
   });
 
+  /// The hold's end and the rest's, in order, each with what the notice shows until then.
+  List<NoticeEnd> get ends => [
+    if (holdEnds case final at?)
+      NoticeEnd(at: at, text: text, title: 'Time is up', body: after),
+    if (restEnds case final at?)
+      NoticeEnd(
+        at: at,
+        text: holdEnds == null ? text : after,
+        title: 'Rest over',
+        body: next,
+      ),
+  ];
+
   @override
   String toString() =>
       'Notice($title, $text, since: $since, holdEnds: $holdEnds, after: $after, '
       'restEnds: $restEnds, next: $next)';
+}
+
+/// An end the phone buzzes for while the app is out of sight.
+@immutable
+final class NoticeEnd {
+  /// When it comes, in ms on the wall clock.
+  final int at;
+
+  /// What the notice shows until then.
+  final String text;
+
+  /// What the buzz says.
+  final String title;
+  final String body;
+
+  const NoticeEnd({
+    required this.at,
+    required this.text,
+    required this.title,
+    required this.body,
+  });
 }
 
 /// What a workout asks of the phone beyond the app's own screen: the phone itself, or a recorder
@@ -65,15 +100,39 @@ abstract interface class PhoneOut {
 }
 
 /// The phone: a wake lock, and notifications on Android and iOS. Anywhere else, only the wake lock.
+///
+/// On Android a service (`WorkoutService.kt`) counts a hold or a rest down and buzzes as it ends, as
+/// some phones freeze an app that is out of sight, and its scheduled notifications with it. Where the
+/// phone won't run it, and on iOS, the buzz is a scheduled notification.
 final class RealPhone implements PhoneOut {
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
 
-  /// The notifications' ids: the workout in progress, the rest being over, and a hold's time being
-  /// up.
+  static const _service = MethodChannel('playlift/workout');
+
+  /// The notifications' ids: the workout in progress, and the buzz of each of [Notice.ends].
   static const _workoutId = 1;
-  static const _restOverId = 2;
-  static const _timeUpId = 3;
+  static const _buzzIds = {'Rest over': 2, 'Time is up': 3};
+
+  /// The workout in progress, silent.
+  static const _workoutChannel = AndroidNotificationChannel(
+    'workout',
+    'Workout in progress',
+    description: 'The set or rest running while the app is away',
+    importance: Importance.low,
+    playSound: false,
+    enableVibration: false,
+  );
+
+  /// A buzz, like the app's own: whatever is playing isn't talked over.
+  static final _buzzChannel = AndroidNotificationChannel(
+    'rest_over',
+    'Rest over',
+    description: 'A buzz when a rest or a hold ends and the app is away',
+    importance: Importance.high,
+    playSound: false,
+    vibrationPattern: Int64List.fromList(const [0, 250, 150, 250]),
+  );
 
   /// Drawn in one colour: `android/app/src/main/res/drawable/ic_stat_plate.xml`.
   static const _icon = 'ic_stat_plate';
@@ -139,56 +198,74 @@ final class RealPhone implements PhoneOut {
 
   @override
   void away(Notice notice) => _then(() async {
-    if (_android != null) await _showWorkout(notice);
-    if (notice.holdEnds case final ends?) {
-      await _buzzAt(
-        ends,
-        id: _timeUpId,
-        title: 'Time is up',
-        body: notice.after,
-      );
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final ends = [
+      for (final end in notice.ends)
+        if (end.at > now) end,
+    ];
+    if (_android case final android?) {
+      if (ends.isNotEmpty && await _serve(android, notice.title, ends)) return;
+      await _showWorkout(notice);
     }
-    if (notice.restEnds case final ends?) {
-      await _buzzAt(
-        ends,
-        id: _restOverId,
-        title: 'Rest over',
-        body: notice.next,
-      );
+    for (final end in ends) {
+      await _buzzAt(end);
     }
   });
 
-  /// A notification that buzzes at [ends], in ms on the wall clock; none when that has gone by.
-  Future<void> _buzzAt(
-    int ends, {
-    required int id,
-    required String title,
-    required String body,
-  }) async {
-    final at = tz.TZDateTime.fromMillisecondsSinceEpoch(tz.UTC, ends);
-    if (!at.isAfter(tz.TZDateTime.now(tz.UTC))) return;
+  /// Has the service count down to [ends] and buzz; false when the phone won't run it.
+  Future<bool> _serve(
+    AndroidFlutterLocalNotificationsPlugin android,
+    String title,
+    List<NoticeEnd> ends,
+  ) async {
+    await android.createNotificationChannel(_workoutChannel);
+    await android.createNotificationChannel(_buzzChannel);
+    try {
+      return await _service.invokeMethod<bool>('away', {
+            'title': title,
+            'workoutId': _workoutId,
+            'workoutChannel': _workoutChannel.id,
+            'buzzChannel': _buzzChannel.id,
+            'ends': [
+              for (final end in ends)
+                {
+                  'at': end.at,
+                  'text': end.text,
+                  'id': _buzzIds[end.title],
+                  'title': end.title,
+                  'body': end.body,
+                },
+            ],
+          }) ??
+          false;
+    } on Exception catch (error) {
+      debugPrint('Playlift: the workout service failed ($error)');
+      return false;
+    }
+  }
+
+  /// Schedules a notification that buzzes as [end] comes.
+  Future<void> _buzzAt(NoticeEnd end) async {
     final exact = await _android?.canScheduleExactNotifications() ?? true;
     await _plugin.zonedSchedule(
-      id: id,
-      title: title,
-      body: body,
-      scheduledDate: at,
+      id: _buzzIds[end.title]!,
+      title: end.title,
+      body: end.body,
+      scheduledDate: tz.TZDateTime.fromMillisecondsSinceEpoch(tz.UTC, end.at),
       androidScheduleMode: exact
           ? AndroidScheduleMode.exactAllowWhileIdle
           : AndroidScheduleMode.inexactAllowWhileIdle,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          'rest_over',
-          'Rest over',
-          channelDescription:
-              'A buzz when a rest or a hold ends and the app is away',
-          importance: Importance.high,
+          _buzzChannel.id,
+          _buzzChannel.name,
+          channelDescription: _buzzChannel.description,
+          importance: _buzzChannel.importance,
           priority: Priority.high,
           category: AndroidNotificationCategory.alarm,
           visibility: NotificationVisibility.public,
-          // A buzz, like the app's own: whatever is playing isn't talked over.
-          playSound: false,
-          vibrationPattern: Int64List.fromList(const [0, 250, 150, 250]),
+          playSound: _buzzChannel.playSound,
+          vibrationPattern: _buzzChannel.vibrationPattern,
         ),
         iOS: const DarwinNotificationDetails(
           interruptionLevel: InterruptionLevel.active,
@@ -208,15 +285,15 @@ final class RealPhone implements PhoneOut {
       body: notice.text,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          'workout',
-          'Workout in progress',
-          channelDescription: 'The set or rest running while the app is away',
-          importance: Importance.low,
+          _workoutChannel.id,
+          _workoutChannel.name,
+          channelDescription: _workoutChannel.description,
+          importance: _workoutChannel.importance,
           priority: Priority.low,
           category: AndroidNotificationCategory.progress,
           visibility: NotificationVisibility.public,
-          playSound: false,
-          enableVibration: false,
+          playSound: _workoutChannel.playSound,
+          enableVibration: _workoutChannel.enableVibration,
           onlyAlertOnce: true,
           ongoing: true,
           autoCancel: false,
@@ -237,9 +314,10 @@ final class RealPhone implements PhoneOut {
 
   @override
   void back() => _then(() async {
-    await _plugin.cancel(id: _workoutId);
-    await _plugin.cancel(id: _restOverId);
-    await _plugin.cancel(id: _timeUpId);
+    if (_android != null) await _service.invokeMethod<void>('back');
+    for (final id in [_workoutId, ..._buzzIds.values]) {
+      await _plugin.cancel(id: id);
+    }
   });
 }
 

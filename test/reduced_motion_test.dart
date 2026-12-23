@@ -27,7 +27,7 @@ void main() {
     final flow = tester.element(find.byType(CoverFlow));
     final library = flow.read<LibraryStage>();
     final trip = flow.read<TripStage>();
-    double turn() => library.cover(1).pose['rotateY'] ?? 0;
+    double turn() => library.cover(1)!.pose['rotateY'] ?? 0;
     expect(library.reduced, isFalse);
     expect(turn(), isNot(0), reason: 'the next cover stands round the drum');
 

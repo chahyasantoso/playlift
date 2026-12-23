@@ -45,8 +45,13 @@ Pose coverPose(double s, {bool calm = false}) {
 /// The shelf, for `dart run gerak_flutter:check`: five covers; see [shelfWith].
 MotionInputs shelf<N>(MotionScene<N> scene) => shelfWith(scene, covers: 5);
 
-/// The Library's cover flow. `cover 0` and on are the workouts' covers, by the workout's place in
-/// the library as it was first written (a cover keeps its node when the shelf is reordered).
+/// Where a cover posed as [pose] stands on the drum: [coverPose] the other way round, but for how
+/// far the cover leans.
+double placeOfPose(Pose pose, {bool calm = false}) =>
+    calm ? (pose['x'] ?? 0) / rowStep : (pose['rotateY'] ?? 0) / drumStep;
+
+/// The Library's cover flow: `cover 0` and on, starting with [covers] of them. An input for one
+/// that isn't there yet makes it, and every one before it.
 ///
 /// The inputs:
 /// - `place(cover, s)`: cover [cover]'s place on the drum (see [coverPose]); it springs there.
@@ -61,12 +66,16 @@ MotionInputs shelf<N>(MotionScene<N> scene) => shelfWith(scene, covers: 5);
 /// With reduced motion (the engine's policy) the covers stand in a flat row and never lean.
 MotionInputs shelfWith<N>(MotionScene<N> scene, {required int covers}) {
   final engine = scene.engine;
-  final places = [for (var i = 0; i < covers; i++) engine.value(i.toDouble())];
-  final lifts = [for (var i = 0; i < covers; i++) engine.value(0)];
-  final gones = [for (var i = 0; i < covers; i++) engine.value(0)];
+  final places = <Value>[];
+  final lifts = <Value>[];
+  final gones = <Value>[];
   final lean = engine.value(0);
   final leaned = engine.smooth(lean, spring: springs.spatial.slow);
-  for (var i = 0; i < covers; i++) {
+  void make() {
+    final i = places.length;
+    places.add(engine.value(i.toDouble()));
+    lifts.add(engine.value(0));
+    gones.add(engine.value(0));
     engine.element(
         scene.node('cover $i'),
         coverPose(i.toDouble(), calm: scene.calm),
@@ -108,14 +117,23 @@ MotionInputs shelfWith<N>(MotionScene<N> scene, {required int covers}) {
       );
   }
 
+  int made(double cover) {
+    while (places.length <= cover.round()) {
+      make();
+    }
+    return cover.round();
+  }
+
+  if (covers > 0) made(covers - 1.0);
+
   return {
-    'place': (double cover, double s) => places[cover.round()].set(s),
+    'place': (double cover, double s) => places[made(cover)].set(s),
     // Puts a cover at its place at once, unseen: under the editor, as a new workout is saved.
-    'put': (double cover, double s) => places[cover.round()].set(s, jump: true),
-    'lift': (double cover, double share) => lifts[cover.round()].set(share),
-    'gone': (double cover, double share) => gones[cover.round()].set(share),
+    'put': (double cover, double s) => places[made(cover)].set(s, jump: true),
+    'lift': (double cover, double share) => lifts[made(cover)].set(share),
+    'gone': (double cover, double share) => gones[made(cover)].set(share),
     'gone now': (double cover, double share) =>
-        gones[cover.round()].set(share, jump: true),
+        gones[made(cover)].set(share, jump: true),
     'lean': (double degrees) => lean.set(degrees.clamp(-16, 16)),
   };
 }

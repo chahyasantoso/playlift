@@ -217,9 +217,9 @@ const pageFades = {'play parts', 'done panel'};
 /// What may still run when a walk ends in the middle of a set or a rest.
 const runsOn = {'plate spin', 'set time', 'hold time', 'rest ring'};
 
-/// Turns off gerak's check for text that changes size: it fails on text that has left the screen by
-/// the end of the walk (gerak-feedback 35).
-const anyTextSizes = 1 << 30;
+/// The few letters that may change size as they move, on purpose: a held track lifting, the big
+/// button giving under the finger, and a past session's card coming in. Never a page of text.
+const smallTexts = {'row', 'done button', 'recent card 4'};
 
 /// Checks a walk with reduced motion: clean, but for a sheet's rows, which take their new places in
 /// one step when the list changes, as nothing glides.

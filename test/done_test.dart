@@ -38,7 +38,7 @@ void main() {
         checkCost: true,
         allowCostlyOpacity: pageFades,
         idle: runsOn,
-        maxTextSizes: anyTextSizes,
+        allowResizedText: smallTexts,
         allowOverlap: overlap,
         sheet: sheetPath('done_${look.name.toLowerCase()}_${phone.name}'),
       );
