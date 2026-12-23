@@ -62,6 +62,12 @@ class WorkoutStore extends ChangeNotifier {
   /// Each exercise's rest, in seconds, as it was last changed during a workout.
   final Map<String, int> _rests;
 
+  /// The user's own exercises, the newest first, with those taken off the list ([_ownGone]) among
+  /// them: a removed one is still in the workouts and sessions that have it, and making one with
+  /// its name again brings it back.
+  final List<Exercise> _own;
+  final Set<String> _ownGone;
+
   /// A store of [workouts] in [order] (their own order when null). Starts with the made-up
   /// library.
   WorkoutStore({
@@ -70,6 +76,8 @@ class WorkoutStore extends ChangeNotifier {
     List<String>? order,
     Map<String, int> rests = const {},
     Set<String> removed = const {},
+    List<Exercise> own = const [],
+    Set<String> ownGone = const {},
   }) : saver = saver ?? MemorySaver(),
        _workouts = [...workouts],
        _removed = {...removed},
@@ -77,7 +85,9 @@ class WorkoutStore extends ChangeNotifier {
          for (final id in order ?? [for (final w in workouts) w.id])
            if (!removed.contains(id)) id,
        ],
-       _rests = {...rests};
+       _rests = {...rests},
+       _own = [...own],
+       _ownGone = {...ownGone};
 
   /// The store [saver] wrote last, or the made-up library on a first run or when what was written
   /// cannot be read.
@@ -124,9 +134,29 @@ class WorkoutStore extends ChangeNotifier {
             for (final MapEntry(:key, :value) in rests.entries)
               if (value is int) key: value,
         },
+        own: _readOwn(raw['own']),
+        ownGone: {
+          if (raw['ownGone'] case final List<Object?> gone)
+            for (final id in gone)
+              if (id is String) id,
+        },
       );
     }
     throw FormatException('not a Playlift library: $json');
+  }
+
+  /// The user's own exercises in [json]; one that can't be read is left out, not the whole library.
+  static List<Exercise> _readOwn(Object? json) {
+    final own = <Exercise>[];
+    if (json is! List<Object?>) return own;
+    for (final e in json) {
+      try {
+        own.add(Exercise.fromJson(e));
+      } on FormatException catch (error) {
+        debugPrint('Playlift: an exercise could not be read ($error)');
+      }
+    }
+    return own;
   }
 
   /// Every workout, in the order they were made.
@@ -198,6 +228,97 @@ class WorkoutStore extends ChangeNotifier {
     _changed();
   }
 
+  /// The user's own exercises, the newest first.
+  List<Exercise> get own => [
+    for (final e in _own)
+      if (!_ownGone.contains(e.id)) e,
+  ];
+
+  /// The exercise on offer, the user's own or Playlift's, that [name] names, or null; [except] is
+  /// left out.
+  Exercise? named(String name, {String? except}) => [
+    ...own,
+    ...catalog,
+  ].where((e) => e.id != except && sameName(e.name, name)).firstOrNull;
+
+  /// Whether any workout in the Library has exercise [id].
+  bool uses(String id) => _workouts.any(
+    (w) => !_removed.contains(w.id) && w.exercises.any((e) => e.id == id),
+  );
+
+  /// Keeps a new exercise of the user's own, first of them, and returns it. One removed earlier
+  /// under the same name comes back instead, the same exercise with its best set.
+  Exercise makeOwn(
+    String name, {
+    required int sets,
+    required int reps,
+    required int restSeconds,
+  }) {
+    final gone = _own
+        .where((e) => _ownGone.contains(e.id) && sameName(e.name, name))
+        .firstOrNull;
+    final made = Exercise(
+      id: gone?.id ?? _newOwnId(),
+      // As it was written before, in the workouts that still have it.
+      name: gone?.name ?? name.trim(),
+      sets: sets,
+      reps: reps,
+      restSeconds: restSeconds,
+    );
+    if (gone != null) {
+      _own.remove(gone);
+      _ownGone.remove(gone.id);
+    }
+    _own.insert(0, made);
+    _rests.remove(made.id);
+    _changed();
+    return made;
+  }
+
+  String _newOwnId() {
+    final taken = {
+      for (final e in _own) e.id,
+      for (final w in _workouts)
+        for (final e in w.exercises) e.id,
+    };
+    var n = 1;
+    while (taken.contains('own$n')) {
+      n++;
+    }
+    return 'own$n';
+  }
+
+  /// The user's own exercise with [changed]'s id is as [changed] now. Its name changes in every
+  /// workout that has it; those keep their own sets, reps and rest.
+  void changeOwn(Exercise changed) {
+    final at = _own.indexWhere((e) => e.id == changed.id);
+    if (at < 0 || _own[at] == changed) return;
+    // Its rest was set by hand, so the one last used in a workout no longer stands in for it.
+    if (_own[at].restSeconds != changed.restSeconds) _rests.remove(changed.id);
+    _own[at] = changed;
+    for (final (i, w) in _workouts.indexed) {
+      _workouts[i] = w.renamed(changed.id, changed.name);
+    }
+    _changed();
+  }
+
+  /// The user's own exercise [id] leaves the list; the workouts that have it keep it.
+  void removeOwn(String id) {
+    if (!_own.any((e) => e.id == id) || !_ownGone.add(id)) return;
+    _changed();
+  }
+
+  /// The user's own exercise [id], just removed, is back in its place on the list.
+  void restoreOwn(String id) {
+    if (_ownGone.remove(id)) _changed();
+  }
+
+  /// [exercise] with the rest it was last given during a workout, if any.
+  Exercise usual(Exercise exercise) => switch (_rests[exercise.id]) {
+    final rest? => exercise.copyWith(restSeconds: rest),
+    null => exercise,
+  };
+
   /// The rest exercise [id] was last given during a workout, in seconds, or null.
   int? restOf(String id) => _rests[id];
 
@@ -237,6 +358,8 @@ class WorkoutStore extends ChangeNotifier {
     'order': _order,
     'removed': [..._removed],
     'rests': _rests,
+    'own': [for (final e in _own) e.toJson()],
+    'ownGone': [..._ownGone],
   });
 
   void _changed() {

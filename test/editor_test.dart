@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gerak_flutter/testing.dart';
 import 'package:playlift/app.dart';
 
-
 import 'package:playlift/src/look/looks.dart';
 
 import 'support/editor_tests.dart';
@@ -52,6 +51,27 @@ void main() {
     expect(report.errors, isEmpty, reason: '$report');
     expect(report.clean, isTrue, reason: '$report');
   });
+
+  for (final (look, calm) in [
+    for (final look in looks) (look, false),
+    (looks.first, true),
+  ]) {
+    final name = calm ? 'calm' : look.name.toLowerCase();
+    testWidgets('An exercise of your own, $name', (tester) async {
+      await loadAppFonts(tester);
+      final report = await checkScene(
+        tester,
+        () => PlayliftApp(look: look, reduced: calm),
+        ownWalk,
+        size: phone.size,
+        padding: padding,
+        allowOverlap: overlap,
+        sheet: sheetPath('own_$name'),
+      );
+      expect(report.errors, isEmpty, reason: '$report');
+      expect(report.clean, isTrue, reason: '$report');
+    });
+  }
 
   testWidgets('Editor reel renders the same twice', (tester) async {
     await loadAppFonts(tester);

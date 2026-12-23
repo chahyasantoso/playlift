@@ -31,8 +31,8 @@ final class EditorStage implements MotionStage {
 
   late final _flips = engine.value(0);
 
-  /// The rows of Add's sheet, one for each exercise of the catalog, by its place in it. Every
-  /// row's motion carries one label, so checks can speak of them as one.
+  /// The rows of Add's sheet, each numbered by [addRow]. Every row's motion carries one label, so
+  /// checks can speak of them as one.
   late final SheetCascade<GerakNode> addRows = SheetCascade(
     engine,
     (name) =>
@@ -41,6 +41,14 @@ final class EditorStage implements MotionStage {
     calm: reduced,
     layout: true,
   );
+  final Map<String, int> _addRows = {};
+
+  /// The number of row [key] of Add's sheet among [addRows] (an exercise's id, or a name for the
+  /// blank track and the headings): the same each time, and made the first time it is asked for.
+  int addRow(String key) => _addRows.putIfAbsent(key, () => _addRows.length);
+
+  late final _form = blankWith(engine, node, calm: reduced);
+  late final _undo = engine.value(0);
   late final _ideas = engine.value(1);
 
   EditorStage({FrameClock? clock, required this.reduced})
@@ -60,7 +68,22 @@ final class EditorStage implements MotionStage {
           ideasShown,
           time: engine.smooth(_ideas, stiffness: 260, damping: 26),
         );
+    engine
+        .element(node('own undo bar'), undoBarShown(0))
+        .run(
+          onValue,
+          (double t) => undoBarShown(t, calm: reduced),
+          time: engine.smooth(_undo, stiffness: 260, damping: 24),
+        );
+    _form;
   }
+
+  /// Add's blank track opens into the form of an exercise, or shuts again; [now] at once.
+  void formOpen(bool open, {bool now = false}) =>
+      _form.set(open ? 1 : 0, jump: now);
+
+  /// The bar with Undo, after an exercise of the user's own is removed, rises or goes.
+  void undoShown(bool shown) => _undo.set(shown ? 1 : 0);
 
   /// The name ideas fade in while the name is empty, and out once it has letters; [now] for
   /// how it opens, with no fade.
@@ -131,6 +154,11 @@ final class EditorStage implements MotionStage {
   void Function() addOpened(double now, List<int> order) {
     addRows.follow(addShare, order);
     return addRows.arrive(addShare, now: now, order: order);
+  }
+
+  /// Rows [rows] have just come onto the open sheet's list: they come in as the sheet's rows do.
+  void rowsIn(List<int> rows) {
+    if (rows.isNotEmpty) addRows.arrive(addShare, now: 1, order: rows);
   }
 
   /// The engine stops for good and closes its writer; then the clock stops, if this stage made it.

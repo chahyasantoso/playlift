@@ -57,8 +57,20 @@ final class Draft {
   /// The exercises of [catalog] not on the draft yet, by name: what Add still offers.
   List<Exercise> get offered => [
     for (final exercise in catalog)
-      if (!exercises.any((e) => e.name == exercise.name)) exercise,
+      if (!has(exercise)) exercise,
   ];
+
+  /// Whether [exercise] is on the draft already.
+  bool has(Exercise exercise) => exercises.any(
+    (e) => e.id == exercise.id || sameName(e.name, exercise.name),
+  );
+
+  /// The draft with exercise [id] called [name].
+  Draft renamed(String id, String name) => _with(
+    exercises: [
+      for (final e in exercises) e.id == id ? e.copyWith(name: name) : e,
+    ],
+  );
 
   /// [exercise] added at the end, with its usual sets, reps and rest, and an id no other track
   /// on the draft has.

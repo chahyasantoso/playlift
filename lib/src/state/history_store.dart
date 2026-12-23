@@ -163,6 +163,19 @@ class HistoryStore extends ChangeNotifier {
     saver.write(encode());
   }
 
+  /// The user's own exercise [id] is called [name] now: past sessions that have it show that.
+  void rename(String id, String name) {
+    var changed = false;
+    for (final (i, past) in _sessions.indexed) {
+      if (!past.exercises.any((e) => e.id == id && e.name != name)) continue;
+      _sessions[i] = past.renamed(id, name);
+      changed = true;
+    }
+    if (!changed) return;
+    notifyListeners();
+    saver.write(encode());
+  }
+
   /// The sessions kept since the last reveal go onto the shelf, sliding on [after] ms from now.
   void reveal({double after = 0}) {
     if (_hidden == 0) return;

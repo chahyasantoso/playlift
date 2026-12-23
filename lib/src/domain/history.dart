@@ -165,6 +165,22 @@ final class PastSession {
     ],
   );
 
+  /// This session with exercise [id] called [name].
+  PastSession renamed(String id, String name) => PastSession(
+    serial: serial,
+    workoutId: workoutId,
+    title: title,
+    cover: cover,
+    finishedAt: finishedAt,
+    ms: ms,
+    exercises: [
+      for (final e in exercises)
+        e.id == id
+            ? PastExercise(id: id, name: name, logged: e.logged, times: e.times)
+            : e,
+    ],
+  );
+
   int get sets => exercises.fold(0, (sum, e) => sum + e.logged.length);
   int get reps =>
       exercises.fold(0, (sum, e) => sum + e.logged.fold(0, (a, b) => a + b));

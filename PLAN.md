@@ -235,7 +235,7 @@ the drawing, not the moves.
 - Feeding, food, coins, shop, battles, tournaments, PvP, cards
 - Accounts, sign-in, sync, a server, social posting
 - Health data (Google Fit, Apple Health), camera rep counting
-- Real artwork for covers; typing in your own exercise names
+- Real artwork for covers
 - Weights: a set is reps only, so a best set means the most reps (milestone 7)
 (Saving Moko and history, deleting a workout, a 3D Moko, sound and haptics moved into milestones
 6 to 8 on Dec 17.)
@@ -671,6 +671,43 @@ each shown before the next.
   to waiting on Play). Asked once for a set.
 - **Proof:** domain tests for the fixed set, the extra set and the bests; widget tests for each item;
   the scene checks stay clean with the new parts in them.
+
+## Your own exercises (Dec 23)
+
+The user asked for a way to add exercises of their own, saw the design first (a tap-through canvas,
+https://claude.ai/artifact/QaXjNKDZZARdmrdzxSGCGX) and OK'd it on Dec 22. Exercises counted in
+seconds are designed after this, as their own piece.
+
+- **New exercise** is a dashed blank track at the top of the editor's Add sheet, the track's answer
+  to the Library's blank album. A tap opens it in the same sheet: its name (24 letters at most,
+  each dropping in as the workout's does), and sets, reps and rest with − and + (3 × 10, 0:30
+  to start). The dashes close to a solid edge once it has a name. The keyboard lifts the sheet,
+  which stays as tall as it was.
+- **Add** drops it in at the end of the tracks, as any pick does, and keeps it under **Yours**, at
+  the top of the sheet's list, for every other workout. It is kept even if the workout is then
+  discarded. A half-typed one is still there when the sheet is opened again, until the editor
+  closes. The arrow, the phone's back or a tap above the sheet go back to the list; pulled down, the
+  sheet closes.
+- **No look of its own:** a track wears its workout's cover, so there is no colour or icon to pick.
+- **A name already in the list** adds that exercise instead of a second one (capitals and spaces
+  don't matter), so its best set and rest stay in one place; names close to what is typed show as
+  chips. One already in the workout can't be added twice.
+- **Yours stays put:** an exercise of yours that is in the workout keeps its row, ticked, so its
+  pencil can still be reached. Playlift's own leave the list as before.
+- **Edit** (the pencil): a new name shows everywhere, in every workout, in past sessions and in the
+  workout in progress, as it is still the same exercise and keeps its best set. New sets, reps and
+  rest count from the next time it is added; workouts that have it keep theirs.
+- **Remove** takes it off the list only, with Undo for 5 seconds: workouts and past sessions keep it.
+  Making one with the same name later brings the same exercise back, best set included.
+- **Playlift's own list grows by 11:** the starting workouts use exercises Add didn't offer (Dips,
+  Hammer curl, Leg press and others), so one swiped away couldn't be added back.
+- **Kept** with the workouts (`playlift.workouts`, new keys `own` and `ownGone`; older files read
+  as before). Ids are `own1`, `own2` and on, and never used again.
+- **Moved by gerak:** the blank track grows into the form where it lies while the list fades back;
+  the rows glide and come in as the sheet's rows do. Reduced motion cuts.
+- **Proof:** domain and store tests for each rule above; widget tests that make, match, edit, remove
+  and undo one; the `rows` motion check and a scene walk clean in both looks and calm; contact
+  sheets.
 
 ## Proof for every milestone
 

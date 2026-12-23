@@ -417,6 +417,10 @@ class _PlayliftAppState extends State<PlayliftApp> {
                       store: _store,
                       draft: draft,
                     )
+                    ..onRenamed = (id, name) {
+                      _history.rename(id, name);
+                      _playing.current?.rename(id, name);
+                    }
                     ..onSaved = (workout, {required made}) {
                       final after = route.trip.reduced ? 0.0 : editCloseMs;
                       route.landOn(_store.coverOf(workout.id), workout);

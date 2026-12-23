@@ -14,6 +14,7 @@ import 'add_sheet.dart';
 import 'edit_route.dart';
 import 'parts/accent_button.dart';
 import 'parts/cover_face.dart';
+import 'parts/idea_chip.dart';
 import 'parts/track_row.dart';
 import 'trip_layer.dart';
 
@@ -478,16 +479,9 @@ class _Header extends StatelessWidget {
                       runSpacing: 6,
                       children: [
                         for (final idea in nameIdeas)
-                          ActionChip(
+                          IdeaChip(
+                            idea,
                             key: ValueKey<String>('name idea $idea'),
-                            label: Text(idea),
-                            labelStyle: look.body.copyWith(
-                              color: look.ink,
-                              fontSize: 12,
-                            ),
-                            backgroundColor: look.surface,
-                            side: BorderSide(color: look.line),
-                            visualDensity: VisualDensity.compact,
                             onPressed: () => editor.type(idea),
                           ),
                       ],

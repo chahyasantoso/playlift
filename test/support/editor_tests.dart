@@ -31,8 +31,12 @@ final editorWalk = SceneScript.parse('''{"steps": [
   {"tap": {"key": "add exercise"}},
   {"wait": 700},
   {"frame": "add sheet"},
+  {"drag": {"key": "add list"}, "by": [0, -320], "ms": 300},
+  {"wait": 500},
   {"tap": {"key": "add pullup"}},
   {"wait": 450},
+  {"drag": {"key": "add list"}, "by": [0, -90], "ms": 200},
+  {"wait": 300},
   {"tap": {"key": "add seatedrow"}},
   {"wait": 450},
   {"tap": {"key": "add facepull"}},
@@ -75,6 +79,64 @@ final editorWalk = SceneScript.parse('''{"steps": [
   {"frame": "back unchanged"}
 ]}''');
 
+/// A walk through making an exercise of your own: from a new workout's Add sheet the blank track
+/// opens, a name idea types itself in and it gets more reps; Add drops it into the tracks and
+/// keeps it under Yours, ticked. The blank track opens and shuts again. The pencil opens it to
+/// change, Remove takes it off the list, and Undo brings it back; the sheet is pulled down with
+/// the form open, and goes down with it.
+final ownWalk = SceneScript.parse('''{"steps": [
+  {"wait": 1600},
+  {"drag": {"key": "cover flow"}, "by": [-900, 0], "ms": 220},
+  {"wait": 900},
+  {"drag": {"key": "cover flow"}, "by": [-900, 0], "ms": 220},
+  {"wait": 1800},
+  {"tap": {"key": "cover flow"}},
+  {"wait": 1400},
+  {"tap": {"key": "name idea Upper"}},
+  {"wait": 1000},
+  {"tap": {"key": "add exercise"}},
+  {"wait": 900},
+  {"frame": "add sheet"},
+  {"tap": {"key": "add bench"}},
+  {"wait": 700},
+  {"tap": {"key": "new exercise"}},
+  {"wait": 90},
+  {"frame": "opening"},
+  {"wait": 700},
+  {"frame": "a blank track"},
+  {"tap": {"key": "exercise idea Hip thrust"}},
+  {"wait": 1500},
+  {"tap": {"key": "form reps +"}},
+  {"wait": 500},
+  {"frame": "named"},
+  {"tap": {"key": "form keep"}},
+  {"wait": 120},
+  {"frame": "dropping in"},
+  {"wait": 900},
+  {"frame": "kept in yours"},
+  {"tap": {"key": "new exercise"}},
+  {"wait": 700},
+  {"tap": {"key": "form back"}},
+  {"wait": 700},
+  {"tap": {"key": "edit own1"}},
+  {"wait": 800},
+  {"frame": "changing it"},
+  {"tap": {"key": "remove exercise"}},
+  {"wait": 900},
+  {"frame": "removed"},
+  {"tap": {"key": "undo remove exercise"}},
+  {"wait": 900},
+  {"frame": "undone"},
+  {"tap": {"key": "edit own1"}},
+  {"wait": 700},
+  {"drag": {"key": "form keep"}, "by": [0, 520], "ms": 300},
+  {"wait": 900},
+  {"frame": "in the tracks"},
+  {"tap": {"key": "save workout"}},
+  {"wait": 2200},
+  {"frame": "saved"}
+]}''');
+
 /// The editor's reel: the drum turns to the blank cover, which flies into the editor; a name types
 /// itself in, the cover turns over twice, three exercises drop in from Add's sheet, which is
 /// pulled down, reps and rest go up, one track is dragged to the top and another swiped away, and
@@ -97,10 +159,16 @@ final editorReel = SceneScript.parse('''{"steps": [
   {"wait": 1000},
   {"tap": {"key": "add exercise"}},
   {"wait": 900},
+  {"drag": {"key": "add list"}, "by": [0, -320], "ms": 800},
+  {"wait": 500},
   {"tap": {"key": "add pullup"}},
   {"wait": 600},
+  {"drag": {"key": "add list"}, "by": [0, -90], "ms": 600},
+  {"wait": 300},
   {"tap": {"key": "add seatedrow"}},
   {"wait": 600},
+  {"drag": {"key": "add list"}, "by": [0, -70], "ms": 600},
+  {"wait": 300},
   {"tap": {"key": "add facepull"}},
   {"wait": 1000},
   {"drag": {"key": "add done"}, "by": [0, 520], "ms": 300},
@@ -133,4 +201,10 @@ const editorOverlap = {
   'row slide',
   'roll in',
   'name ideas',
+  // Add's sheet: the list gives way to the open blank track in the same place, and Undo lies over
+  // the list's end.
+  'blank track',
+  'add list',
+  'under form',
+  'own undo bar',
 };
