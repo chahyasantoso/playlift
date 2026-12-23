@@ -25,6 +25,7 @@ const undoRowHeight = 40.0;
 
 /// How wide the set's clock is, and Undo beside it during a set, in px.
 const clockWidth = 64.0;
+const heldWidth = 84.0;
 const undoWidth = 84.0;
 
 /// The set's controls: − and + round the big button, and under it a row that changes with the
@@ -35,6 +36,9 @@ const undoWidth = 84.0;
 /// reps; during a rest they change the rest by ten seconds. The row under the button is Log 12
 /// before Play (a set done already), the set's clock and Undo (taking Play back) during a set, and
 /// Undo (taking the set back) during a rest.
+///
+/// For a timed exercise Play first counts down the time to get in place, then Done counts the hold
+/// down inside a ring of its own, and − and + change it by five seconds.
 class SetControls extends StatelessWidget {
   const SetControls({super.key});
 
@@ -47,10 +51,21 @@ class SetControls extends StatelessWidget {
     final resting = phase == Phase.resting;
     final finished = phase == Phase.finished;
     final playing = session.playing;
-    final reps = playing == null ? 0 : session.repsFor(playing);
-    // During a rest, by how much; otherwise what they change.
-    String caption(String sign) =>
-        resting ? '$sign${restStep}s' : look.loud('reps');
+    // Once it is over, as they were for its last exercise, while they sink away.
+    final timed = session.exercise(playing ?? player.faces.last).timed;
+    final goal = playing == null ? 0 : session.goalFor(playing);
+    final goalText = countText(goal, timed: timed);
+    // During a rest or for a hold, by how much; otherwise what they change.
+    String caption(String sign) => resting
+        ? '$sign${restStep}s'
+        : timed
+        ? '$sign${holdStep}s'
+        : look.loud('reps');
+    String label(String more, String one) => resting
+        ? '$restStep seconds $more rest'
+        : timed
+        ? '$holdStep seconds $more'
+        : one;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -61,7 +76,7 @@ class SetControls extends StatelessWidget {
               by: -1,
               enabled: !finished,
               caption: caption('−'),
-              label: resting ? '10 seconds less rest' : 'One rep fewer',
+              label: label('less', 'One rep fewer'),
             ),
             const SizedBox(width: 14),
             // Keyed outside the button, so the guide finds its centre without a key that moves
@@ -75,7 +90,7 @@ class SetControls extends StatelessWidget {
               by: 1,
               enabled: !finished,
               caption: caption('+'),
-              label: resting ? '10 seconds more rest' : 'One rep more',
+              label: label('more', 'One rep more'),
             ),
           ],
         ),
@@ -85,16 +100,18 @@ class SetControls extends StatelessWidget {
             child: switch (phase) {
               Phase.ready => SmallAction(
                 id: 'log',
-                label: 'Log a set of $reps done already',
+                label: 'Log a set of $goalText done already',
                 icon: Icons.playlist_add_check,
-                text: look.loud('Log $reps'),
+                text: look.loud('Log $goalText'),
                 onTap: player.log,
               ),
               Phase.working => Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const _SetClock(),
-                  const SizedBox(width: 8),
+                  if (!player.gettingReady) ...[
+                    _SetClock(held: timed),
+                    const SizedBox(width: 8),
+                  ],
                   // A set width, so the clock beside it stays put when a look's letters differ.
                   SizedBox(
                     width: undoWidth,
@@ -175,9 +192,12 @@ class SmallAction extends StatelessWidget {
   }
 }
 
-/// How long the set playing now has run, as minutes and seconds, the seconds rolling.
+/// How long the set playing now has run, as minutes and seconds, the seconds rolling; with [held],
+/// how long it has been held.
 class _SetClock extends StatelessWidget {
-  const _SetClock();
+  final bool held;
+
+  const _SetClock({required this.held});
 
   @override
   Widget build(BuildContext context) {
@@ -190,12 +210,12 @@ class _SetClock extends StatelessWidget {
     );
     // A set size, so the clock stays put when a look's letters differ.
     return SizedBox(
-      width: clockWidth,
+      width: held ? heldWidth : clockWidth,
       height: 20,
       child: Moved(
         node: stage.node('set time'),
         builder: (context, pose, _) {
-          final secs = ((pose['ms'] ?? 0) / 1000).floor();
+          final secs = math.max(0, ((pose['ms'] ?? 0) / 1000).floor());
           return Opacity(
             opacity: (pose['opacity'] ?? 1).clamp(0.0, 1.0),
             child: Semantics(
@@ -205,9 +225,16 @@ class _SetClock extends StatelessWidget {
                 key: const ValueKey<String>('set clock'),
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Icon(Icons.timer_outlined, size: 15, color: look.dim),
-                  const SizedBox(width: 4),
+                  if (!held) ...[
+                    Icon(Icons.timer_outlined, size: 15, color: look.dim),
+                    const SizedBox(width: 4),
+                  ],
                   RollingClock(secs, style: style),
+                  if (held)
+                    Text(
+                      look.loud(' held'),
+                      style: style.copyWith(color: look.dim),
+                    ),
                 ],
               ),
             ),
@@ -283,8 +310,8 @@ class _Nudge extends StatelessWidget {
 }
 
 /// The big button: ▶ Play before a set, Done during it, and the rest ring round it while you
-/// rest: the ring drains as the rest runs out, and dragging round it skips ahead. Its face
-/// changes with a quick fade and grow.
+/// rest: the ring drains as the rest runs out, and dragging round it skips ahead. A hold has a ring
+/// too, draining as it is held, which can't be dragged. Its face changes with a quick fade and grow.
 ///
 /// What wraps the fill and face stays the same in every phase, so they keep their state and ease
 /// from one face to the next rather than start afresh: the tap target's key changes on a leaf
@@ -303,7 +330,10 @@ class _BigButton extends StatelessWidget {
     final ready = phase == Phase.ready;
     final resting = phase == Phase.resting;
     final finished = phase == Phase.finished;
-    final reps = playing == null ? 0 : session.repsFor(playing);
+    final timed = session.current?.timed ?? false;
+    final goal = playing == null ? 0 : session.goalFor(playing);
+    final gettingReady = player.gettingReady;
+    final holding = phase == Phase.working && timed && !gettingReady;
     final rest = session.restSeconds.toDouble();
 
     final shape = switch (look.button) {
@@ -327,12 +357,33 @@ class _BigButton extends StatelessWidget {
           Text(look.loud('Play'), style: label),
         ],
       ),
+      Phase.working when timed => Moved(
+        node: stage.node('hold time'),
+        builder: (context, pose, _) {
+          final ms = pose['ms'] ?? 0;
+          return gettingReady
+              ? _Countdown(
+                  over: 'Get ready',
+                  seconds: math.max(1, (-ms / 1000).ceil()),
+                  size: 40,
+                  under: 'Tap to start',
+                  style: label,
+                )
+              : _Countdown(
+                  over: 'Done',
+                  seconds: (goal - ms / 1000).ceil().clamp(0, goal),
+                  size: 32,
+                  under: 'left',
+                  style: label,
+                );
+        },
+      ),
       Phase.working => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(look.loud('Done'), style: label),
           RollingNumber(
-            reps,
+            goal,
             digits: 2,
             style: look.display.copyWith(fontSize: 40, color: look.onAccent),
           ),
@@ -352,8 +403,11 @@ class _BigButton extends StatelessWidget {
         button: true,
         enabled: !resting && !finished,
         label: switch (phase) {
+          Phase.ready when timed => 'Play: get ready, then hold',
           Phase.ready => 'Play: start the set',
-          Phase.working => 'Done: log a set of $reps reps',
+          Phase.working when gettingReady => 'Start the hold now',
+          Phase.working when timed => 'Done: stop, and log the time held',
+          Phase.working => 'Done: log a set of $goal reps',
           Phase.resting => 'Resting',
           Phase.finished => 'Workout done',
         },
@@ -363,6 +417,7 @@ class _BigButton extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: switch (phase) {
             Phase.ready => player.play,
+            Phase.working when gettingReady => player.play,
             Phase.working => player.done,
             _ => null,
           },
@@ -392,14 +447,23 @@ class _BigButton extends StatelessWidget {
                   out: const {'opacity': 0, 'scale': 0.6},
                   reduced: stage.reduced,
                   name: 'done face',
-                  child: KeyedSubtree(key: ValueKey<Phase>(phase), child: face),
+                  child: KeyedSubtree(
+                    key: ValueKey<Object>((phase, gettingReady)),
+                    child: face,
+                  ),
                 ),
               ),
-              // What a tap finds: play or done. A leaf, so changing its key leaves the fill
+              // What a tap finds: play, start (a hold, at once) or done. A leaf, so changing its key leaves the fill
               // and face as they are.
               Positioned.fill(
                 child: ColoredBox(
-                  key: ValueKey<String>(ready ? 'play' : 'done'),
+                  key: ValueKey<String>(
+                    ready
+                        ? 'play'
+                        : gettingReady
+                        ? 'start'
+                        : 'done',
+                  ),
                   color: const Color(0x00000000),
                 ),
               ),
@@ -414,12 +478,16 @@ class _BigButton extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          if (resting)
+          if (resting || holding)
             Positioned.fill(
               child: Moved(
                 node: stage.ring,
                 builder: (context, pose, _) => CustomPaint(
-                  painter: RestRingPainter(left: pose['left'] ?? 1, look: look),
+                  painter: RestRingPainter(
+                    left: pose['left'] ?? 1,
+                    look: look,
+                    held: holding,
+                  ),
                 ),
               ),
             ),
@@ -451,6 +519,45 @@ class _BigButton extends StatelessWidget {
   }
 }
 
+/// A hold's countdown, or the one to get in place for it, on the big button: the [seconds] left
+/// between what a tap does and what they are.
+class _Countdown extends StatelessWidget {
+  final String over;
+  final int seconds;
+  final double size;
+  final String under;
+  final TextStyle style;
+
+  const _Countdown({
+    required this.over,
+    required this.seconds,
+    required this.size,
+    required this.under,
+    required this.style,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(look.loud(over), style: style),
+        Text(
+          seconds < 60 ? '$seconds' : clockText(seconds),
+          style: look.display.copyWith(
+            fontSize: size,
+            color: look.onAccent,
+            height: 1.1,
+          ),
+        ),
+        // Low in the round button, where there is less room.
+        Text(look.loud(under), style: style.copyWith(fontSize: 9.5)),
+      ],
+    );
+  }
+}
+
 class _RestLeft extends StatelessWidget {
   final int seconds;
   final Look look;
@@ -470,14 +577,14 @@ class _RestLeft extends StatelessWidget {
   );
 }
 
-/// The rest ring: its track, the part of the rest still to go from the top round clockwise, and
-/// a knob at its end to drag.
-/// The rest ring: the track, and the arc of rest [left], clockwise from the top.
+/// The rest ring: the track, the arc of rest [left], clockwise from the top, and a knob at its end to
+/// drag. A hold's ([held]) has no knob.
 class RestRingPainter extends CustomPainter {
   final double left;
   final Look look;
+  final bool held;
 
-  RestRingPainter({required this.left, required this.look});
+  RestRingPainter({required this.left, required this.look, this.held = false});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -500,11 +607,12 @@ class RestRingPainter extends CustomPainter {
       left * 2 * math.pi,
       false,
       Paint()
-        ..color = look.accent
+        ..color = held ? look.accentMark : look.accent
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
         ..strokeWidth = stroke,
     );
+    if (held) return;
     final knob = c + Offset(math.cos(start), math.sin(start)) * r;
     canvas.drawCircle(knob, 9, Paint()..color = look.ink);
     canvas.drawCircle(knob, 4, Paint()..color = look.accent);
@@ -512,5 +620,5 @@ class RestRingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(RestRingPainter old) =>
-      old.left != left || old.look != look;
+      old.left != left || old.look != look || old.held != held;
 }

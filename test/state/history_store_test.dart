@@ -149,4 +149,53 @@ void main() {
       },
     );
   });
+
+  test('the first hold sets the best over an old rep, and beats nothing', () {
+    const workout = Workout(
+      id: 'w',
+      title: 'Core',
+      cover: 0xFF123456,
+      exercises: [
+        Exercise.timed(id: 'plank', name: 'Plank', sets: 1, seconds: 45),
+      ],
+    );
+    Session held(int seconds) => [
+      const Played(0),
+      const Played(0),
+      SetLogged(seconds * 1000),
+    ].fold(Session.start(workout), (s, e) => step(s, e).$1);
+    const old = PastExercise(
+      id: 'plank',
+      name: 'Plank',
+      logged: [1],
+      times: [40000],
+    );
+    final history = HistoryStore(
+      now: _now,
+      bests: {'plank': old.best!},
+      sessions: [
+        PastSession(
+          serial: 1,
+          workoutId: 'w',
+          title: 'Core',
+          cover: 0xFF123456,
+          finishedAt: _now(),
+          ms: 1,
+          exercises: const [old],
+        ),
+      ],
+    );
+    expect(history.record(held(30), ms: 1), isEmpty);
+    expect(history.bestOf('plank'), const Best.held(30));
+    expect(history.record(held(40), ms: 1).single.best, const Best.held(40));
+    history.fix(3, 'plank', [20]);
+    expect(history.bestOf('plank'), const Best.held(30));
+    history.fix(2, 'plank', [10]);
+    expect(history.bestOf('plank'), const Best.held(20), reason: 'not the rep');
+
+    final back = HistoryStore.decode(history.encode(), now: _now);
+    expect(back.bestOf('plank'), const Best.held(20));
+    expect(back.sessions.first.held, 20);
+    expect(back.sessions.last.reps, 1);
+  });
 }

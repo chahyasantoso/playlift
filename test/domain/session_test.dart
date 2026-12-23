@@ -33,7 +33,7 @@ void main() {
     expect(s.phase, Phase.ready);
     expect(s.queue, ['x', 'y', 'z']);
     expect(s.upNext, 'y');
-    expect(s.repsFor('x'), 12);
+    expect(s.goalFor('x'), 12);
     expect(s.restFor('x'), 30);
   });
 
@@ -87,17 +87,17 @@ void main() {
 
   test('minus and plus change this set only, before or during it', () {
     var (s, fx) = step(Session.start(_small), const RepsNudged(-2));
-    expect(s.repsFor('x'), 10);
+    expect(s.goalFor('x'), 10);
     expect(fx.single, isA<Planned>().having((p) => p.reps, 'reps', 10));
     (s, _) = step(s, const Played(0));
     (s, _) = step(s, const RepsNudged(1));
-    expect(s.repsFor('x'), 11);
+    expect(s.goalFor('x'), 11);
     (s, _) = step(s, const SetLogged(1000));
     expect(s.progressOf('x').logged, [11]);
-    expect(s.repsFor('x'), 12, reason: 'the next set goes back to the plan');
+    expect(s.goalFor('x'), 12, reason: 'the next set goes back to the plan');
     (s, _) = step(s, const RestOver(2000));
     (s, fx) = step(s, const RepsNudged(-50));
-    expect(s.repsFor('x'), minReps);
+    expect(s.goalFor('x'), minReps);
     (s, fx) = step(s, const RepsNudged(-1));
     expect(fx, isEmpty);
   });
@@ -142,7 +142,7 @@ void main() {
       ]);
       expect(s.phase, Phase.working);
       expect(s.progressOf('x'), const Progress());
-      expect(s.repsFor('x'), 9);
+      expect(s.goalFor('x'), 9);
       expect(s.startedAt, 1000);
       expect(fx, [
         isA<Unlogged>().having((u) => u.reps, 'reps', 9),
@@ -328,7 +328,7 @@ void main() {
     expect(s.queue, ['x', 'z', 'y']);
     expect(fx.whereType<Rested>(), isEmpty);
     expect(fx.last, isA<Finished>());
-    expect(s.totals, (reps: 42, sets: 4, exercises: 3));
+    expect(s.totals, (reps: 42, sets: 4, held: 0, exercises: 3));
   });
 
   test('ending early finishes with what was done', () {
@@ -338,7 +338,7 @@ void main() {
     ]);
     expect(s.phase, Phase.finished);
     expect(fx.single, isA<Finished>());
-    expect(s.totals, (reps: 12, sets: 1, exercises: 0));
+    expect(s.totals, (reps: 12, sets: 1, held: 0, exercises: 0));
     expect(step(s, const SetLogged(0)).$2, isEmpty);
     expect(step(s, const Played(0)).$2, isEmpty);
   });

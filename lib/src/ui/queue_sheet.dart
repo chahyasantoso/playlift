@@ -2,6 +2,7 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../domain/amount.dart';
 import '../domain/session.dart';
 import '../domain/workout.dart';
 import '../look/look.dart';
@@ -170,10 +171,12 @@ class _QueueSheetState extends State<QueueSheet> with SheetFollow {
     final status = playing
         ? 'set ${(progress.sets + 1).clamp(1, exercise.sets)} of ${exercise.sets}'
         : done
-        ? 'Done · ${progress.sets} sets · ${progress.reps} reps'
+        ? 'Done · ${progress.sets} sets · '
+              '${exercise.timed ? '${clockText(progress.total)} held' : '${progress.total} reps'}'
         : progress.sets > 0
         ? '${progress.sets} of ${exercise.sets} sets'
-        : '${exercise.sets} × ${exercise.reps}';
+        : '${exercise.sets} × '
+              '${countText(exercise.goal, timed: exercise.timed)}';
     final statusStyle = look.note;
     // A done row lies flat on the sheet (no fill, no border) below the raised rows still to do;
     // its border stays, unseen, so nothing in it shifts.

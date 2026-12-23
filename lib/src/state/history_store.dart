@@ -133,7 +133,9 @@ class HistoryStore extends ChangeNotifier {
   List<NewBest> _beatenBy(PastSession past) => [
     for (final e in past.exercises)
       if (e.best case final best?)
-        if (_bests[e.id] case final before? when best.beats(before))
+        // The first hold of an exercise counted in reps until now sets its best, but beats nothing.
+        if (_bests[e.id] case final before?
+            when before.timed == best.timed && best.beats(before))
           (name: e.name, best: best),
   ];
 

@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 
 import '../../motion/motion_stage.dart';
 
+export '../../domain/amount.dart';
+
 /// A count whose digits roll like an odometer's when it changes: gerak's [RollingCount] on the
 /// screen's engine ([MotionStage]), still with reduced motion. Room for [digits] digits is kept,
 /// filled with leading zeros with [pad] (gerak's `minDigits` and `pad`).
@@ -112,7 +114,3 @@ class RollingClock extends StatelessWidget {
     return Semantics(label: label, excludeSemantics: true, child: clock);
   }
 }
-
-/// [seconds] as a clock in plain text: "0:41".
-String clockText(int seconds) =>
-    '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';

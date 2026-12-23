@@ -163,7 +163,7 @@ class _EvolveNameState extends State<EvolveName> {
               engine: context.read<MotionStage>().engine,
               reduced: context.read<MotionStage>().reduced,
               name: 'evolve letter',
-              style: look.display.copyWith(fontSize: 18, color: look.accent),
+              style: look.display.copyWith(fontSize: 18, color: look.accentMark),
             ),
           );
         },

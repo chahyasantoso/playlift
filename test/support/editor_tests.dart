@@ -137,6 +137,49 @@ final ownWalk = SceneScript.parse('''{"steps": [
   {"frame": "saved"}
 ]}''');
 
+/// A walk through making an exercise counted in time: a new workout, the blank track opens, Time is
+/// picked (and Reps, and Time again, before the first has settled), an idea types itself in, the hold
+/// goes up, and it drops into the tracks, where its time goes up too.
+final timedWalk = SceneScript.parse('''{"steps": [
+  {"wait": 1600},
+  {"drag": {"key": "cover flow"}, "by": [-900, 0], "ms": 220},
+  {"wait": 900},
+  {"drag": {"key": "cover flow"}, "by": [-900, 0], "ms": 220},
+  {"wait": 1800},
+  {"tap": {"key": "cover flow"}},
+  {"wait": 1400},
+  {"tap": {"key": "name idea Upper"}},
+  {"wait": 1000},
+  {"tap": {"key": "add exercise"}},
+  {"wait": 900},
+  {"tap": {"key": "new exercise"}},
+  {"wait": 800},
+  {"frame": "counted in reps"},
+  {"tap": {"key": "count in time"}},
+  {"wait": 120},
+  {"tap": {"key": "count in reps"}},
+  {"wait": 90},
+  {"tap": {"key": "count in time"}},
+  {"wait": 600},
+  {"frame": "counted in time"},
+  {"tap": {"key": "exercise idea Side plank"}},
+  {"wait": 1500},
+  {"tap": {"key": "form time +"}},
+  {"wait": 500},
+  {"frame": "named"},
+  {"tap": {"key": "form keep"}},
+  {"wait": 1000},
+  {"frame": "kept in yours"},
+  {"tap": {"key": "edit own1"}},
+  {"wait": 800},
+  {"frame": "changing it"},
+  {"drag": {"key": "form keep"}, "by": [0, 520], "ms": 300},
+  {"wait": 900},
+  {"tap": {"key": "own1 time +"}},
+  {"wait": 500},
+  {"frame": "in the tracks"}
+]}''');
+
 /// The editor's reel: the drum turns to the blank cover, which flies into the editor; a name types
 /// itself in, the cover turns over twice, three exercises drop in from Add's sheet, which is
 /// pulled down, reps and rest go up, one track is dragged to the top and another swiped away, and

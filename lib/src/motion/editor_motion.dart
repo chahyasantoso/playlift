@@ -57,10 +57,11 @@ Pose coverFlipped(double flips) => {'rotateY': 180 * flips};
 /// The name ideas under an empty name, faded in by [t] (0 gone, 1 shown).
 Pose ideasShown(double t) => {'opacity': t};
 
-/// The blank track's height at the top of Add's list, and once it is open to make or change an
-/// exercise, in px.
+/// The blank track's height at the top of Add's list, and once it is open to make an exercise or to
+/// change one (which can't pick reps or time any more), in px.
 const blankHeight = 64.0;
-const formHeight = 140.0;
+const formHeight = 182.0;
+const changeHeight = 140.0;
 
 /// How far [t] is from [from] to [to], easing off at both ends: 0 before, 1 after.
 double _over(double t, double from, double to) {
@@ -68,10 +69,10 @@ double _over(double t, double from, double to) {
   return u * u * (3 - 2 * u);
 }
 
-/// The blank track opened by [t] (0 a row on the list, 1 the form), in place: its height, how much
-/// of the row's words are left, and how much of the form's parts show.
+/// The blank track opened by [t] (0 a row on the list, 1 the form), in place: how far it is on its way
+/// from [blankHeight] to the form's, how much of the row's words are left, and how much of the form's parts show.
 Pose blankOpened(double t) => {
-  'height': blankHeight + (formHeight - blankHeight) * t,
+  'open': t,
   'row': 1 - _over(t, 0, 0.5),
   'form': _over(t, 0.3, 1),
 };

@@ -108,7 +108,9 @@ class WorkoutStore extends ChangeNotifier {
       'workouts': final List<Object?> workouts,
       'order': final List<Object?> order,
     }) {
-      final all = [for (final w in workouts) Workout.fromJson(w)];
+      final all = [
+        for (final w in workouts) withPlanksHeld(Workout.fromJson(w)),
+      ];
       final removed = {
         if (raw['removed'] case final List<Object?> gone)
           for (final id in gone)
@@ -247,24 +249,41 @@ class WorkoutStore extends ChangeNotifier {
   );
 
   /// Keeps a new exercise of the user's own, first of them, and returns it. One removed earlier
-  /// under the same name comes back instead, the same exercise with its best set.
+  /// under the same name, and counted the same way, comes back instead, the same exercise with its
+  /// best set.
   Exercise makeOwn(
     String name, {
     required int sets,
-    required int reps,
+    int reps = 1,
+    int? seconds,
     required int restSeconds,
   }) {
     final gone = _own
-        .where((e) => _ownGone.contains(e.id) && sameName(e.name, name))
+        .where(
+          (e) =>
+              _ownGone.contains(e.id) &&
+              e.timed == (seconds != null) &&
+              sameName(e.name, name),
+        )
         .firstOrNull;
-    final made = Exercise(
-      id: gone?.id ?? _newOwnId(),
-      // As it was written before, in the workouts that still have it.
-      name: gone?.name ?? name.trim(),
-      sets: sets,
-      reps: reps,
-      restSeconds: restSeconds,
-    );
+    final id = gone?.id ?? _newOwnId();
+    // As it was written before, in the workouts that still have it.
+    final called = gone?.name ?? name.trim();
+    final made = seconds == null
+        ? Exercise(
+            id: id,
+            name: called,
+            sets: sets,
+            reps: reps,
+            restSeconds: restSeconds,
+          )
+        : Exercise.timed(
+            id: id,
+            name: called,
+            sets: sets,
+            seconds: seconds,
+            restSeconds: restSeconds,
+          );
     if (gone != null) {
       _own.remove(gone);
       _ownGone.remove(gone.id);

@@ -709,6 +709,39 @@ seconds are designed after this, as their own piece.
   and undo one; the `rows` motion check and a scene walk clean in both looks and calm; contact
   sheets.
 
+## Timed exercises (Dec 23)
+
+Exercises counted in seconds, such as a 45 second plank. The user saw the design first (a tap-through
+canvas, https://claude.ai/artifact/A79zovcKbEohq7Ynp9KDSn) and OK'd it on Dec 23, as drawn.
+
+- **Reps or Time** is picked when an exercise of the user's own is made, on the blank track between
+  its name and its numbers, and stays: changing one doesn't offer it. With Time the middle
+  number is the hold, 0:45 to start, 5 seconds a step, from 0:05 to 10:00. A name already on the list
+  brings that one's kind with it. The ideas under an empty name fit the kind.
+- **Play gives 5 seconds to get in place**, counted down on the button; a tap starts at once. The
+  hold then counts down on the button inside a ring that drains, with the time held and Undo under
+  it, and the plate turns. The last 3 seconds of both tick.
+- **At zero it logs itself**, buzzes twice, and the rest starts. The next hold plays by itself after
+  the rest, which was its time to get in place (with autoplay off it waits on Play).
+- **Done stops early** and logs what was held, in whole seconds. **−** and **+** move the hold by 5
+  seconds, during it too, never below what is held already. **Undo** always goes back to waiting on
+  Play: a hold can't be picked up where it was left.
+- **Away from the app** the notification counts the hold down, and one buzzes when time is up, then
+  one when the rest after it is over. Back in the app, the hold ended when it ended: its rest has run
+  since. In the Library the mini player counts it down; the workout's very last hold waits there for
+  Now playing to open, as its last Done does, so Done plays there.
+- **Numbers:** the best is the longest hold. Time held adds up on its own and is never counted as
+  reps: under the title, on Done, in the queue, on the shelf and in the details, each showing only
+  the kinds there are. A logged hold is put right 5 seconds at a time.
+- **Plank hold** was 3 × 1 rep and is 3 × 0:45 now, in saved workouts too (one whose reps had been
+  set to 5 or more keeps that number, as seconds). Past planks stay as they were, the first timed
+  hold sets its best with no "new best", and a workout in progress ends as it began.
+- **Kept** as `seconds` beside an exercise's `reps` (1 for a timed one, so an older Playlift still
+  reads it), and `timed` on a past exercise and a best. Older files read as before.
+- An exercise removed and then made again as the other kind is a new one.
+- **Proof:** domain, store and controller tests for each rule; widget tests through a hold; the scene
+  walk clean in both looks and calm; the `rows` check; contact sheets.
+
 ## Proof for every milestone
 
 - **Motion files:** each `lib/src/motion/<file>.dart` passes

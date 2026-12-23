@@ -52,8 +52,20 @@ final class PlayerStage with PastDetails implements MotionStage {
   /// Called once when a rest has run out (or been dragged to its end).
   void Function()? onRestOver;
 
-  /// Called as a rest has 3, 2 and 1 seconds left.
-  void Function()? onRestTick;
+  /// Called as a rest, a hold or the time to get in place for one has 3, 2 and 1 seconds left.
+  void Function()? onTick;
+
+  /// The hold of a timed exercise, with the time to get in place before it: it drains [ring] too.
+  Timeline? _hold;
+  double _holdMs = 0;
+  bool _holdOver = false;
+  void Function()? _cancelHold;
+
+  /// Called once as a hold starts by itself, the time to get in place being up.
+  void Function()? onHoldStart;
+
+  /// Called once when a hold has reached its goal.
+  void Function()? onHoldOver;
 
   /// While Moko does a logged set: a clock that runs as long as the set, and what waits for the
   /// set to end (Moko's rest and cheer), so neither cuts the set short.
@@ -137,24 +149,26 @@ final class PlayerStage with PastDetails implements MotionStage {
     );
   }
 
-  /// Plays what a tap changed in [session].
-  void apply(Session session, List<SessionEffect> effects) {
+  /// Plays what a tap changed in [session]; what it changed happened [late] ms ago (a hold that
+  /// ended with the phone away).
+  void apply(Session session, List<SessionEffect> effects, {int late = 0}) {
     for (final effect in effects) {
       switch (effect) {
+        case Started(:final ms) when session.current?.timed ?? false:
+          _endSet();
+          _startHold(session.goalFor(session.playing!) * 1000, ms.toDouble());
         case Started(:final ms):
           _endSet();
-          _plate['work']!();
-          _moko.work();
-          _moko.lift();
+          _work();
           // The clock starts afresh (or where a set taken back had got to): a jump on purpose.
-          _clock
-            ..cut()
-            ..run(_tick, ms.toDouble());
+          _setClock(ms.toDouble());
         case Stopped():
+          _endHold();
           _clock.stop();
           _plate['rest']!();
           _moko.rest();
         case Logged(:final reps, :final quick):
+          _endHold();
           _clock.stop();
           _plate['bump']!();
           if (quick) {
@@ -167,12 +181,14 @@ final class PlayerStage with PastDetails implements MotionStage {
         case Unlogged():
           _endSet();
           _endRest();
-        case Planned():
-          break;
+        case Planned(:final reps):
+          if (_hold case final hold?) {
+            _startHold(reps * 1000, hold.time - getReadyMs);
+          }
         case Rested(:final ms):
           _plate['rest']!();
           _whenSetDone(() => _moko.rest());
-          _startRest(ms.toDouble());
+          _startRest(ms.toDouble(), from: late.toDouble());
         case RestChanged(:final ms):
           _changeRest(ms.toDouble());
         case Resumed():
@@ -181,6 +197,7 @@ final class PlayerStage with PastDetails implements MotionStage {
           _whenSetDone(() => _moko.cheer(0));
         case Switched(:final resting):
           _endSet();
+          _endHold();
           if (!resting) _endRest();
           _clock.stop();
           _plate['flip']!();
@@ -190,6 +207,7 @@ final class PlayerStage with PastDetails implements MotionStage {
           break;
         case Finished():
           _endRest();
+          _endHold();
           _clock.stop();
           _plate['rest']!();
           _whenSetDone(() => _moko.rest());
@@ -316,7 +334,7 @@ final class PlayerStage with PastDetails implements MotionStage {
         // Only as it runs: not as the ring is dragged on, or found later on.
         if (time > last && time - last < 400) {
           for (final left in const [3000, 2000, 1000]) {
-            if (last < ms - left && time >= ms - left) onRestTick?.call();
+            if (last < ms - left && time >= ms - left) onTick?.call();
           }
         }
         last = time;
@@ -327,6 +345,86 @@ final class PlayerStage with PastDetails implements MotionStage {
       })
       ..seek(from)
       ..play();
+  }
+
+  /// A hold of [goal] ms that has run [at] ms already; less than 0 while there is still time to get
+  /// in place. Its last seconds tick, and it ends by itself.
+  void _startHold(int goal, double at) {
+    final going = _hold != null && at >= 0;
+    _endHold();
+    _holdMs = goal.toDouble();
+    final all = getReadyMs + _holdMs;
+    final hold = createTimeline<GerakNode>(
+      clock: clock,
+      writer: _widgets,
+      ms: all,
+      label: (node) => node.name,
+      build: (engine) {
+        engine
+            .element(ring, const {'left': 1, 'opacity': 1})
+            .run(_holdOn, _holdMs);
+        engine
+            .element(node('hold time'), const {'ms': -getReadyMs * 1.0})
+            .run(_holdTime, _holdMs);
+      },
+    );
+    _hold = hold;
+    // One already over as its page opens is logged once the page has landed.
+    _holdOver = at >= _holdMs;
+    if (_holdOver) {
+      _cancelHold = engine.after(holdLandMs, () => onHoldOver?.call());
+    }
+    if (!going) _setClock(at);
+    if (at >= 0 && !going) _work();
+    var last = at + getReadyMs;
+    hold
+      ..onTime((time) {
+        if (_hold != hold) return;
+        bool crossed(double at) => last < at && time >= at;
+        // Only as it runs: not when it is found later on.
+        if (time - last < 400) {
+          for (final left in const [3000, 2000, 1000]) {
+            if (crossed(getReadyMs - left.toDouble()) || crossed(all - left)) {
+              onTick?.call();
+            }
+          }
+        }
+        if (crossed(getReadyMs.toDouble()) && time < all) {
+          _work();
+          _setClock(time - getReadyMs);
+          scheduleMicrotask(() {
+            if (_hold == hold) onHoldStart?.call();
+          });
+        }
+        last = time;
+        if (time >= all && !_holdOver) {
+          _holdOver = true;
+          scheduleMicrotask(() {
+            if (_hold == hold) onHoldOver?.call();
+          });
+        }
+      })
+      ..seek(last)
+      ..play();
+  }
+
+  /// A set plays: the plate turns, and Moko lifts.
+  void _work() {
+    _plate['work']!();
+    _moko.work();
+    _moko.lift();
+  }
+
+  /// The set's clock runs from [ms]: a jump on purpose.
+  void _setClock(double ms) => _clock
+    ..cut()
+    ..run(_tick, ms);
+
+  void _endHold() {
+    _cancelHold?.call();
+    _cancelHold = null;
+    _hold?.dispose();
+    _hold = null;
   }
 
   double _restMs = 0;
@@ -448,6 +546,7 @@ final class PlayerStage with PastDetails implements MotionStage {
     _guideTimeline?.dispose();
     _endSet();
     _endRest();
+    _endHold();
     engine.dispose();
     if (_ownClock) clock.stop();
   }
@@ -468,6 +567,27 @@ final _drain = Move<double>((t, _, ms, _) {
     'opacity': (t / 220).clamp(0.0, 1.0),
   };
 }, name: 'drain');
+
+/// The ring draining over a hold of [ms], once the time to get in place is up: `left` falls evenly
+/// from 1 to 0.
+final _holdOn = Move<double>((t, _, ms, _) {
+  final held = t - getReadyMs;
+  if (held > ms + 40) return null;
+  return {'left': (1 - held / ms).clamp(0.0, 1.0), 'opacity': 1};
+}, name: 'hold');
+
+/// The big button's countdown for a hold of [ms]: `ms` is how long it has been held, less than 0
+/// while there is still time to get in place.
+final _holdTime = Move<double>(
+  (t, _, ms, _) => t > getReadyMs + ms + 40
+      ? null
+      : {'ms': (t - getReadyMs).clamp(-getReadyMs * 1.0, ms)},
+  name: 'hold time',
+);
+
+/// How long after Now playing opens onto a hold that is over already it is logged, in ms: the cover
+/// has landed on the plate by then.
+const holdLandMs = 900.0;
 
 /// The time a set has run, from [from] ms on: `ms` rises with the clock, for as long as the set
 /// plays, and the clock fades in over its first 160 ms (it may come up under a different

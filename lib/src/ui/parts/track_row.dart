@@ -79,6 +79,7 @@ class TrackRow extends StatelessWidget {
             id: id,
             sets: exercise.sets,
             reps: exercise.reps,
+            seconds: exercise.seconds,
             restSeconds: exercise.restSeconds,
             onChange: onChange,
           ),
@@ -88,22 +89,24 @@ class TrackRow extends StatelessWidget {
   }
 }
 
-/// Sets, reps and rest side by side, each between a minus and a plus: a track's in the editor, and
+/// Sets, reps (or the time each is held) and rest side by side, each between a minus and a plus: a track's in the editor, and
 /// the ones an exercise of the user's own starts with. [id] begins the buttons' keys, as in
 /// `curl reps +`.
 class TrackSettings extends StatelessWidget {
   final String id;
   final int sets;
   final int reps;
+
+  /// How long each set is held, for a timed exercise: it shows in place of [reps].
+  final int? seconds;
   final int restSeconds;
 
-  /// How big the buttons are, and the values between them.
-  final double button;
+  /// How big the values between the buttons are.
   final double fontSize;
 
-  /// How wide the rest is, with sets and reps 4 each: more, and a rest keeps its size between big
-  /// buttons.
-  final int restFlex;
+  /// How wide the reps (or the hold) and the rest are, with the sets 4: more, and a clock keeps its
+  /// size between the buttons.
+  final int wideFlex;
 
   /// Called with a setting and a step, +1 or -1; null when nothing can be changed.
   final void Function(Setting setting, int step)? onChange;
@@ -113,11 +116,11 @@ class TrackSettings extends StatelessWidget {
     required this.id,
     required this.sets,
     required this.reps,
+    this.seconds,
     required this.restSeconds,
     required this.onChange,
-    this.button = 34,
     this.fontSize = 18,
-    this.restFlex = 4,
+    this.wideFlex = 4,
   });
 
   @override
@@ -125,17 +128,19 @@ class TrackSettings extends StatelessWidget {
     children: [
       for (final (key, label, setting, value) in [
         ('sets', 'Sets', Setting.sets, _Count(sets)),
-        ('reps', 'Reps', Setting.reps, _Count(reps)),
-        ('rest', 'Rest', Setting.rest, _Rest(restSeconds)),
+        if (seconds case final seconds?)
+          ('time', 'Time', Setting.time, _Clock(seconds))
+        else
+          ('reps', 'Reps', Setting.reps, _Count(reps)),
+        ('rest', 'Rest', Setting.rest, _Clock(restSeconds)),
       ])
         Expanded(
-          flex: setting == Setting.rest ? restFlex : 4,
+          flex: setting == Setting.sets ? 4 : wideFlex,
           child: _Stepper(
             id: '$id $key',
             label: label,
             onChange: _on(setting),
             value: value,
-            size: button,
             fontSize: fontSize,
           ),
         ),
@@ -154,7 +159,6 @@ class _Stepper extends StatelessWidget {
   final String label;
   final Widget value;
   final void Function(int step)? onChange;
-  final double size;
   final double fontSize;
 
   const _Stepper({
@@ -162,7 +166,6 @@ class _Stepper extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onChange,
-    required this.size,
     required this.fontSize,
   });
 
@@ -170,10 +173,15 @@ class _Stepper extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = Look.of(context);
     Widget button(String sign, int step, IconData icon) => SizedBox.square(
-      dimension: size,
+      dimension: 34,
       child: IconButton(
         key: ValueKey<String>('$id $sign'),
-        tooltip: '${step > 0 ? 'More' : 'Fewer'} ${label.toLowerCase()}',
+        tooltip:
+            '${step > 0
+                ? 'More'
+                : label == 'Time'
+                ? 'Less'
+                : 'Fewer'} ${label.toLowerCase()}',
         padding: EdgeInsets.zero,
         iconSize: 18,
         color: look.ink,
@@ -226,11 +234,11 @@ class _Count extends StatelessWidget {
   );
 }
 
-/// A rest, as minutes and seconds, each rolling as it changes.
-class _Rest extends StatelessWidget {
+/// A rest or a hold, as minutes and seconds, each rolling as it changes.
+class _Clock extends StatelessWidget {
   final int seconds;
 
-  const _Rest(this.seconds);
+  const _Clock(this.seconds);
 
   @override
   Widget build(BuildContext context) => RollingClock(

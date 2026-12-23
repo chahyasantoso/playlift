@@ -1,3 +1,4 @@
+import 'package:gerak/moves.dart' show Eases;
 import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -25,6 +26,7 @@ class BlankTrack extends StatelessWidget {
     final look = Look.of(context);
     final editor = context.watch<EditorController>();
     final named = editor.form?.named ?? false;
+    final size = editor.formSize;
     final radius = look.radius.clamp(0, 16).toDouble();
     return Moved(
       node: context.read<EditorStage>().node('blank track'),
@@ -35,7 +37,7 @@ class BlankTrack extends StatelessWidget {
           height: formHeight,
           alignment: Alignment.topCenter,
           child: SizedBox(
-            height: pose['height'] ?? blankHeight,
+            height: blankHeight + (size - blankHeight) * (pose['open'] ?? 0),
             child: CustomPaint(
               painter: SleevePainter(
                 named ? look.accentMark : look.dim,
@@ -49,19 +51,22 @@ class BlankTrack extends StatelessWidget {
                   children: [
                     if (row > 0)
                       Positioned(
+                        key: const ValueKey<String>('shut'),
                         left: 0,
                         right: 0,
                         top: 0,
                         height: blankHeight,
                         child: Opacity(opacity: row, child: const _Row()),
                       ),
-                    // Built only while it is open, so its name field takes the keyboard each time.
+                    // Built only while it is open, so its name field takes the keyboard each time;
+                    // keyed, so it keeps what it shows as the row comes back under it.
                     if (editor.form != null || shown > 0)
                       Positioned(
+                        key: const ValueKey<String>('open'),
                         left: 0,
                         right: 0,
                         top: 0,
-                        height: formHeight,
+                        height: size,
                         child: Opacity(opacity: shown, child: form),
                       ),
                   ],
@@ -134,7 +139,8 @@ class _Row extends StatelessWidget {
   }
 }
 
-/// The blank track open: the exercise's name, typed in, and its sets, reps and rest. It keeps what
+/// The blank track open: the exercise's name, typed in, whether a new one's sets are counted in reps
+/// or time, and its sets, reps (or time) and rest. It keeps what
 /// it last showed while it shuts.
 class _Form extends StatefulWidget {
   const _Form();
@@ -146,11 +152,15 @@ class _Form extends StatefulWidget {
 class _FormState extends State<_Form> {
   ExerciseForm? _last;
 
+  /// The number the new track would take.
+  int _number = 1;
+
   @override
   Widget build(BuildContext context) {
     final look = Look.of(context);
     final editor = context.watch<EditorController>();
     final stage = context.read<EditorStage>();
+    if (editor.form != null) _number = editor.draft.exercises.length + 1;
     final form = _last = editor.form ?? _last ?? ExerciseForm.blank;
     final name = look.display.copyWith(color: look.ink, fontSize: 26);
     return IgnorePointer(
@@ -164,7 +174,7 @@ class _FormState extends State<_Form> {
               children: [
                 if (!form.changing) ...[
                   Text(
-                    '${editor.draft.exercises.length + 1}'.padLeft(2, '0'),
+                    '$_number'.padLeft(2, '0'),
                     style: name.copyWith(color: look.accentMark),
                   ),
                   const SizedBox(width: 12),
@@ -197,19 +207,143 @@ class _FormState extends State<_Form> {
               ],
             ),
             Container(height: 2, color: look.line),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
+            if (!form.changing) _CountIn(form: form),
+            const SizedBox(height: 4),
             TrackSettings(
               id: 'form',
               sets: form.sets,
               reps: form.reps,
+              seconds: form.timed ? form.seconds : null,
               restSeconds: form.restSeconds,
-              button: 38,
               fontSize: 20,
-              restFlex: 5,
+              wideFlex: 5,
               onChange: editor.changeForm,
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// "Count each set in" Reps or Time, for a new exercise: one made stays what it was made as.
+class _CountIn extends StatelessWidget {
+  final ExerciseForm form;
+
+  const _CountIn({required this.form});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: countInHeight,
+    child: Row(
+      children: [
+        Expanded(
+          child: Text('Count each set in', style: Look.of(context).note),
+        ),
+        _RepsOrTime(form: form),
+      ],
+    ),
+  );
+}
+
+/// How tall the row that picks reps or time is, in px.
+const countInHeight = 48.0;
+
+/// Reps and Time side by side, the picked one filled with the accent, which slides from one to the
+/// other. One named like an exercise on the list is counted as that one is, and the other can't be
+/// picked.
+class _RepsOrTime extends StatelessWidget {
+  final ExerciseForm form;
+
+  const _RepsOrTime({required this.form});
+
+  static const _width = 76.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    final editor = context.watch<EditorController>();
+    final stage = context.read<EditorStage>();
+    final radius = (look.radius * 0.6).clamp(0, 11).toDouble();
+    final fixed = editor.match != null;
+    Widget side(String text, {required bool time}) {
+      final on = form.timed == time;
+      return Semantics(
+        button: true,
+        selected: on,
+        enabled: on || !fixed,
+        label: 'Count each set in ${text.toLowerCase()}',
+        excludeSemantics: true,
+        child: GestureDetector(
+          key: ValueKey<String>('count in ${text.toLowerCase()}'),
+          behavior: HitTestBehavior.opaque,
+          onTap: on || fixed ? null : () => editor.countIn(time: time),
+          child: SizedBox(
+            width: _width,
+            height: countInHeight,
+            child: Center(
+              child: Text(
+                look.loud(text),
+                style: look.body.copyWith(
+                  color: on
+                      ? look.onAccent
+                      : look.dim.withValues(alpha: fixed ? 0.5 : 1),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final fill = DecoratedBox(
+      decoration: BoxDecoration(
+        color: look.accent,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+    );
+    return SizedBox(
+      width: _width * 2 + 6,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Container(
+            height: 40,
+            decoration: BoxDecoration(
+              color: look.surface,
+              borderRadius: BorderRadius.circular(radius + 3),
+              border: Border.all(color: look.line),
+            ),
+          ),
+          Positioned(
+            // With reduced motion it is on the other side at once.
+            left: stage.reduced && form.timed ? 3 + _width : 3,
+            width: _width,
+            height: 34,
+            child: stage.reduced
+                ? fill
+                : EasedValue<double>(
+                    engine: stage.engine,
+                    value: form.timed ? 1 : 0,
+                    lerp: (a, b, t) => a + (b - a) * t,
+                    ms: 220,
+                    ease: Eases.cubicOut,
+                    name: 'count in',
+                    builder: (context, at, child) => Transform.translate(
+                      offset: Offset(_width * at, 0),
+                      child: child,
+                    ),
+                    child: fill,
+                  ),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [side('Reps', time: false), side('Time', time: true)],
+          ),
+        ],
       ),
     );
   }
@@ -232,7 +366,7 @@ class UnderForm extends StatelessWidget {
     final ideas = form.changing || form.name.isNotEmpty
         ? const <String>[]
         : [
-            for (final idea in exerciseIdeas)
+            for (final idea in form.timed ? timedIdeas : exerciseIdeas)
               if (editor.store.named(idea) == null) idea,
           ];
     final said = switch (form) {
@@ -240,7 +374,7 @@ class UnderForm extends StatelessWidget {
         '${match.name} is already on your list. Pick another name.',
       _ when form.changing =>
         'A new name shows everywhere. Workouts that already have it keep '
-            'their own sets, reps and rest.',
+            'their own sets, ${form.timed ? 'time' : 'reps'} and rest.',
       _ when !form.named && ideas.isNotEmpty => 'Try one',
       _ when editor.formOnDraft =>
         '${match?.name ?? form.name.trim()} is already in this workout.',

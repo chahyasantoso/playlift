@@ -11,7 +11,7 @@ const doneHoldMs = 750.0;
 /// The Done screen's timing, in ms from the moment it starts, [doneHoldMs] after the workout
 /// ends.
 ///
-/// The player's controls sink away first, then the panel rises in, its four stats one after
+/// The player's controls sink away first, then the panel rises in, its stats one after
 /// another (each count rolls up from 0 as it lands), then Moko's bar fills with the workout's
 /// points. On a new level the bar fills to its end, the badge pops, a glow rings it and Moko, and
 /// the bar starts again from empty; Back to Library comes last.
@@ -20,6 +20,9 @@ const panelAt = 160.0;
 const panelMs = 460.0;
 const statAt = 300.0;
 const statGap = 90.0;
+
+/// The most stats there are: time, sets, reps, time held and exercises done.
+const maxStats = 5;
 const statMs = 420.0;
 const barAt = 1000.0;
 const barFillMs = 900.0;
@@ -70,7 +73,7 @@ MotionInputs doneWith<N>(MotionScene<N> scene, {bool calm = false}) {
     'opacity': 0,
   });
   final stats = [
-    for (var i = 0; i < 4; i++)
+    for (var i = 0; i < maxStats; i++)
       engine.element(scene.node('done stat $i'), const {
         'y': 22,
         'opacity': 0,
