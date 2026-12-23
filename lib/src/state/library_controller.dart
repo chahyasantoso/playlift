@@ -23,6 +23,9 @@ class LibraryController extends ChangeNotifier {
   /// Called with the workout whose front cover was tapped.
   void Function(Workout workout)? onOpen;
 
+  /// The mini player was tapped: its [workout] opens again.
+  void Function(Workout workout)? onResume;
+
   /// Called to make a new workout, with the blank cover at the front.
   void Function()? onCreate;
 

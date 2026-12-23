@@ -11,6 +11,7 @@ import '../motion/trip_motion.dart';
 import '../motion/trip_stage.dart';
 import '../perf/flight_log.dart';
 import '../features/moko/ui/moko_view.dart';
+import 'parts/mini_player.dart' show miniDiscHole;
 import 'parts/plate.dart';
 
 /// The layer over every page where the trip's flyers go: the workout's cover on its way to the
@@ -60,15 +61,18 @@ class _TripLayerState extends State<TripLayer> {
                     node: on.coverNode,
                     builder: (context, pose, _) => CustomPaint(
                       painter: _FlyingCover(
-                        picture: trip.covers?.pictureOf(on.cover),
+                        picture: on.takesCover
+                            ? trip.covers?.pictureOf(on.cover)
+                            : null,
                         round: pose['round'] ?? 0,
                         plate: pose['plate'] ?? 0,
                         face: on.fresh ? pose['face'] ?? 0 : 0,
                         look: Look.of(context),
                         workout: on.workout,
-                        exercise: on.kind == TripKind.play
-                            ? _plateFace(on.workout)
-                            : null,
+                        exercise: on.kind == TripKind.edit
+                            ? null
+                            : _plateFace(on.workout),
+                        hole: on.kind == TripKind.grow ? miniDiscHole : 0,
                         plateFace: _face,
                         ratio: MediaQuery.devicePixelRatioOf(context),
                       ),
@@ -167,6 +171,9 @@ class _FlyingCover extends CustomPainter {
   final Exercise? exercise;
   final _PlateFace plateFace;
 
+  /// The hole in the middle of a plain disc, as a share of its width; 0 for none.
+  final double hole;
+
   /// The screen's pixels to each logical one.
   final double ratio;
 
@@ -179,6 +186,7 @@ class _FlyingCover extends CustomPainter {
     required this.workout,
     required this.exercise,
     required this.plateFace,
+    this.hole = 0,
     required this.ratio,
   });
 
@@ -207,6 +215,13 @@ class _FlyingCover extends CustomPainter {
       );
     } else {
       canvas.drawRect(box, Paint()..color = Color(workout.cover));
+    }
+    if (hole > 0) {
+      canvas.drawCircle(
+        box.center,
+        hole * size.width / 2,
+        Paint()..color = look.surface,
+      );
     }
     if (face > 0) {
       canvas.drawRect(
@@ -239,9 +254,11 @@ class _FlyingCover extends CustomPainter {
 }
 
 /// Hides [child] while a trip is on, keeping its place, so the trip's flyer stands in for it;
-/// [boxKey] marks its box, where the flyer leaves from or lands.
+/// [boxKey] marks its box, where the flyer leaves from or lands. With [only], it hides on that kind
+/// of trip alone.
 class TripHidden extends StatelessWidget {
   final TripStage trip;
+  final TripKind? only;
   final GlobalKey boxKey;
   final Widget child;
 
@@ -249,6 +266,7 @@ class TripHidden extends StatelessWidget {
     super.key,
     required this.trip,
     required this.boxKey,
+    this.only,
     required this.child,
   });
 
@@ -257,7 +275,7 @@ class TripHidden extends StatelessWidget {
     valueListenable: trip.trip,
     child: KeyedSubtree(key: boxKey, child: child),
     builder: (context, on, child) => Visibility(
-      visible: on == null,
+      visible: on == null || (only != null && on.kind != only),
       maintainSize: true,
       maintainState: true,
       maintainAnimation: true,

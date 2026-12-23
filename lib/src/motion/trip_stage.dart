@@ -7,6 +7,7 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 
 import '../domain/workout.dart';
 import '../features/moko/motion/moko_motion.dart';
+import 'grow_motion.dart';
 import 'motion_stage.dart';
 import 'moves.dart';
 import 'plate_motion.dart';
@@ -33,8 +34,9 @@ typedef CoverPicture = ({
 });
 
 /// Where a trip goes from the Library: onto Now playing's plate, with Moko hopping along, or
-/// into the editor, the cover alone.
-enum TripKind { play, edit }
+/// into the editor, the cover alone; or how the mini player grows into Now playing, its small disc
+/// going onto the plate.
+enum TripKind { play, edit, grow }
 
 /// One trip from the Library: the cover that flies and the workout it opens, and the nodes the
 /// flying cover and Moko move on.
@@ -47,6 +49,9 @@ final class Trip {
   final bool fresh;
   final GerakNode coverNode;
   final GerakNode mokoNode;
+
+  /// Whether the cover leaves the drum for it.
+  bool get takesCover => kind != TripKind.grow;
 
   Trip._(this.kind, this.cover, this.workout, {this.fresh = false})
     : coverNode = GerakNode(name: 'trip cover'),
@@ -104,6 +109,22 @@ final class TripStage implements MotionStage {
   /// The editor's cover: where the cover lands on the way into the editor.
   final editorCover = GlobalKey(debugLabel: 'editor cover');
 
+  /// The mini player's bar and the disc on it, where Now playing grows from and shrinks back to.
+  final miniBar = GlobalKey(debugLabel: 'mini bar');
+  final miniDisc = GlobalKey(debugLabel: 'mini disc');
+
+  /// The bar's corners, which the bar tells, and the screen the page grows to, which its route
+  /// tells.
+  double miniRadius = 0;
+  ScreenSize screen = (width: 0, height: 0);
+
+  /// How far round the plate is turned now, while Now playing is up.
+  double Function()? plateTurn;
+
+  /// The bar's box as the trip that grows out of it started; null on every other trip and between
+  /// trips.
+  Box? _bar;
+
   gerak.Element<GerakNode>? _coverFlyer;
   gerak.Element<GerakNode>? _mokoFlyer;
 
@@ -124,14 +145,45 @@ final class TripStage implements MotionStage {
     if (moko) mokoWith(scene, calm: reduced).rest();
     engine
         .element(node('library page'), libraryPageAt(route, calm: reduced))
-        .run(posed, libraryPageAt, time: _route);
+        .run(posed, _libraryPage, time: _route);
     engine
         .element(node('player page'), playerPageAt(route, calm: reduced))
-        .run(posed, playerPageAt, time: _route);
+        .run(posed, _playerPage, time: _route);
+    engine
+        .element(node('player veil'), _playerVeil(route, calm: reduced))
+        .run(posed, _playerVeil, time: _route);
+    engine
+        .element(node('player box'), _playerBox(route))
+        .run(onValue, _playerBox, time: _route);
+    engine
+        .element(node('mini words'), _barWords(route))
+        .run(onValue, _barWords, time: _route);
     engine
         .element(node('editor page'), editorPageAt(0, calm: reduced))
         .run(posed, editorPageAt, time: _route);
   }
+
+  Pose _libraryPage(double p, {bool calm = false}) =>
+      _bar == null ? libraryPageAt(p, calm: calm) : libraryUnderAt(p);
+
+  // Every pose says all that the other says, so a trip leaves nothing behind for the next.
+  Pose _playerPage(double p, {bool calm = false}) => switch (_bar) {
+    final bar? => grownPageAt(p, bar, screen),
+    null => {'x': 0, ...playerPageAt(p, calm: calm)},
+  };
+
+  // Under the clip, which moves with the page and leaves its veil alone.
+  Pose _playerVeil(double p, {bool calm = false}) => {
+    'veil': _playerPage(p, calm: calm)['veil'] ?? 0,
+  };
+
+  /// Larger than any screen while nothing grows, so the whole page shows.
+  Pose _playerBox(double p) => switch (_bar) {
+    final bar? => growBoxAt(p, bar, screen, miniRadius),
+    null => const {'width': 1e5, 'height': 1e5, 'radius': 0},
+  };
+
+  Pose _barWords(double p) => _bar == null ? const {'veil': 0} : barWordsAt(p);
 
   /// The node named [name]. Moko's parts here are the flying Moko's, named apart from the
   /// Moko on each screen (`trip moko body` for `moko body`), so the two are never taken for one.
@@ -171,6 +223,27 @@ final class TripStage implements MotionStage {
     trip.value = next;
   }
 
+  /// Now playing grows out of the mini player, or shrinks back into it, for [workout], whose cover
+  /// on the drum is [cover]: the bar's disc goes onto the plate. False when it can't, as with
+  /// reduced motion or with no bar to grow from; true also while a trip is already on.
+  bool beginGrow(int cover, Workout workout) {
+    if (trip.value != null) return true;
+    final bar = _boxOf(miniBar);
+    if (reduced || bar == null || screen.width == 0) return false;
+    final next = Trip._(TripKind.grow, cover, workout);
+    final discAt = growDiscFollow(
+      () => _boxOf(miniDisc),
+      () => _boxOf(playerPlate),
+      tilt: plateTilt,
+      turn: () => plateTurn?.call() ?? 0,
+    );
+    _bar = bar;
+    _coverFlyer = engine.element(next.coverNode, discAt(_route.current))
+      ..run(onValue, discAt, time: _route);
+    trip.value = next;
+    return true;
+  }
+
   /// A trip into the editor starts, for [cover] and its [workout]: only the cover flies, from the
   /// drum onto the editor's cover. [fresh] for a new workout's blank sleeve.
   void beginEdit(int cover, Workout workout, {bool fresh = false}) {
@@ -190,6 +263,7 @@ final class TripStage implements MotionStage {
     _coverFlyer?.remove(now: true);
     _mokoFlyer?.remove(now: true);
     _coverFlyer = _mokoFlyer = null;
+    _bar = null;
     trip.value = null;
   }
 

@@ -294,6 +294,8 @@ class _PlayliftAppState extends State<PlayliftApp> {
             // to its own place again.
             final library = context.read<LibraryController>();
             library.onOpen = (workout) => _open(context, library, workout);
+            library.onResume = (workout) =>
+                _open(context, library, workout, fromMini: true);
             library.onPass = () => _feel.cue(Cue.cover);
             // The blank cover at the end makes a new workout, and a held cover's Edit changes one:
             // either way the cover flies into the editor.
@@ -330,12 +332,13 @@ class _PlayliftAppState extends State<PlayliftApp> {
 
   /// Opens [workout] on Now playing. With another workout in progress it asks first: resume that
   /// one, or end it (keeping what it logged) and start this one. The workout in progress opens
-  /// where it is.
+  /// where it is; [fromMini] when the mini player opens it, which Now playing then grows out of.
   Future<void> _open(
     BuildContext context,
     LibraryController library,
-    Workout workout,
-  ) async {
+    Workout workout, {
+    bool fromMini = false,
+  }) async {
     final live = _playing.live;
     final PlayerController player;
     if (live == null) {
@@ -360,7 +363,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
         player = _playing.start(workout);
       }
     }
-    final route = _playRoute(context, player);
+    final route = _playRoute(context, player, fromMini: fromMini);
     // Extra sets kept from Done show on its cover and title as it flies home.
     player.onWorkoutChanged = () {
       route.workout = _store.workout(route.workout.id);
@@ -368,7 +371,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
     };
     // A workout played to its end is kept in the history.
     final before = _history.sessions.length;
-    route.trip.begin(route.cover, route.workout);
+    route.setOff();
     await Navigator.of(context).push(route);
     final after = route.trip.reduced ? 0.0 : tripCloseMs;
     // A finished session slides onto Recently played as its cover lands.
@@ -464,7 +467,11 @@ class _PlayliftAppState extends State<PlayliftApp> {
 
   /// Now playing's route for [player], the workout in progress. The page's motion stage comes and
   /// goes with the page; the workout runs on without it.
-  PlayRoute _playRoute(BuildContext context, PlayerController player) {
+  PlayRoute _playRoute(
+    BuildContext context,
+    PlayerController player, {
+    bool fromMini = false,
+  }) {
     final workout = player.session.workout;
     final route = PlayRoute(
       // As its cover is now: the workout in progress may have sets the Library's doesn't.
@@ -473,6 +480,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
           : _store.workout(workout.id),
       cover: _store.coverOf(workout.id),
       trip: _tripFor(context),
+      fromMini: () => fromMini && identical(_playing.live, player),
       builder: (context) {
         return MultiProvider(
           providers: [
