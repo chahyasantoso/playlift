@@ -42,6 +42,21 @@ Pose coverPose(double s, {bool calm = false}) {
   };
 }
 
+/// What being lifted off the drum by [t] adds to a cover: 0 on the drum, 1 up to be moved.
+Pose coverLifted(double t, {bool calm = false}) => calm
+    ? {'y': 0, 'scale': 1 + 0.04 * t, 'depth': 40 * t}
+    : {'y': -22 * t, 'scale': 1 + 0.07 * t, 'depth': 40 * t};
+
+/// What falling off the drum by [t] adds to a cover: 0 on the drum, 1 gone. Scale and opacity
+/// multiply in an added lane, so 1 leaves the cover as it is.
+Pose coverGone(double t, {bool calm = false}) => calm
+    ? {'y': 0, 'scale': 1, 'opacity': (1 - t).clamp(0.0, 1.0)}
+    : {
+        'y': 120 * t,
+        'scale': 1 - 0.18 * t,
+        'opacity': (1 - 1.2 * t).clamp(0.0, 1.0),
+      };
+
 /// The shelf, for `dart run gerak_flutter:check`: five covers; see [shelfWith].
 MotionInputs shelf<N>(MotionScene<N> scene) => shelfWith(scene, covers: 5);
 
@@ -90,22 +105,13 @@ MotionInputs shelfWith<N>(MotionScene<N> scene, {required int covers}) {
       )
       ..run(
         posed,
-        (double t, {bool calm = false}) => calm
-            ? {'scale': 1 + 0.04 * t, 'depth': 40 * t}
-            : {'y': -22 * t, 'scale': 1 + 0.07 * t, 'depth': 40 * t},
+        coverLifted,
         lane: 'lift',
         time: engine.smooth(lifts[i], spring: springs.spatial.normal),
       )
       ..run(
         posed,
-        // Scale and opacity multiply in an added lane, so 1 leaves the cover as it is.
-        (double t, {bool calm = false}) => calm
-            ? {'opacity': (1 - t).clamp(0.0, 1.0)}
-            : {
-                'y': 120 * t,
-                'scale': 1 - 0.18 * t,
-                'opacity': (1 - 1.2 * t).clamp(0.0, 1.0),
-              },
+        coverGone,
         lane: 'gone',
         time: engine.smooth(gones[i], spring: springs.spatial.slow),
       )

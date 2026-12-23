@@ -13,7 +13,8 @@ export 'package:gerak/moves.dart' show SheetCascade, onValue;
 const springs = GerakMotion.expressiveDefaults;
 
 /// As [onValue], for a pose that is calmer with reduced motion: it is told so by the engine's
-/// policy, so it follows the phone's setting even as it changes.
+/// policy, so it follows the phone's setting even as it changes. The calm pose must set every key
+/// the full one does: one it leaves out stays at the last number the full one gave it.
 final posed = Move<Pose Function(double t, {bool calm})>(
   (t, start, pose, _) => pose(t, calm: start.calm),
   name: 'posed',
