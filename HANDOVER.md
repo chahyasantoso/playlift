@@ -144,7 +144,7 @@ analyze and test on every PR. The dated entries below are the log.
   #27 the mini player grows into Now playing on gerak's `MorphBox` (`motion/grow_motion.dart`) and
   shrinks back, also when turned round halfway; opened from a cover the cover still flies as before,
   and when the workout ends the cover flies home. The page is only clipped and moved, never
-  resized. All four steps are on main.
+  resized. All four steps are on main; 289 tests pass on main 6ad0798.
   With "Remove animations" on, gerak keeps the last value of a key a pose leaves out, so a calm pose
   must set every key the full one does (`test/reduced_motion_test.dart` guards it). Flutter cuts
   page transitions to 5% then, so pages appear at once; that is normal.
