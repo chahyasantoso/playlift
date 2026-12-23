@@ -43,21 +43,41 @@ double _step(double a, double b, double x) {
   return t * t * (3 - 2 * t);
 }
 
-/// The Library page as the trip goes, from 0 (the Library) to 1 (Now playing): it sinks back
-/// and dims under the player. Calm, it only fades.
+/// Where in the trip the Library's page is gone into the pages' own colour, and the other page
+/// starts to come out of it. Only one of the two is ever seen, so their words never lie over each
+/// other, and the phone never fades two whole pages at once.
+const _pagesMeet = 0.2;
+
+/// The Library page as the trip goes, from 0 (the Library) to 1 (Now playing): it sinks back and
+/// goes under its `veil`, the pages' own colour drawn over it. Calm, it only fades.
 Pose libraryPageAt(double p, {bool calm = false}) {
   if (calm) return {'scale': 1, 'y': 0, 'opacity': 1 - p};
   final e = Eases.cubicInOut(p.clamp(0.0, 1.0));
-  return {'scale': 1 - 0.07 * e, 'y': 18 * e, 'opacity': 1 - 0.65 * e};
+  return {
+    'scale': 1 - 0.07 * e,
+    'y': 18 * e,
+    'opacity': 1,
+    'veil': _step(0, _pagesMeet, p),
+  };
 }
 
-/// Now playing's page as the trip goes: it fades in and rises the last bit into place in the first
-/// half, so the two pages' words never lie over each other for long while the cover is still on
-/// its way. Calm, it only fades.
+/// Now playing's page as the trip goes: it comes out of its `veil` and rises the last bit into
+/// place in the first half, while the cover is still on its way. Calm, it only fades.
+///
+/// At 0 it is there already, too faint to see: nothing moves yet, so that is the moment for the
+/// phone to draw the page for the first time, and not halfway through the flight.
 Pose playerPageAt(double p, {bool calm = false}) {
   if (calm) return {'y': 0, 'opacity': p.clamp(0.0, 1.0)};
   final f = _step(0.08, 0.5, p);
-  return {'y': 36 * (1 - f), 'opacity': f};
+  return {
+    'y': 36 * (1 - f),
+    'opacity': p <= 0
+        ? 0.004
+        : p < _pagesMeet
+        ? 0
+        : 1,
+    'veil': 1 - _step(_pagesMeet, 0.5, p),
+  };
 }
 
 /// The cover's way from the Library's front cover to the plate: it swings out to the right and

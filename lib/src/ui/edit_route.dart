@@ -4,7 +4,8 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 import '../domain/workout.dart';
 import '../motion/trip_motion.dart';
 import '../motion/trip_stage.dart';
-import 'starts_once_built.dart';
+import 'page_veil.dart';
+import 'steady_route.dart';
 
 /// The editor's route. Like Now playing's, it draws no transition of its own: its animation moves
 /// the [TripStage], the Library sinking back and the cover flying from the drum onto the editor's
@@ -14,7 +15,7 @@ import 'starts_once_built.dart';
 /// new workout leaves from the blank sleeve ([fresh]); once it is saved, it flies home as its own
 /// new cover, so the route takes the new one ([landOn]) before it closes.
 class EditRoute extends GerakPageRoute<void>
-    with HandSwipe<void>, StartsOnceBuilt<void> {
+    with HandSwipe<void>, SteadyRoute<void> {
   final TripStage trip;
   int cover;
   Workout workout;
@@ -43,7 +44,7 @@ class EditRoute extends GerakPageRoute<void>
 
   // Reduced motion only cross-fades, as short as the phone asks for.
   @override
-  bool get waitsForPage => !trip.reduced;
+  bool get steady => !trip.reduced;
 
   @override
   Duration get transitionDuration =>
@@ -79,5 +80,5 @@ class EditRoute extends GerakPageRoute<void>
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) => Moved(node: trip.node('editor page'), child: child);
+  ) => PageVeil(node: trip.node('editor page'), child: child);
 }

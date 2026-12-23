@@ -42,7 +42,8 @@ class _TripLayerState extends State<TripLayer> {
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      widget.child,
+      // The pages' own colour, where the Library draws back from the screen's edges.
+      ColoredBox(color: Look.of(context).page, child: widget.child),
       IgnorePointer(
         child: ValueListenableBuilder<Trip?>(
           valueListenable: trip.trip,

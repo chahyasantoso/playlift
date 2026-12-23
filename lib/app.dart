@@ -31,6 +31,7 @@ import 'src/ui/edit_route.dart';
 import 'src/ui/editor_screen.dart';
 import 'src/ui/library_screen.dart';
 import 'src/ui/now_playing_screen.dart';
+import 'src/ui/page_veil.dart';
 import 'src/ui/parts/look_dialog.dart';
 import 'src/ui/play_route.dart';
 import 'src/ui/trip_layer.dart';
@@ -303,7 +304,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
               route.trip.beginEdit(route.cover, workout);
               Navigator.of(context).push(route);
             };
-            return Moved(
+            return PageVeil(
               node: context.read<TripStage>().node('library page'),
               child: const _Bars(child: LibraryScreen()),
             );

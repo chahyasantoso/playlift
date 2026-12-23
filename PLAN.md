@@ -152,8 +152,9 @@ transition has one clear star.
   by the route's own animation (0 Library, 1 Now playing). The cover leaves the drum, swings out
   on a curved path (`pathOf`), spins one turn, lifts toward you, rounds into a disc and the
   plate's face comes up over it, landing leaning back like the plate. Moko hops three times
-  along its own path down to the plate. The Library sinks back and dims; Now playing fades in and
-  rises in the first half. Back is the same in reverse: the back button, an edge swipe from the
+  along its own path down to the plate. The Library sinks back and fades into the pages' own
+  colour, then Now playing fades out of it and rises, all in the first half (since Dec 23 one page
+  after the other, not across each other: a phone can't fade two whole pages at once in time). Back is the same in reverse: the back button, an edge swipe from the
   left, or Android's back gesture, which follows the finger and springs open again when let go
   short (`page_swipe.dart`, taken from gerak-flutter's shop example). The screens hide their own
   cover, plate and Moko while the flyers are up. Calm: a short cross-fade, nothing flies.
