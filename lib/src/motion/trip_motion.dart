@@ -43,21 +43,51 @@ double _step(double a, double b, double x) {
   return t * t * (3 - 2 * t);
 }
 
-/// The Library page as the trip goes, from 0 (the Library) to 1 (Now playing): it sinks back
-/// and dims under the player. Calm, it only fades.
+/// Where in the trip the Library's page is gone into the pages' own colour, and the other page
+/// starts to come out of it. Only one of the two is ever seen, so their words never lie over each
+/// other, and the phone never fades two whole pages at once.
+const _pagesMeet = 0.2;
+
+/// How far into the trip the page it opens is drawn too faintly to see. The page is not drawn at
+/// all in the very first frame, which only lays it out, so this reaches over the next one or two.
+const _firstLook = 0.02;
+
+/// The Library page as the trip goes, from 0 (the Library) to 1 (Now playing): it goes under its
+/// `veil`, the pages' own colour drawn over it, and is not drawn at all once it is wholly under.
+/// Calm, it only fades.
+///
+/// It keeps its size. A phone draws each letter once for every size it is seen at, so a page that
+/// shrinks a little on each frame has all its letters drawn again each time, and now and then the
+/// place they are kept in is full and has to grow, which held a flight up for 0.1 s.
+///
+/// At 1 it is drawn under the other page, which hides it: the way back starts there, and nothing
+/// moves yet, so that is the moment for the phone to draw it again.
 Pose libraryPageAt(double p, {bool calm = false}) {
-  if (calm) return {'scale': 1, 'y': 0, 'opacity': 1 - p};
-  final e = Eases.cubicInOut(p.clamp(0.0, 1.0));
-  return {'scale': 1 - 0.07 * e, 'y': 18 * e, 'opacity': 1 - 0.65 * e};
+  if (calm) return {'opacity': 1 - p};
+  return {
+    'opacity': p < _pagesMeet || p >= 1 ? 1 : 0,
+    'veil': _step(0, _pagesMeet, p),
+  };
 }
 
-/// Now playing's page as the trip goes: it fades in and rises the last bit into place in the first
-/// half, so the two pages' words never lie over each other for long while the cover is still on
-/// its way. Calm, it only fades.
+/// Now playing's page as the trip goes: it comes out of its `veil` and rises the last bit into
+/// place in the first half, while the cover is still on its way. Calm, it only fades.
+///
+/// It is there from the start, too faint to see, for as long as the cover has hardly set off
+/// ([_firstLook]): that is the moment for the phone to draw the page for the first time, and not
+/// halfway through the flight.
 Pose playerPageAt(double p, {bool calm = false}) {
   if (calm) return {'y': 0, 'opacity': p.clamp(0.0, 1.0)};
   final f = _step(0.08, 0.5, p);
-  return {'y': 36 * (1 - f), 'opacity': f};
+  return {
+    'y': 36 * (1 - f),
+    'opacity': p < _firstLook
+        ? 0.004
+        : p < _pagesMeet
+        ? 0
+        : 1,
+    'veil': 1 - _step(_pagesMeet, 0.5, p),
+  };
 }
 
 /// The cover's way from the Library's front cover to the plate: it swings out to the right and

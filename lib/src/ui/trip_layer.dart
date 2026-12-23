@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import 'package:gerak_flutter/gerak_flutter.dart';
@@ -8,12 +9,13 @@ import '../look/look.dart';
 import '../features/moko/motion/moko_motion.dart';
 import '../motion/trip_motion.dart';
 import '../motion/trip_stage.dart';
+import '../perf/flight_log.dart';
 import '../features/moko/ui/moko_view.dart';
 import 'parts/plate.dart';
 
 /// The layer over every page where the trip's flyers go: the workout's cover on its way to the
 /// plate, and Moko hopping across, over both pages while they change. Nothing here takes a touch.
-class TripLayer extends StatelessWidget {
+class TripLayer extends StatefulWidget {
   final TripStage trip;
 
   /// The pages: the app's navigator.
@@ -22,10 +24,26 @@ class TripLayer extends StatelessWidget {
   const TripLayer({super.key, required this.trip, required this.child});
 
   @override
+  State<TripLayer> createState() => _TripLayerState();
+}
+
+class _TripLayerState extends State<TripLayer> {
+  final _PlateFace _face = _PlateFace();
+
+  TripStage get trip => widget.trip;
+
+  @override
+  void dispose() {
+    _face.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      child,
+      // The pages' own colour, where the Library draws back from the screen's edges.
+      ColoredBox(color: Look.of(context).page, child: widget.child),
       IgnorePointer(
         child: ValueListenableBuilder<Trip?>(
           valueListenable: trip.trip,
@@ -51,6 +69,8 @@ class TripLayer extends StatelessWidget {
                         exercise: on.kind == TripKind.play
                             ? _plateFace(on.workout)
                             : null,
+                        plateFace: _face,
+                        ratio: MediaQuery.devicePixelRatioOf(context),
                       ),
                     ),
                   ),
@@ -85,6 +105,56 @@ class TripLayer extends StatelessWidget {
   }
 }
 
+/// The plate's face over a cover in flight, as one picture taken when the trip starts: on the way
+/// it only fades in, so its words, grooves and shine are not drawn again on every frame, each time
+/// at another size. It is kept after the trip: the way back mostly shows the same face, and taking
+/// it again would hold up the frame the cover sets off in.
+class _PlateFace {
+  /// Pixels to each of the screen's own, at the flyer's [flyerBase]: enough for the largest plate.
+  static const _sharp = 3.6;
+
+  (Look, Workout, Exercise, Size, double)? _taken;
+  ui.Image? _image;
+
+  /// The face at [size], for a screen of [ratio] pixels to each logical one.
+  ui.Image of(
+    Look look,
+    Workout workout,
+    Exercise exercise,
+    Size size,
+    double ratio,
+  ) {
+    final wanted = (look, workout, exercise, size, ratio);
+    final kept = _image;
+    if (kept != null && _taken == wanted) return kept;
+    FlightLog.mark('plate picture');
+    kept?.dispose();
+    final scale = _sharp * ratio;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..scale(scale);
+    PlatePainter(
+      look: look,
+      workout: workout,
+      exercise: exercise,
+    ).paint(canvas, size);
+    PlateSheen(look).paint(canvas, size);
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(
+      (size.width * scale).ceil(),
+      (size.height * scale).ceil(),
+    );
+    picture.dispose();
+    _taken = wanted;
+    return _image = image;
+  }
+
+  void dispose() {
+    _image?.dispose();
+    _image = null;
+    _taken = null;
+  }
+}
+
 /// The cover in flight: its picture, its corners rounding into a disc, and the plate's face
 /// coming up over it as it nears the plate.
 class _FlyingCover extends CustomPainter {
@@ -95,6 +165,10 @@ class _FlyingCover extends CustomPainter {
   final Look look;
   final Workout workout;
   final Exercise? exercise;
+  final _PlateFace plateFace;
+
+  /// The screen's pixels to each logical one.
+  final double ratio;
 
   _FlyingCover({
     required this.picture,
@@ -104,6 +178,8 @@ class _FlyingCover extends CustomPainter {
     required this.look,
     required this.workout,
     required this.exercise,
+    required this.plateFace,
+    required this.ratio,
   });
 
   @override
@@ -141,18 +217,19 @@ class _FlyingCover extends CustomPainter {
       );
     }
     final exercise = this.exercise;
-    if (plate > 0 && exercise != null) {
-      canvas.saveLayer(
-        box,
-        Paint()..color = Color.fromRGBO(0, 0, 0, plate.clamp(0.0, 1.0)),
-      );
-      PlatePainter(
-        look: look,
-        workout: workout,
-        exercise: exercise,
-      ).paint(canvas, size);
-      PlateSheen(look).paint(canvas, size);
-      canvas.restore();
+    if (exercise != null) {
+      // Taken from the first frame on, while the cover has hardly set off.
+      final image = plateFace.of(look, workout, exercise, size, ratio);
+      if (plate > 0) {
+        canvas.drawImageRect(
+          image,
+          Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+          box,
+          Paint()
+            ..filterQuality = FilterQuality.medium
+            ..color = Color.fromRGBO(0, 0, 0, plate.clamp(0.0, 1.0)),
+        );
+      }
     }
     canvas.restore();
   }
