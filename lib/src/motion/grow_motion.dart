@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:gerak/gerak.dart';
-import 'package:gerak/moves.dart' show Eases;
+import 'package:gerak/moves.dart' show Eases, firstLook;
 import 'package:gerak/tools.dart' show MotionInputs, MotionScene;
 
 import 'moves.dart';
@@ -53,11 +53,7 @@ Pose grownPageAt(double p, Box bar, ScreenSize screen) {
   return {
     'x': (bar.left + bar.width / 2 - screen.width / 2) * (1 - e),
     'y': bar.top * (1 - e),
-    'opacity': p < firstLook
-        ? 0.004
-        : p < _barGone
-        ? 0
-        : 1,
+    'opacity': firstLook(p, p < _barGone ? 0 : 1),
     'veil': 1 - _step(0.04, 0.6, e),
   };
 }

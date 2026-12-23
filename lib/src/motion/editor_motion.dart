@@ -24,7 +24,7 @@ final rowIn = Move<double>((t, start, full, _) {
   final ms = calm ? 200.0 : full;
   if (t >= ms + 1) return null;
   final u = (t / ms).clamp(0.0, 1.0);
-  if (calm) return {'opacity': u};
+  if (calm) return {'y': 0, 'scale': 1, 'opacity': u};
   final fall = 1 - math.exp(-5.5 * u) * math.cos(8 * u);
   return {
     'y': -36 * (1 - fall),

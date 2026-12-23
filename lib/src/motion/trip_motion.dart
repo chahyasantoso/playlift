@@ -48,10 +48,6 @@ double _step(double a, double b, double x) {
 /// other, and the phone never fades two whole pages at once.
 const _pagesMeet = 0.2;
 
-/// How far into the trip the page it opens is drawn too faintly to see. The page is not drawn at
-/// all in the very first frame, which only lays it out, so this reaches over the next one or two.
-const firstLook = 0.02;
-
 /// The Library page as the trip goes, from 0 (the Library) to 1 (Now playing): it goes under its
 /// `veil`, the pages' own colour drawn over it, and is not drawn at all once it is wholly under.
 /// Calm, it only fades.
@@ -81,11 +77,7 @@ Pose playerPageAt(double p, {bool calm = false}) {
   final f = _step(0.08, 0.5, p);
   return {
     'y': 36 * (1 - f),
-    'opacity': p < firstLook
-        ? 0.004
-        : p < _pagesMeet
-        ? 0
-        : 1,
+    'opacity': firstLook(p, p < _pagesMeet ? 0 : 1),
     'veil': 1 - _step(_pagesMeet, 0.5, p),
   };
 }

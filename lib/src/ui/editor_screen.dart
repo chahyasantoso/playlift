@@ -128,23 +128,6 @@ class _EditorScreenState extends State<EditorScreen>
     return row;
   }
 
-  /// The place row [index] has as the list shows it now: a held row counts where it would be put
-  /// down, and the rows it has passed one place along.
-  static int _shownAt(int index, ReorderState moving) {
-    final (from, to) = switch (moving) {
-      DraggingReorder(:final fromIndex, :final targetIndex) => (
-        fromIndex,
-        targetIndex,
-      ),
-      // Once put down, the list has it in its new place already.
-      IdleReorder() || LiftedReorder() || DroppingReorder() => (index, index),
-    };
-    if (index == from) return to;
-    if (from < index && index <= to) return index - 1;
-    if (to <= index && index < from) return index + 1;
-    return index;
-  }
-
   @override
   void dispose() {
     _editor.removeListener(_follow);
@@ -346,7 +329,7 @@ class _EditorScreenState extends State<EditorScreen>
               _editor.moving = row.state;
               return _rowFor(
                 exercise,
-                _shownAt(row.index, row.state) + 1,
+                row.shownIndex + 1,
                 lifted: row.isLifted,
               );
             },
