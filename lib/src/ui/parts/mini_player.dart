@@ -16,7 +16,7 @@ import 'rolling_number.dart';
 
 /// The workout in progress, along the bottom of the Library, as a music app's mini player: a disc
 /// in the workout's colour, the workout and the exercise playing, and where it is ("Set 2 of 3 ·
-/// 0:42", "Rest 0:18" or "Ready"). Its button is Play or Done, as on Now playing; the workout's
+/// 0:42", "Rest 0:18" or "Ready"; a hold counts down, "0:32 left"). Its button is Play or Done, as on Now playing; the workout's
 /// very last Done opens Now playing instead, so Done plays there. A tap anywhere else opens Now
 /// playing. Nothing shows while no workout is in progress.
 ///
@@ -164,13 +164,23 @@ class _BarState extends State<_Bar> {
     final progress = session.progressOf(exercise.id);
     final set =
         'Set ${math.min(progress.sets + 1, exercise.sets)} of ${exercise.sets}';
+    final ready = player.gettingReady;
     final status = switch (session.phase) {
+      Phase.working when ready => '$set · Get ready',
+      Phase.working when exercise.timed =>
+        '$set · ${clockText(((player.holdLeftMs ?? 0) + 999) ~/ 1000)} left',
       Phase.working => '$set · ${clockText((player.setMs ?? 0) ~/ 1000)}',
       Phase.resting =>
         'Rest ${clockText(((player.restLeftMs ?? 0) + 999) ~/ 1000)}',
       _ => '$set · Ready',
     };
     final action = switch (session.phase) {
+      Phase.working when ready => (
+        key: 'mini play',
+        icon: Icons.play_arrow_rounded,
+        tip: 'Start now',
+        tap: player.play,
+      ),
       Phase.ready => (
         key: 'mini play',
         icon: Icons.play_arrow_rounded,
@@ -186,7 +196,7 @@ class _BarState extends State<_Bar> {
       Phase.working => (
         key: 'mini done',
         icon: Icons.check_rounded,
-        tip: 'Done ${session.repsFor(exercise.id)}',
+        tip: exercise.timed ? 'Done' : 'Done ${session.goalFor(exercise.id)}',
         tap: player.done,
       ),
       _ => null,

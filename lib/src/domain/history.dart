@@ -1,26 +1,37 @@
 import 'session.dart';
 
-/// One set's best: the most reps in one set, ties going to the faster set. [ms] is null for a set
-/// logged without Play, which has no time.
+/// One set's best: the most reps in one set, ties going to the faster set; or, when [timed], the
+/// longest hold. [ms] is null for a set logged without Play, which has no time, and for a hold.
 final class Best {
-  final int reps;
+  /// Its reps, or its seconds when [timed].
+  final int count;
   final int? ms;
+  final bool timed;
 
-  const Best(this.reps, [this.ms]);
+  const Best(this.count, [this.ms]) : timed = false;
+
+  /// A hold of [count] seconds.
+  const Best.held(this.count) : ms = null, timed = true;
 
   /// Whether this set beats [other]: more reps, or as many in less time. A set with no time never
-  /// wins a tie.
+  /// wins a tie. A hold beats any set from when its exercise was still counted in reps.
   bool beats(Best? other) {
     if (other == null) return true;
-    if (reps != other.reps) return reps > other.reps;
+    if (timed != other.timed) return timed;
+    if (count != other.count) return count > other.count;
     final mine = ms, theirs = other.ms;
     if (mine == null) return false;
     return theirs == null || mine < theirs;
   }
 
-  Map<String, Object?> toJson() => {'reps': reps, 'ms': ms};
+  Map<String, Object?> toJson() => {
+    'reps': count,
+    'ms': ms,
+    if (timed) 'timed': true,
+  };
 
   static Best? fromJson(Object? json) => switch (json) {
+    {'reps': final int held, 'timed': true} when held > 0 => Best.held(held),
     {'reps': final int reps, 'ms': final int? ms} when reps > 0 => Best(
       reps,
       ms,
@@ -30,45 +41,74 @@ final class Best {
 
   @override
   bool operator ==(Object other) =>
-      other is Best && other.reps == reps && other.ms == ms;
+      other is Best &&
+      other.count == count &&
+      other.ms == ms &&
+      other.timed == timed;
 
   @override
-  int get hashCode => Object.hash(reps, ms);
+  int get hashCode => Object.hash(count, ms, timed);
 
   @override
-  String toString() => 'Best($reps, $ms)';
+  String toString() => timed ? 'Best.held($count)' : 'Best($count, $ms)';
 }
 
-/// One exercise of a past session: the reps of each set logged, and how long each took in ms
-/// (null for a set logged without Play).
+/// One exercise of a past session: the reps of each set logged (or its seconds, when [timed]), and
+/// how long each took in ms (null for a set logged without Play).
 final class PastExercise {
   final String id;
   final String name;
   final List<int> logged;
   final List<int?> times;
 
+  /// Whether its sets were held for a time, rather than counted in reps.
+  final bool timed;
+
   const PastExercise({
     required this.id,
     required this.name,
     required this.logged,
     required this.times,
+    this.timed = false,
   });
 
-  /// Its best set, or null when no set was logged.
-  Best? get best {
-    Best? best;
+  /// This exercise called [name], or with its sets put right as [logged].
+  PastExercise copyWith({String? name, List<int>? logged}) => PastExercise(
+    id: id,
+    name: name ?? this.name,
+    logged: logged ?? this.logged,
+    times: times,
+    timed: timed,
+  );
+
+  Best _set(int i) => timed
+      ? Best.held(logged[i])
+      : Best(logged[i], i < times.length ? times[i] : null);
+
+  /// Which of its sets was the best (the first, of equals), or null when none was logged.
+  int? get bestSet {
+    int? best;
     for (var i = 0; i < logged.length; i++) {
-      final set = Best(logged[i], i < times.length ? times[i] : null);
-      if (set.beats(best)) best = set;
+      if (best == null || _set(i).beats(_set(best))) best = i;
     }
     return best;
   }
+
+  /// Its best set, or null when no set was logged.
+  Best? get best => switch (bestSet) {
+    final i? => _set(i),
+    null => null,
+  };
+
+  /// Every rep (or second) logged.
+  int get total => logged.fold(0, (a, b) => a + b);
 
   Map<String, Object?> toJson() => {
     'id': id,
     'name': name,
     'logged': logged,
     'times': times,
+    if (timed) 'timed': true,
   };
 
   factory PastExercise.fromJson(Object? json) {
@@ -85,6 +125,7 @@ final class PastExercise {
         name: name,
         logged: logged.cast<int>(),
         times: times.cast<int?>(),
+        timed: json['timed'] == true,
       );
     }
     throw FormatException('not a past exercise: $json');
@@ -140,6 +181,7 @@ final class PastSession {
             name: session.exercise(id).name,
             logged: p.logged,
             times: p.times,
+            timed: session.exercise(id).timed,
           ),
     ],
   );
@@ -153,15 +195,7 @@ final class PastSession {
     finishedAt: finishedAt,
     ms: ms,
     exercises: [
-      for (final e in exercises)
-        e.id == id
-            ? PastExercise(
-                id: e.id,
-                name: e.name,
-                logged: logged,
-                times: e.times,
-              )
-            : e,
+      for (final e in exercises) e.id == id ? e.copyWith(logged: logged) : e,
     ],
   );
 
@@ -174,16 +208,15 @@ final class PastSession {
     finishedAt: finishedAt,
     ms: ms,
     exercises: [
-      for (final e in exercises)
-        e.id == id
-            ? PastExercise(id: id, name: name, logged: e.logged, times: e.times)
-            : e,
+      for (final e in exercises) e.id == id ? e.copyWith(name: name) : e,
     ],
   );
 
   int get sets => exercises.fold(0, (sum, e) => sum + e.logged.length);
-  int get reps =>
-      exercises.fold(0, (sum, e) => sum + e.logged.fold(0, (a, b) => a + b));
+  int get reps => exercises.fold(0, (sum, e) => e.timed ? sum : sum + e.total);
+
+  /// The seconds held in its timed exercises, which are never counted as reps.
+  int get held => exercises.fold(0, (sum, e) => e.timed ? sum + e.total : sum);
 
   Map<String, Object?> toJson() => {
     'serial': serial,

@@ -12,8 +12,10 @@ import 'workout_store.dart';
 /// Names the editor offers under an empty name field; a tap types one in.
 const nameIdeas = ['Back day', 'Full body', 'Upper', 'Lower'];
 
-/// Names the blank track in Add's sheet offers under an empty name.
+/// Names the blank track in Add's sheet offers under an empty name, for an exercise counted in reps
+/// and for one counted in time.
 const exerciseIdeas = ['Hip thrust', 'Step-up', 'Farmer walk'];
+const timedIdeas = ['Side plank', 'Wall sit', 'Dead hang'];
 
 /// How long each letter of a name idea takes to type, in ms.
 const typingMs = 85;
@@ -198,8 +200,13 @@ class EditorController extends ChangeNotifier {
     forgetRemoved();
   }
 
+  /// How tall the blank track is once open, in px, for the exercise it is open for, or was last.
+  double get formSize => _changing ? changeHeight : formHeight;
+  bool _changing = false;
+
   void _show(ExerciseForm? form) {
     _form = form;
+    if (form != null) _changing = form.changing;
     stage.formOpen(form != null);
     _tell();
   }
@@ -223,6 +230,14 @@ class EditorController extends ChangeNotifier {
     _setForm(
       form.called(name, match: match == null ? null : store.usual(match)),
     );
+  }
+
+  /// The new exercise's sets are counted in time, or in reps. One already on the list by its name is
+  /// counted as it is.
+  void countIn({required bool time}) {
+    if (_form case final form? when match == null) {
+      _setForm(form.countedIn(time: time));
+    }
   }
 
   /// Types [idea] into the form's name, a letter at a time.
@@ -261,6 +276,7 @@ class EditorController extends ChangeNotifier {
               form.name,
               sets: form.sets,
               reps: form.reps,
+              seconds: form.timed ? form.seconds : null,
               restSeconds: form.restSeconds,
             ),
     );

@@ -1,13 +1,15 @@
-import 'session.dart' show maxSets;
+import 'session.dart' show holdStep, maxHold, maxSets, minHold;
 import 'workout.dart';
 
-/// What a track row's − and + change.
-enum Setting { sets, reps, rest }
+/// What a track row's − and + change: [time] in place of [reps] for a timed exercise.
+enum Setting { sets, reps, time, rest }
 
-/// The smallest and largest value of each [Setting], and one step: rest goes in 15 s steps.
+/// The smallest and largest value of each [Setting], and one step: rest goes in 15 s steps, and
+/// the time a set is held in 5 s ones.
 ({int min, int max, int step}) rangeOf(Setting setting) => switch (setting) {
   Setting.sets => (min: 1, max: maxSets, step: 1),
   Setting.reps => (min: 1, max: 50, step: 1),
+  Setting.time => (min: minHold, max: maxHold, step: holdStep),
   Setting.rest => (min: 0, max: 300, step: 15),
 };
 
@@ -102,6 +104,16 @@ final class Draft {
               ),
               Setting.reps => e.copyWith(
                 reps: (e.reps + steps * range.step).clamp(range.min, range.max),
+              ),
+              // Only for one held for a time already.
+              Setting.time => e.copyWith(
+                seconds: switch (e.seconds) {
+                  final held? => (held + steps * range.step).clamp(
+                    range.min,
+                    range.max,
+                  ),
+                  null => null,
+                },
               ),
               Setting.rest => e.copyWith(
                 restSeconds: (e.restSeconds + steps * range.step).clamp(

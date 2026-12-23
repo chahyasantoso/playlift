@@ -165,4 +165,41 @@ void main() {
       ..rename('own9', 'Nobody');
     expect(saver.written, isNull);
   });
+
+  test('one removed and made again as the other kind is a new one', () {
+    final store = WorkoutStore();
+    final reps = store.makeOwn('Hang', sets: 3, reps: 10, restSeconds: 30);
+    store.removeOwn(reps.id);
+    final timed = store.makeOwn('Hang', sets: 3, seconds: 45, restSeconds: 30);
+    expect(timed.id, isNot(reps.id));
+    expect(timed.seconds, 45);
+    store.removeOwn(timed.id);
+    final again = store.makeOwn('hang', sets: 3, seconds: 20, restSeconds: 30);
+    expect(again.id, timed.id);
+    expect(WorkoutStore.decode(store.encode()).own, store.own);
+  });
+
+  test('saved planks counted in reps are held for a time from now on', () {
+    Workout plank(String id, String exercise, int reps) => Workout(
+      id: id,
+      title: id,
+      cover: coverColors.first,
+      exercises: [
+        Exercise(id: exercise, name: 'Plank hold', sets: 4, reps: reps),
+        const Exercise(id: 'plankton', name: 'Swim', sets: 1, reps: 1),
+      ],
+    );
+    final saved = WorkoutStore(
+      workouts: [plank('a', 'plank', 1), plank('b', 'plank-2', 62)],
+    ).encode();
+    final store = WorkoutStore.decode(saved);
+    final [a, b] = [for (final w in store.workouts) w.exercises.first];
+    expect((a.seconds, a.sets, a.reps), (45, 4, 1));
+    expect(b.seconds, 60);
+    expect(store.workouts.first.exercises.last.timed, isFalse);
+    expect(
+      WorkoutStore.decode(store.encode()).workouts.first.exercises,
+      store.workouts.first.exercises,
+    );
+  });
 }

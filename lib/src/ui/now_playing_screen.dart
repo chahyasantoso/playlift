@@ -167,7 +167,7 @@ class _StillOnState extends State<_StillOn> {
         ),
         (
           key: 'set done',
-          text: 'Done, log ${player.session.repsFor(exercise.id)}',
+          text: 'Done, log ${player.session.goalFor(exercise.id)}',
           value: true,
           strong: false,
         ),
@@ -526,7 +526,7 @@ class _Exercise extends StatelessWidget {
                           look.loud(
                             'Set ${math.min(progress.sets + 1, exercise.sets)} of ${exercise.sets}'
                             '${switch (context.read<PlayerController>().bestOf(exercise.id)) {
-                              final best? => ' · Best ${best.reps}',
+                              final best? => ' · Best ${countText(best.count, timed: best.timed)}',
                               null => '',
                             }}',
                           ),
@@ -600,6 +600,7 @@ class _Fixable extends StatelessWidget {
       context,
       title: exercise.name,
       logged: before,
+      timed: exercise.timed,
     );
     if (logged == null) return;
     for (final (i, reps) in logged.indexed) {
@@ -614,7 +615,7 @@ class _Fixable extends StatelessWidget {
     );
     return Semantics(
       button: some,
-      hint: some ? 'Fix the reps of a logged set' : null,
+      hint: some ? 'Fix a logged set' : null,
       child: GestureDetector(
         key: const ValueKey<String>('fix sets'),
         behavior: HitTestBehavior.opaque,
@@ -633,7 +634,9 @@ String? _doneLine(BuildContext context) {
   final beaten = player.beaten;
   final best = switch (beaten) {
     [] => null,
-    [final one] => 'New best: ${one.name} ${one.best.reps}',
+    [final one] =>
+      'New best: ${one.name} '
+          '${countText(one.best.count, timed: one.best.timed)}',
     _ => '${beaten.length} new bests',
   };
   if (gain != null && gain.evolves) {
@@ -657,8 +660,9 @@ double _lineHeight(BuildContext context, Look look) {
   return h;
 }
 
-/// The workout so far: its reps, rolling up as each set is logged, and how many exercises are
-/// ticked.
+/// The workout so far: its reps and the time held, rolling up as each set is logged, and how many
+/// exercises are ticked. Reps and time each show once there are any, or while an exercise counted in
+/// them plays.
 class _SoFar extends StatelessWidget {
   const _SoFar();
 
@@ -666,16 +670,37 @@ class _SoFar extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = Look.of(context);
     final session = context.watch<PlayerController>().session;
+    final (:reps, :held, sets: _, exercises: _) = session.totals;
+    final timed = session.current?.timed ?? false;
     final style = look.note;
     final strong = style.copyWith(color: look.ink, fontWeight: FontWeight.w700);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        RollingNumber(session.totals.reps, style: strong, digits: 3),
-        Text(look.loud(' reps  ·  '), style: style),
-        Text('${session.ticked}/${session.queue.length}', style: strong),
-        Text(look.loud(' done'), style: style),
-      ],
+    final stage = context.read<PlayerStage>();
+    final showReps = reps > 0 || !timed;
+    final showHeld = held > 0 || timed;
+    // The line changes over as a whole when one more kind joins it, as it all moves aside for it.
+    return GerakSwitcher(
+      engine: stage.engine,
+      ms: 260,
+      enter: const {'opacity': 0},
+      out: const {'opacity': 0},
+      reduced: stage.reduced,
+      name: 'so far',
+      child: Row(
+        key: ValueKey<Object>((showReps, showHeld)),
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (showReps) ...[
+            RollingNumber(reps, style: strong, digits: 3),
+            Text(look.loud(' reps  ·  '), style: style),
+          ],
+          if (showHeld) ...[
+            RollingClock(held, style: strong),
+            Text(look.loud(' held  ·  '), style: style),
+          ],
+          Text('${session.ticked}/${session.queue.length}', style: strong),
+          Text(look.loud(' done'), style: style),
+        ],
+      ),
     );
   }
 }

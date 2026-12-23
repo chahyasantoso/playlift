@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:provider/provider.dart';
 
+import '../../domain/amount.dart';
 import '../../domain/history.dart';
 import '../../look/look.dart';
 import '../../motion/library_stage.dart';
@@ -201,7 +202,11 @@ class _Card extends StatelessWidget {
                     style: look.caption,
                   ),
                   Text(
-                    '${session.sets} sets · ${session.reps} reps',
+                    // Both kinds leave no room for the sets.
+                    session.reps > 0 && session.held > 0
+                        ? talliedText(reps: session.reps, held: session.held)
+                        : '${session.sets} sets · '
+                              '${talliedText(reps: session.reps, held: session.held)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: look.caption,

@@ -118,7 +118,7 @@ class _Sheet extends StatelessWidget {
                   Text(
                     '${dayOf(session.finishedAt, history.now())} · '
                     '${minutes(session.ms)} · ${session.sets} sets · '
-                    '${session.reps} reps',
+                    '${talliedText(reps: session.reps, held: session.held)}',
                     style: look.body.copyWith(color: look.dim),
                   ),
                 ],
@@ -147,8 +147,8 @@ class _Sheet extends StatelessWidget {
   }
 }
 
-/// One exercise of the session: its name, then each set's reps over the time it took. A tap puts its
-/// reps right.
+/// One exercise of the session: its name, then each set's reps over the time it took, or how long
+/// it was held. A tap puts its sets right.
 class _Exercise extends StatelessWidget {
   /// The session's number in the history.
   final int serial;
@@ -162,6 +162,7 @@ class _Exercise extends StatelessWidget {
       context,
       title: exercise.name,
       logged: exercise.logged,
+      timed: exercise.timed,
     );
     if (logged != null) history.fix(serial, exercise.id, logged);
   }
@@ -169,7 +170,7 @@ class _Exercise extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = Look.of(context);
-    final best = exercise.best;
+    final best = exercise.bestSet;
     final column = Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(
@@ -197,17 +198,14 @@ class _Exercise extends StatelessWidget {
             children: [
               for (var i = 0; i < exercise.logged.length; i++)
                 _SetChip(
-                  reps: exercise.logged[i],
-                  ms: i < exercise.times.length ? exercise.times[i] : null,
-                  top:
-                      best != null &&
-                      Best(
-                            exercise.logged[i],
-                            i < exercise.times.length
-                                ? exercise.times[i]
-                                : null,
-                          ) ==
-                          best,
+                  count: countText(exercise.logged[i], timed: exercise.timed),
+                  under: exercise.timed
+                      ? 'held'
+                      : switch (exercise.times.elementAtOrNull(i)) {
+                          final ms? => clockText((ms / 1000).round()),
+                          null => '–',
+                        },
+                  top: i == best,
                 ),
             ],
           ),
@@ -216,7 +214,7 @@ class _Exercise extends StatelessWidget {
     );
     return Semantics(
       button: true,
-      hint: 'Fix its reps',
+      hint: exercise.timed ? 'Fix its times' : 'Fix its reps',
       child: GestureDetector(
         key: ValueKey<String>('fix past ${exercise.id}'),
         behavior: HitTestBehavior.opaque,
@@ -227,14 +225,15 @@ class _Exercise extends StatelessWidget {
   }
 }
 
-/// One set: its reps, and under them how long it took (a dash when it was logged without Play).
+/// One set: its reps, and [under] them how long it took (a dash when it was logged without Play), or
+/// the time it was "held".
 /// The session's best set of the exercise is filled with the accent.
 class _SetChip extends StatelessWidget {
-  final int reps;
-  final int? ms;
+  final String count;
+  final String under;
   final bool top;
 
-  const _SetChip({required this.reps, required this.ms, required this.top});
+  const _SetChip({required this.count, required this.under, required this.top});
 
   @override
   Widget build(BuildContext context) {
@@ -251,15 +250,12 @@ class _SetChip extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            '$reps',
+            count,
             style: look.display.copyWith(color: ink, fontSize: 20, height: 1),
           ),
           const SizedBox(height: 2),
           Text(
-            switch (ms) {
-              final ms? => clockText((ms / 1000).round()),
-              null => '–',
-            },
+            under,
             style: look.body.copyWith(
               color: top ? ink : look.dim,
               fontSize: 11,

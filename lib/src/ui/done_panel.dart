@@ -4,6 +4,7 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../domain/history.dart';
 import '../look/look.dart';
 import '../motion/done_motion.dart';
 import '../motion/player_stage.dart';
@@ -15,8 +16,8 @@ import 'parts/rolling_number.dart';
 import 'parts/set_controls.dart' show SmallAction;
 import 'recent_sheet.dart';
 
-/// The Done screen's panel, where the player's controls were: the workout's time, sets, reps and
-/// exercises, each count rolling up from 0 as it lands; when Moko is on, Moko's level badge and
+/// The Done screen's panel, where the player's controls were: the workout's time, sets, reps, time
+/// held and exercises, each count rolling up from 0 as it lands; when Moko is on, Moko's level badge and
 /// its bar filling with the workout's points; and Back to Library.
 class DonePanel extends StatelessWidget {
   const DonePanel({super.key});
@@ -28,12 +29,14 @@ class DonePanel extends StatelessWidget {
     final player = context.read<PlayerController>();
     final totals = player.session.totals;
     // As they are kept, once they are: a set may be put right in the details.
-    final reps = context.select<HistoryStore, int?>(
+    final past = context.select<HistoryStore, PastSession?>(
       (history) => switch (player.kept) {
-        final kept? => history.session(kept)?.reps,
+        final kept? => history.session(kept),
         null => null,
       },
     );
+    final reps = past?.reps ?? totals.reps;
+    final held = past?.held ?? totals.held;
     final seconds = (player.workoutMs / 1000).round();
     final count = look.display.copyWith(fontSize: 30, color: look.ink);
     return Moved(
@@ -46,51 +49,29 @@ class DonePanel extends StatelessWidget {
             const _Undo(),
             Row(
               children: [
-                _Stat(
-                  index: 0,
-                  label: 'Time',
-                  value: RollingClock(
-                    seconds,
-                    after: statCountAt(0),
-                    style: count,
+                for (final (i, (label, value)) in [
+                  ('Time', (double at) => _clock(seconds, at, count)),
+                  ('Sets', (double at) => _number(totals.sets, at, count)),
+                  // Reps and the time held, each only when there are any.
+                  if (reps > 0 || held == 0)
+                    ('Reps', (double at) => _number(reps, at, count)),
+                  if (held > 0)
+                    ('Held', (double at) => _clock(held, at, count)),
+                  (
+                    'Done',
+                    (double at) => Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _number(player.session.ticked, at, count),
+                        Text(
+                          '/${player.session.queue.length}',
+                          style: count.copyWith(color: look.dim, fontSize: 20),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                _Stat(
-                  index: 1,
-                  label: 'Sets',
-                  value: RollingNumber(
-                    totals.sets,
-                    after: statCountAt(1),
-                    style: count,
-                  ),
-                ),
-                _Stat(
-                  index: 2,
-                  label: 'Reps',
-                  value: RollingNumber(
-                    reps ?? totals.reps,
-                    after: statCountAt(2),
-                    style: count,
-                  ),
-                ),
-                _Stat(
-                  index: 3,
-                  label: 'Done',
-                  value: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      RollingNumber(
-                        player.session.ticked,
-                        after: statCountAt(3),
-                        style: count,
-                      ),
-                      Text(
-                        '/${player.session.queue.length}',
-                        style: count.copyWith(color: look.dim, fontSize: 20),
-                      ),
-                    ],
-                  ),
-                ),
+                ].indexed)
+                  _Stat(index: i, label: label, value: value(statCountAt(i))),
               ],
             ),
             const SizedBox(height: 16),
@@ -123,6 +104,12 @@ class DonePanel extends StatelessWidget {
     );
   }
 }
+
+Widget _number(int n, double after, TextStyle style) =>
+    RollingNumber(n, after: after, style: style);
+
+Widget _clock(int seconds, double after, TextStyle style) =>
+    RollingClock(seconds, after: after, style: style);
 
 /// Undo for the Done that ended the workout, for a few seconds: the last set plays on. It keeps its
 /// place once it has gone, so nothing moves.
@@ -276,7 +263,13 @@ class _Stat extends StatelessWidget {
         node: context.read<PlayerStage>().node('done stat $index'),
         child: Column(
           children: [
-            SizedBox(height: 38, child: Center(child: value)),
+            SizedBox(
+              height: 38,
+              // Five of them are narrow: a long time shrinks to fit.
+              child: Center(
+                child: FittedBox(fit: BoxFit.scaleDown, child: value),
+              ),
+            ),
             const SizedBox(height: 2),
             Text(look.loud(label), style: look.label),
           ],

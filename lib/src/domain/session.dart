@@ -12,20 +12,30 @@ const minRest = 10;
 const maxRest = 300;
 const restStep = 10;
 
+/// The shortest and longest hold a set of a timed exercise can be, in seconds; − and + move it by
+/// [holdStep]. One stopped early is logged as what it was, from 1 second.
+const minHold = 5;
+const maxHold = 600;
+const holdStep = 5;
+
+/// How long Play gives to get in place before a hold starts, in ms.
+const getReadyMs = 5000;
+
 /// The most sets an exercise can have.
 const maxSets = 10;
 
-/// How far one exercise has got: the reps of each set logged so far, in order, and how long
-/// each took in ms (null for a set logged without Play, which has no time).
+/// How far one exercise has got: the reps of each set logged so far (or the seconds it was held, for
+/// a timed exercise), in order, and how long each took in ms (null for a set logged without Play,
+/// which has no time).
 final class Progress {
   final List<int> logged;
   final List<int?> times;
 
   const Progress([this.logged = const [], this.times = const []]);
 
-  /// This progress with one more set of [reps], which took [ms].
-  Progress plus(int reps, int? ms) =>
-      Progress([...logged, reps], [...times, ms]);
+  /// This progress with one more set of [count], which took [ms].
+  Progress plus(int count, int? ms) =>
+      Progress([...logged, count], [...times, ms]);
 
   /// This progress less its last set.
   Progress less() => Progress(
@@ -33,15 +43,15 @@ final class Progress {
     times.sublist(0, times.length - 1),
   );
 
-  /// This progress with set [set] (from 0) logged as [reps] instead; its time stays.
-  Progress fixed(int set, int reps) =>
-      Progress([...logged]..[set] = reps, times);
+  /// This progress with set [set] (from 0) logged as [count] instead; its time stays.
+  Progress fixed(int set, int count) =>
+      Progress([...logged]..[set] = count, times);
 
   /// How many sets are logged.
   int get sets => logged.length;
 
-  /// Every rep logged, across its sets.
-  int get reps => logged.fold(0, (a, b) => a + b);
+  /// Every rep (or second) logged, across its sets.
+  int get total => logged.fold(0, (a, b) => a + b);
 
   /// Whether every set of [exercise] is logged.
   bool doneFor(Exercise exercise) => sets >= exercise.sets;
@@ -84,8 +94,8 @@ final class Session {
   final List<String> queue;
   final Map<String, Progress> progress;
 
-  /// The reps the next set of each exercise will log when Done is tapped, where − or + changed
-  /// them from its plan.
+  /// The reps (or seconds) the next set of each exercise will log when Done is tapped, where − or +
+  /// changed them from its plan.
   final Map<String, int> planned;
 
   /// Each exercise's rest in seconds, where − or + changed it during a rest.
@@ -102,7 +112,8 @@ final class Session {
   final String? restOf;
 
   /// When the set playing now (or the one just logged with Play) started, in ms on the app's
-  /// clock; null when no set has been played since the exercise came up.
+  /// clock; null when no set has been played since the exercise came up. A hold's is [getReadyMs]
+  /// after Play, so until then there is time to get in place.
   final int? startedAt;
 
   const Session._({
@@ -240,8 +251,9 @@ final class Session {
 
   Progress progressOf(String id) => progress[id] ?? const Progress();
 
-  /// The reps the next set of [id] will log: its plan, unless − or + changed it.
-  int repsFor(String id) => planned[id] ?? exercise(id).reps;
+  /// What the next set of [id] will log, its reps or its seconds: its plan, unless − or + changed
+  /// it.
+  int goalFor(String id) => planned[id] ?? exercise(id).goal;
 
   /// The rest after a set of [id], in seconds: its plan, unless − or + changed it.
   int restFor(String id) => rests[id] ?? exercise(id).restSeconds;
@@ -307,16 +319,28 @@ final class Session {
   /// The exercise that plays after the current one, or null when none is left.
   String? get upNext => playing == null ? null : nextAfter(playing!);
 
-  /// Every rep, set and exercise done so far.
-  ({int reps, int sets, int exercises}) get totals {
-    var reps = 0, sets = 0;
+  /// Every rep, set and exercise done so far, and the seconds held in timed ones, which are never
+  /// counted as reps.
+  ({int reps, int sets, int held, int exercises}) get totals {
+    var reps = 0, sets = 0, held = 0;
     for (final id in queue) {
       final p = progressOf(id);
       sets += p.sets;
-      reps += p.reps;
+      if (exercise(id).timed) {
+        held += p.total;
+      } else {
+        reps += p.total;
+      }
     }
-    return (reps: reps, sets: sets, exercises: ticked);
+    return (reps: reps, sets: sets, held: held, exercises: ticked);
   }
+
+  /// When the hold playing now is over, in ms on the app's clock; null when none plays.
+  int? get holdEnds => switch ((phase, current, startedAt)) {
+    (Phase.working, final e?, final start?) when e.timed =>
+      start + goalFor(e.id) * 1000,
+    _ => null,
+  };
 }
 
 /// What the person does.
@@ -324,23 +348,27 @@ sealed class SessionEvent {
   const SessionEvent();
 }
 
-/// Tapped Play at [at] ms: the exercise's first set starts.
+/// Tapped Play at [at] ms: the exercise's first set starts, or, for a timed one, the time to get in
+/// place; tapped again during that, the hold starts at once.
 final class Played extends SessionEvent {
   final int at;
   const Played(this.at);
 }
 
 /// Tapped Done at [at] ms after doing a set: it is logged with the reps the button shows and the
-/// time since its start. Before Play (Log 12) it is logged with no time.
+/// time since its start. Before Play (Log 12) it is logged with no time. A hold is logged as long as
+/// it was held, up to its goal, which it reaches by itself.
 final class SetLogged extends SessionEvent {
   final int at;
   const SetLogged(this.at);
 }
 
-/// Tapped − or + before or during a set: that set's reps change by [by].
+/// Tapped − or + before or during a set, at [at] ms: that set's reps change by [by], or a hold by as
+/// many steps of [holdStep], though never to less than is held already.
 final class RepsNudged extends SessionEvent {
   final int by;
-  const RepsNudged(this.by);
+  final int at;
+  const RepsNudged(this.by, {this.at = 0});
 }
 
 /// Tapped − or + while resting: this exercise's rest changes by [by] seconds, from now on.
@@ -351,7 +379,7 @@ final class RestNudged extends SessionEvent {
 
 /// Tapped Undo. During a set: Play is taken back, and the exercise waits on Play again. During a
 /// rest: the set just logged is taken back, and it plays again from its start (or waits on Play,
-/// if it was logged without Play).
+/// if it was logged without Play, or was a hold, which can't be picked up where it was left).
 final class SetUndone extends SessionEvent {
   const SetUndone();
 }
@@ -378,7 +406,7 @@ final class SentToEnd extends SessionEvent {
   const SentToEnd(this.id);
 }
 
-/// Put right a set logged earlier: set [set] (from 0) of [id] was [reps] reps.
+/// Put right a set logged earlier: set [set] (from 0) of [id] was [reps] reps (or seconds).
 final class SetFixed extends SessionEvent {
   final String id;
   final int set;
@@ -409,7 +437,8 @@ sealed class SessionEffect {
 }
 
 /// A set started: Moko lifts with you and the plate spins. It has run [ms] already (more than 0
-/// when a set taken back plays again).
+/// when a set taken back plays again), or starts in as many when less than 0: the time to get in
+/// place before a hold.
 final class Started extends SessionEffect {
   final int ms;
   const Started([this.ms = 0]);
@@ -420,7 +449,7 @@ final class Stopped extends SessionEffect {
   const Stopped();
 }
 
-/// A set of [reps] was logged. With [quick] it was logged without Play (Log 12): Moko does its
+/// A set of [reps] (or seconds) was logged. With [quick] it was logged without Play (Log 12): Moko does its
 /// reps quickly; otherwise Moko, lifting already, puts the bar down.
 final class Logged extends SessionEffect {
   final int reps;
@@ -434,7 +463,7 @@ final class Unlogged extends SessionEffect {
   const Unlogged(this.reps);
 }
 
-/// The next set's reps are now [reps].
+/// The next set's reps (or seconds) are now [reps].
 final class Planned extends SessionEffect {
   final int reps;
   const Planned(this.reps);
@@ -489,10 +518,16 @@ final class Finished extends SessionEffect {
   if (s.phase == Phase.finished || playing == null) return (s, const []);
   switch (event) {
     case Played(:final at):
+      final timed = s.exercise(playing).timed;
+      if (s.phase == Phase.working && timed && at < s.startedAt!) {
+        // Tapped while getting in place: the hold starts now.
+        return (s._copy(startedAt: () => at), const [Started()]);
+      }
       if (s.phase != Phase.ready) return (s, const []);
+      final wait = timed ? getReadyMs : 0;
       return (
-        s._copy(phase: Phase.working, startedAt: () => at),
-        const [Started()],
+        s._copy(phase: Phase.working, startedAt: () => at + wait),
+        [Started(-wait)],
       );
     case SetLogged(:final at):
       if (s.phase != Phase.working && s.phase != Phase.ready) {
@@ -500,9 +535,16 @@ final class Finished extends SessionEffect {
       }
       final quick = s.phase == Phase.ready;
       final e = s.exercise(playing);
-      final reps = s.repsFor(playing);
+      final goal = s.goalFor(playing);
       final p = s.progressOf(playing);
-      final ms = quick ? null : at - s.startedAt!;
+      var ms = quick ? null : at - s.startedAt!;
+      var reps = goal;
+      if (e.timed && ms != null) {
+        // Nothing is held yet while getting in place.
+        if (ms < 0) return (s, const []);
+        ms = ms.clamp(0, goal * 1000);
+        reps = (ms ~/ 1000).clamp(1, goal);
+      }
       // The next set goes back to the plan; − and + were for this one.
       final logged = s._copy(
         progress: {...s.progress, playing: p.plus(reps, ms)},
@@ -525,12 +567,26 @@ final class Finished extends SessionEffect {
           Rested(sets, logged.restFor(playing) * 1000),
         ],
       );
-    case RepsNudged(:final by):
+    case RepsNudged(:final by, :final at):
       if (s.phase != Phase.working && s.phase != Phase.ready) {
         return (s, const []);
       }
-      final reps = (s.repsFor(playing) + by).clamp(minReps, maxReps);
-      if (reps == s.repsFor(playing)) return (s, const []);
+      if (s.exercise(playing).timed) {
+        final hold = (s.goalFor(playing) + by * holdStep).clamp(
+          minHold,
+          maxHold,
+        );
+        final held = s.phase == Phase.working ? at - s.startedAt! : 0;
+        if (hold == s.goalFor(playing) || hold * 1000 <= held) {
+          return (s, const []);
+        }
+        return (
+          s._copy(planned: {...s.planned, playing: hold}),
+          [Planned(hold)],
+        );
+      }
+      final reps = (s.goalFor(playing) + by).clamp(minReps, maxReps);
+      if (reps == s.goalFor(playing)) return (s, const []);
       return (s._copy(planned: {...s.planned, playing: reps}), [Planned(reps)]);
     case RestNudged(:final by):
       final of = s.restingFrom;
@@ -557,16 +613,18 @@ final class Finished extends SessionEffect {
       if (p.sets == 0) return (s, const []);
       final reps = p.logged.last;
       final ms = p.times.last;
-      // The set comes back as it was logged, so Done shows the same reps again.
+      final e = s.exercise(of);
+      // The set comes back as it was logged, so Done shows the same reps again; a hold as it was
+      // planned, or as long as it was held if that is longer.
       final planned = {...s.planned}..remove(of);
-      if (reps != s.exercise(of).reps) planned[of] = reps;
+      if (e.timed ? reps > e.goal : reps != e.goal) planned[of] = reps;
       final back = s._copy(
         progress: {...s.progress, of: p.less()},
         planned: planned,
         playing: () => of,
       );
       final switched = [if (of != playing) Switched(playing, of)];
-      if (ms == null) {
+      if (ms == null || e.timed) {
         return (
           back._copy(phase: Phase.ready, startedAt: () => null),
           [Unlogged(reps), ...switched, const Resumed()],
@@ -630,7 +688,9 @@ final class Finished extends SessionEffect {
     case SetFixed(:final id, :final set, :final reps):
       if (!s.queue.contains(id)) return (s, const []);
       final p = s.progressOf(id);
-      final fixed = reps.clamp(minReps, maxReps);
+      final fixed = s.exercise(id).timed
+          ? reps.clamp(1, maxHold)
+          : reps.clamp(minReps, maxReps);
       if (set < 0 || set >= p.sets || p.logged[set] == fixed) {
         return (s, const []);
       }

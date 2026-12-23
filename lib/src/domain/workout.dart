@@ -4,9 +4,12 @@ final class Exercise {
   final String id;
   final String name;
 
-  /// How many sets, and how many reps make a set.
+  /// How many sets, and how many reps make a set (1 for a [timed] exercise).
   final int sets;
   final int reps;
+
+  /// How long each set is held, in seconds, or null for an exercise counted in reps.
+  final int? seconds;
 
   /// How long the rest after each set lasts, in seconds: 30 unless a workout says otherwise.
   final int restSeconds;
@@ -17,19 +20,45 @@ final class Exercise {
     required this.sets,
     required this.reps,
     this.restSeconds = 30,
+  }) : seconds = null;
+
+  /// An exercise whose sets are held for [seconds].
+  const Exercise.timed({
+    required this.id,
+    required this.name,
+    required this.sets,
+    required int this.seconds,
+    this.restSeconds = 30,
+  }) : reps = 1;
+
+  const Exercise._({
+    required this.id,
+    required this.name,
+    required this.sets,
+    required this.reps,
+    required this.seconds,
+    required this.restSeconds,
   });
+
+  /// Whether its sets are counted in time rather than reps.
+  bool get timed => seconds != null;
+
+  /// What makes a set: its reps, or its seconds when [timed].
+  int get goal => seconds ?? reps;
 
   Exercise copyWith({
     String? id,
     String? name,
     int? sets,
     int? reps,
+    int? seconds,
     int? restSeconds,
-  }) => Exercise(
+  }) => Exercise._(
     id: id ?? this.id,
     name: name ?? this.name,
     sets: sets ?? this.sets,
     reps: reps ?? this.reps,
+    seconds: seconds ?? this.seconds,
     restSeconds: restSeconds ?? this.restSeconds,
   );
 
@@ -38,6 +67,7 @@ final class Exercise {
     'name': name,
     'sets': sets,
     'reps': reps,
+    'seconds': ?seconds,
     'rest': restSeconds,
   };
 
@@ -50,11 +80,12 @@ final class Exercise {
       'reps': final int reps,
       'rest': final int rest,
     }) {
-      return Exercise(
+      return Exercise._(
         id: id,
         name: name,
         sets: sets,
         reps: reps,
+        seconds: json['seconds'] as int?,
         restSeconds: rest,
       );
     }
@@ -68,10 +99,11 @@ final class Exercise {
       other.name == name &&
       other.sets == sets &&
       other.reps == reps &&
+      other.seconds == seconds &&
       other.restSeconds == restSeconds;
 
   @override
-  int get hashCode => Object.hash(id, name, sets, reps, restSeconds);
+  int get hashCode => Object.hash(id, name, sets, reps, seconds, restSeconds);
 }
 
 /// Whether [a] and [b] name the same exercise: capitals and spare spaces don't matter.
@@ -151,6 +183,31 @@ final class Workout {
   }
 }
 
+/// [workout] with its planks held for a time: they were counted in reps before exercises could be,
+/// as 1 rep, which is 45 seconds now. Reps set to 5 or more can only have meant seconds.
+Workout withPlanksHeld(Workout workout) {
+  bool old(Exercise e) => !e.timed && RegExp(r'^plank(-\d+)?$').hasMatch(e.id);
+  if (!workout.exercises.any(old)) return workout;
+  return Workout(
+    id: workout.id,
+    title: workout.title,
+    cover: workout.cover,
+    exercises: [
+      for (final e in workout.exercises)
+        if (old(e))
+          Exercise.timed(
+            id: e.id,
+            name: e.name,
+            sets: e.sets,
+            seconds: e.reps < 5 ? 45 : (e.reps / 5).round() * 5,
+            restSeconds: e.restSeconds,
+          )
+        else
+          e,
+    ],
+  );
+}
+
 /// The colours a cover can take, as 0xAARRGGBB: the five workouts' own, then three more. A new
 /// workout takes the next one round, and a tap on its cover in the editor turns it to the next.
 const coverColors = <int>[
@@ -214,7 +271,13 @@ const catalog = <Exercise>[
   Exercise(id: 'curl', name: 'Bicep curl', sets: 3, reps: 12),
   Exercise(id: 'hammer', name: 'Hammer curl', sets: 3, reps: 12),
   Exercise(id: 'pushdown', name: 'Cable pushdown', sets: 3, reps: 12),
-  Exercise(id: 'plank', name: 'Plank hold', sets: 3, reps: 1, restSeconds: 45),
+  Exercise.timed(
+    id: 'plank',
+    name: 'Plank hold',
+    sets: 3,
+    seconds: 45,
+    restSeconds: 45,
+  ),
   Exercise(
     id: 'crunch',
     name: 'Cable crunch',
@@ -316,11 +379,11 @@ const library = <Workout>[
     title: 'Core',
     cover: 0xFF7CF05A,
     exercises: [
-      Exercise(
+      Exercise.timed(
         id: 'plank',
         name: 'Plank hold',
         sets: 3,
-        reps: 1,
+        seconds: 45,
         restSeconds: 45,
       ),
       Exercise(

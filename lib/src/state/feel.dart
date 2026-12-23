@@ -12,6 +12,12 @@ enum Cue {
   /// Play was pressed: a light tap, and the plate's click as it spins up.
   play,
 
+  /// Play was pressed before a hold: a light tap, as there is still time to get in place.
+  ready,
+
+  /// A hold reached its goal: a firm double pulse, and the plate's click as it settles.
+  timeUp,
+
   /// Done (or Log) was pressed: a firm tap, and the plate's click as it settles.
   done,
 
@@ -21,7 +27,7 @@ enum Cue {
   /// A rest ended and nothing plays by itself: the double pulse alone.
   restOver,
 
-  /// A rest has 3, 2 or 1 seconds left: a light tick, and a soft one to hear.
+  /// A rest, a hold or the time to get in place has 3, 2 or 1 seconds left: a light tick, and a soft one to hear.
   countdown,
 
   /// − or + changed the reps or the rest: a tick.
@@ -49,10 +55,13 @@ final class PhoneFeel implements FeelOut {
   @override
   void buzz(Cue cue) {
     switch (cue) {
-      case Cue.play || Cue.countdown:
+      case Cue.play || Cue.ready || Cue.countdown:
         HapticFeedback.lightImpact();
       case Cue.done:
         HapticFeedback.heavyImpact();
+      case Cue.timeUp:
+        HapticFeedback.heavyImpact();
+        Timer(const Duration(milliseconds: 130), HapticFeedback.heavyImpact);
       case Cue.autoplay || Cue.restOver:
         HapticFeedback.mediumImpact();
         Timer(const Duration(milliseconds: 110), HapticFeedback.mediumImpact);
@@ -220,11 +229,11 @@ class Feel extends ChangeNotifier {
     switch (cue) {
       case Cue.play || Cue.autoplay:
         out.click(up: true);
-      case Cue.done:
+      case Cue.done || Cue.timeUp:
         out.click(up: false);
       case Cue.countdown:
         out.tick();
-      case Cue.nudge || Cue.restOver:
+      case Cue.nudge || Cue.ready || Cue.restOver:
         break;
     }
   }

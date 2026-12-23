@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../domain/amount.dart';
 import '../domain/history.dart';
 import '../domain/session.dart';
 import '../domain/workout.dart';
@@ -69,7 +71,7 @@ class PlayerController extends ChangeNotifier {
   void Function(PlayerController player)? onChanged;
 
   PlayerStage? _stage;
-  Timer? _restTimer;
+  Timer? _timer;
 
   PlayerController({
     required Workout workout,
@@ -117,7 +119,7 @@ class PlayerController extends ChangeNotifier {
           player._restMs = session.restSeconds * 1000;
           player._restStartedAt ??= now();
         }
-        player._watchRest();
+        player._watchClock();
         return player;
       }
     } on Object catch (error) {
@@ -152,12 +154,26 @@ class PlayerController extends ChangeNotifier {
   /// The stage attached now, while Now playing is on screen.
   PlayerStage? get stage => _stage;
 
-  /// How long the set playing now has run, in ms; null when none plays.
+  /// How long the set playing now has run, in ms; null when none plays. A hold's is less than 0
+  /// while there is still time to get in place, and stops at its goal.
   int? get setMs {
     final start = _session.startedAt;
     if (_session.phase != Phase.working || start == null) return null;
-    return now() - start;
+    return switch (_session.holdEnds) {
+      final ends? => math.min(now(), ends) - start,
+      null => now() - start,
+    };
   }
+
+  /// Whether Play was pressed for a hold that hasn't started: there is still time to get in place.
+  bool get gettingReady => _session.holdEnds != null && (setMs ?? 0) < 0;
+
+  /// How long of the hold playing now is still to go, in ms, all of it while getting in place; null
+  /// when none plays.
+  int? get holdLeftMs => switch (_session.holdEnds) {
+    final ends? => ends - _session.startedAt! - math.max(0, setMs ?? 0),
+    null => null,
+  };
 
   /// How long of the rest is still to go, in ms; null when no rest runs.
   int? get restLeftMs {
@@ -181,7 +197,9 @@ class PlayerController extends ChangeNotifier {
     _stage = stage;
     stage
       ..onRestOver = _restRanOut
-      ..onRestTick = () => feel?.cue(Cue.countdown);
+      ..onHoldStart = _holdStarted
+      ..onHoldOver = _holdRanOut
+      ..onTick = () => feel?.cue(Cue.countdown);
     faces
       ..clear()
       ..add(_session.playing ?? _session.workout.exercises.first.id);
@@ -198,7 +216,7 @@ class PlayerController extends ChangeNotifier {
     if (feel != null && !feel!.guided && _session.phase != Phase.finished) {
       stage.startGuide(after: guideDelayMs);
     }
-    _watchRest();
+    _watchClock();
     _light();
   }
 
@@ -207,10 +225,12 @@ class PlayerController extends ChangeNotifier {
     if (_stage != stage) return;
     stage
       ..onRestOver = null
-      ..onRestTick = null;
+      ..onHoldStart = null
+      ..onHoldOver = null
+      ..onTick = null;
     _stage = null;
     _dropSwitch();
-    _watchRest();
+    _watchClock();
     _light();
   }
 
@@ -231,6 +251,13 @@ class PlayerController extends ChangeNotifier {
   /// is kept, and one in progress is left to the phone's notifications.
   void away() {
     keep();
+    _left = (
+      at: now(),
+      stage: switch (_stage) {
+        final stage? => stage.clock.now(),
+        null => 0,
+      },
+    );
     final playing = _session.playing;
     if (finished || discarded || !begun || playing == null) return;
     final exercise = _session.exercise(playing);
@@ -239,13 +266,31 @@ class PlayerController extends ChangeNotifier {
     // After an exercise's last set the next one comes up.
     final done = _session.isDone(playing);
     final next = done ? _session.nextAfter(playing) : null;
-    final what = next == null
+    final holdEnds = _session.holdEnds;
+    final hold = holdEnds != null && holdEnds > now() ? holdEnds : null;
+    // The rest after a hold; the workout's very last set has none.
+    final restAfter = hold == null || lastSet
+        ? null
+        : hold + _session.restFor(playing) * 1000;
+    final after = switch (_session.nextAfter(playing)) {
+      _ when set < exercise.sets => 'set ${set + 1} of ${exercise.sets}',
+      final id? => _session.exercise(id).name,
+      null => null,
+    };
+    final what = hold != null
+        ? set < exercise.sets
+              ? '${exercise.name}, $after'
+              : after ?? ''
+        : next == null
         ? '${exercise.name}, set $set of ${exercise.sets}'
         : _session.exercise(next).name;
     phone?.away(
       Notice(
         title: '${_session.workout.title} · ${exercise.name}',
         text: switch (_session.phase) {
+          Phase.working when exercise.timed =>
+            'Set $set of ${exercise.sets}, '
+                '${clockText(_session.goalFor(playing))}',
           Phase.working => 'Set $set of ${exercise.sets}',
           Phase.resting when left > 0 =>
             next == null
@@ -253,45 +298,109 @@ class PlayerController extends ChangeNotifier {
                 : 'Rest, then $what',
           _ => next == null ? 'Set $set of ${exercise.sets} · Ready' : what,
         },
-        since: _session.phase == Phase.working ? _session.startedAt : null,
-        restEnds: left > 0 ? now() + left : null,
+        since: _session.phase == Phase.working && !exercise.timed
+            ? _session.startedAt
+            : null,
+        holdEnds: hold,
+        after: restAfter == null
+            ? 'That was the last set'
+            : 'Rest, then $after',
+        restEnds: left > 0 ? now() + left : restAfter,
         next: what,
       ),
     );
   }
 
-  /// The app is back in sight: its notifications go.
-  void back() => phone?.back();
+  /// When the app was last left, by the time of day and by the stage's clock.
+  ({int at, double stage})? _left;
+
+  /// The app is coming back in sight. The stage's clock, and any timer, stand still while the phone
+  /// sleeps, so the set, hold or rest is put where the time of day says it is, and one that ended
+  /// meanwhile is over.
+  void seen() {
+    final left = _left;
+    _left = null;
+    if (left == null || _stopped) return;
+    final stage = _stage;
+    if (stage == null) return _watchClock();
+    final slept = (now() - left.at) - (stage.clock.now() - left.stage);
+    if (slept < 100) return;
+    if (_session.phase == Phase.resting) {
+      final rest = restLeftMs ?? 0;
+      if (rest == 0) return _restRanOut();
+      stage.restFrom(_restMs.toDouble(), (_restMs - rest).toDouble());
+    } else if (_session.phase == Phase.working) {
+      if (holdLeftMs == 0) return _holdRanOut();
+      stage.catchUp(_session, (setMs ?? 0).toDouble());
+    }
+    notifyListeners();
+  }
 
   /// The stage's ring ran out (or was dragged to its end) on screen. Found well after the rest's
   /// end, the phone was away meanwhile (locked, or the app hidden), so the next set waits on Play,
   /// and nothing buzzes again. It waits on Play too with autoplay switched off.
   void _restRanOut() {
-    final left = restLeftMs;
-    final late = left == null
-        ? false
-        : left == 0 && now() - (_restStartedAt! + _restMs) > lateMs;
+    final late = _restLate;
     final autoplay = feel?.autoplay ?? true;
     _send(RestOver(now(), autoplay: autoplay && !late), silent: late);
   }
 
-  /// How long after a rest's end it counts as found late, in ms.
+  /// Whether the rest was over a while ago already.
+  bool get _restLate =>
+      restLeftMs == 0 && now() - (_restStartedAt! + _restMs) > lateMs;
+
+  /// How long after a rest's end, or a hold's, it counts as found late, in ms.
   static const lateMs = 1500;
 
-  /// While no stage is attached, a timer ends the rest on time; it then waits on Play.
-  void _watchRest() {
-    _restTimer?.cancel();
-    _restTimer = null;
+  /// The time to get in place is up, and the hold runs.
+  void _holdStarted() {
+    // The stage's clock may be a moment ahead of this one: the hold starts now all the same.
+    if (gettingReady) _session = step(_session, Played(now())).$1;
+    feel?.cue(Cue.play);
+    notifyListeners();
+  }
+
+  /// The hold reached its goal: it is logged as it ended, and the rest has run since. Found well
+  /// after that, the phone was away and has buzzed already.
+  void _holdRanOut() {
+    final ends = _session.holdEnds;
+    if (ends == null) return;
+    _send(SetLogged(ends), silent: now() - ends > lateMs, timeUp: true);
+  }
+
+  /// While no stage is attached, a timer ends the rest, or the hold, on time; after a rest it waits
+  /// on Play. The hold that ends the workout only buzzes, and is logged as Now playing opens, for
+  /// Done to play there. Found late, as the phone slept, nothing buzzes again.
+  void _watchClock() {
+    _timer?.cancel();
+    _timer = null;
+    if (_stopped || _stage != null) return;
+    if (_session.holdEnds case final ends?) {
+      final left = ends - now();
+      final last = lastSet;
+      if (last && left <= 0) return;
+      _timer = Timer(Duration(milliseconds: math.max(0, left)), () {
+        _timer = null;
+        if (!last) return _holdRanOut();
+        if (now() - ends <= lateMs) feel?.cue(Cue.timeUp);
+        notifyListeners();
+      });
+      return;
+    }
     final left = restLeftMs;
-    if (_stopped || _stage != null || left == null) return;
-    _restTimer = Timer(Duration(milliseconds: left), () {
-      _restTimer = null;
-      send(RestOver(now(), autoplay: false));
+    if (left == null) return;
+    _timer = Timer(Duration(milliseconds: left), () {
+      _timer = null;
+      _send(RestOver(now(), autoplay: false), silent: _restLate);
     });
   }
 
-  /// Exercise [id]'s best set before this workout, or null when it has none.
-  Best? bestOf(String id) => history?.bestOf(id);
+  /// Exercise [id]'s best set before this workout, or null when it has none (or only one from when
+  /// it was still counted in reps).
+  Best? bestOf(String id) => switch (history?.bestOf(id)) {
+    final best? when best.timed == _session.exercise(id).timed => best,
+    _ => null,
+  };
 
   /// The user's own exercise [id] is called [name] now; the workout goes on as it was.
   void rename(String id, String name) {
@@ -306,8 +415,11 @@ class PlayerController extends ChangeNotifier {
   /// Hands [event] to the session's rules, and the stage (if any) plays what changed.
   void send(SessionEvent event) => _send(event);
 
-  void _send(SessionEvent event, {bool silent = false}) {
+  /// With [timeUp] a hold ended by itself.
+  void _send(SessionEvent event, {bool silent = false, bool timeUp = false}) {
     final before = _session;
+    // A hold is logged as it ended, which may be a while ago.
+    final at = event is SetLogged ? event.at : now();
     final (next, effects) = step(before, event);
     if (identical(next, before) && effects.isEmpty) return;
     _session = next;
@@ -316,7 +428,7 @@ class PlayerController extends ChangeNotifier {
       if (effect is Switched) faces.add(effect.to);
       if (effect is Started || effect is Logged) _startedAt ??= now();
       if (effect is Rested) {
-        _restStartedAt = now();
+        _restStartedAt = at;
         _restMs = effect.ms;
       }
       if (effect is RestChanged) {
@@ -329,26 +441,29 @@ class PlayerController extends ChangeNotifier {
       }
       if (effect is Resumed || effect is Finished) _restStartedAt = null;
     }
-    if (!silent) _cue(event, effects);
-    _stage?.apply(next, effects);
+    if (!silent) _cue(event, effects, timeUp: timeUp);
+    _stage?.apply(next, effects, late: math.max(0, now() - at));
     if (effects.any((e) => e is Finished)) {
       // The last set can be taken back for a moment. With Moko on it can't: its points are given
       // as the workout ends.
       final last = event is SetLogged && growth == null && _stage != null;
-      _finish(before: last ? before : null);
+      _finish(at, before: last ? before : null);
     }
-    if (_stage != null && effects.any((e) => e is Rested)) _askToNotify();
+    if (_stage != null &&
+        (_session.holdEnds != null || effects.any((e) => e is Rested))) {
+      _askToNotify();
+    }
     _changed();
   }
 
   void _changed() {
-    _watchRest();
+    _watchClock();
     _light();
     onChanged?.call(this);
     notifyListeners();
   }
 
-  /// At the first rest, the phone is asked once whether it may buzz when one ends.
+  /// At the first rest or hold, the phone is asked once whether it may buzz when one ends.
   void _askToNotify() {
     final feel = this.feel;
     final phone = this.phone;
@@ -405,17 +520,22 @@ class PlayerController extends ChangeNotifier {
     _stage?.switchBar(false);
   }
 
+  /// [session] with its hold, if one is running, back to waiting on Play: it can't be picked up where
+  /// it was left.
+  static Session _unheld(Session session) =>
+      session.holdEnds == null ? session : step(session, const SetUndone()).$1;
+
   /// Undo after a switch: the exercise that was playing is back as it was, its set still running
-  /// from its start, and the queue in its old order.
+  /// from its start (a hold waits on Play), and the queue in its old order.
   void undoSwitch() {
     final before = _beforeSwitch;
     final from = _session.playing;
     final to = before?.playing;
     if (before == null || from == null || to == null) return;
     _dropSwitch();
-    _session = before;
+    _session = _unheld(before);
     faces.add(to);
-    _stage?.apply(before, [
+    _stage?.apply(_session, [
       Switched(from, to, resting: before.phase == Phase.resting),
       if (setMs case final ms?) Started(ms),
     ]);
@@ -429,19 +549,19 @@ class PlayerController extends ChangeNotifier {
   bool get canUndoEnd => _beforeEnd != null;
 
   /// Undo on the Done panel: the last set is taken back, and it plays on from its start (or waits
-  /// on Play, if it was logged without Play).
+  /// on Play, if it was logged without Play or was a hold).
   void undoEnd() {
     final before = _beforeEnd;
     if (before == null) return;
     _keepTimer?.cancel();
     _beforeEnd = null;
-    _session = before;
+    _session = _unheld(before);
     _endedAt = null;
     beaten = const [];
     _stage
       ?..hideDone()
-      ..apply(before, [
-        Unlogged(before.repsFor(before.playing!)),
+      ..apply(_session, [
+        Unlogged(before.goalFor(before.playing!)),
         if (setMs case final ms?) Started(ms),
       ]);
     _changed();
@@ -520,6 +640,8 @@ class PlayerController extends ChangeNotifier {
   /// more. True once for a set.
   bool askStillOn() {
     final start = _session.startedAt;
+    // A hold ends by itself.
+    if (_session.holdEnds != null) return false;
     if ((setMs ?? 0) < longSetMs || start == _askedAbout) return false;
     _askedAbout = start;
     return true;
@@ -544,20 +666,24 @@ class PlayerController extends ChangeNotifier {
 
   /// The phone answers what [event] did: a buzz (and a click) as a set starts or ends, a buzz as a
   /// rest ends with nothing playing by itself, a tick as − or + changes it.
-  void _cue(SessionEvent event, List<SessionEffect> effects) {
+  void _cue(
+    SessionEvent event,
+    List<SessionEffect> effects, {
+    bool timeUp = false,
+  }) {
     final feel = this.feel;
     if (feel == null) return;
     for (final effect in effects) {
       switch (effect) {
-        case Started() when event is Played:
-          feel.cue(Cue.play);
+        case Started(:final ms) when event is Played:
+          feel.cue(ms < 0 ? Cue.ready : Cue.play);
         case Started() when event is RestOver:
           feel.cue(Cue.autoplay);
         case Resumed()
             when event is RestOver && !effects.any((e) => e is Started):
           feel.cue(Cue.restOver);
         case Logged():
-          feel.cue(Cue.done);
+          feel.cue(timeUp ? Cue.timeUp : Cue.done);
         case Planned() || RestChanged()
             when event is RepsNudged || event is RestNudged:
           feel.cue(Cue.nudge);
@@ -590,13 +716,15 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Play was pressed: the exercise's first set starts, and later sets autoplay after each rest.
+  /// Play was pressed: the exercise's first set starts, and later sets autoplay after each rest. A
+  /// hold waits a few seconds first, unless it is pressed again.
   void play() {
     _stage?.press();
     send(Played(now()));
   }
 
-  /// Done was pressed after a set: the set is logged with the reps Done shows and its time.
+  /// Done was pressed after a set: the set is logged with the reps Done shows and its time, or a hold
+  /// with how long it was held.
   void done() {
     _stage?.press();
     send(SetLogged(now()));
@@ -605,12 +733,12 @@ class PlayerController extends ChangeNotifier {
   /// Log 12 was pressed before Play: a set done already is logged, with no time.
   void log() => send(SetLogged(now()));
 
-  /// − or + was pressed ([by] is -1 or 1): before or during a set it changes that set's reps,
-  /// during a rest it changes the rest by ten seconds.
+  /// − or + was pressed ([by] is -1 or 1): before or during a set it changes that set's reps
+  /// (or a hold by five seconds), during a rest it changes the rest by ten seconds.
   void nudge(int by) => send(
     _session.phase == Phase.resting
         ? RestNudged(by * restStep)
-        : RepsNudged(by),
+        : RepsNudged(by, at: now()),
   );
 
   /// Undo was pressed: during a set it takes Play back, during a rest the set just logged.
@@ -624,7 +752,7 @@ class PlayerController extends ChangeNotifier {
     final at = now() - gone;
     if (at < start) _restStartedAt = at;
     _stage?.skipRest(left);
-    _watchRest();
+    _watchClock();
   }
 
   /// How long the workout took, in ms: from its first set to its end (or to now).
@@ -644,11 +772,11 @@ class PlayerController extends ChangeNotifier {
 
   bool _quiet = false;
 
-  /// The workout is over: Moko gets its points (if any set was logged, and Moko is on), and Done
+  /// The workout was over at [at]: Moko gets its points (if any set was logged, and Moko is on), and Done
   /// plays. With [before], the workout as it was, the last Done can be undone for a moment, and it
   /// is kept after that.
-  void _finish({Session? before}) {
-    _endedAt = now();
+  void _finish(int at, {Session? before}) {
+    _endedAt = at;
     final totals = _session.totals;
     final growth = this.growth;
     final won = growth == null
@@ -687,8 +815,8 @@ class PlayerController extends ChangeNotifier {
   /// Stops the workout's own timer: it is no longer the workout in progress. The page showing it
   /// may still be closing, so it isn't disposed.
   void stop() {
-    _restTimer?.cancel();
-    _restTimer = null;
+    _timer?.cancel();
+    _timer = null;
     _switchTimer?.cancel();
     _keepTimer?.cancel();
     _stopped = true;
@@ -702,7 +830,9 @@ class PlayerController extends ChangeNotifier {
     stop();
     _stage
       ?..onRestOver = null
-      ..onRestTick = null;
+      ..onHoldStart = null
+      ..onHoldOver = null
+      ..onTick = null;
     super.dispose();
   }
 }

@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:provider/provider.dart';
 
+import '../../domain/amount.dart';
 import '../../domain/workout.dart';
 import '../../look/look.dart';
 import '../../motion/player_stage.dart';
@@ -122,7 +123,7 @@ class PlatePainter extends CustomPainter {
     );
     _label(
       canvas,
-      '${exercise.sets} × ${exercise.reps}',
+      '${exercise.sets} × ${countText(exercise.goal, timed: exercise.timed)}',
       c.translate(0, r * 0.59),
       r * 0.13,
       ink,

@@ -184,7 +184,7 @@ class _AddSheetState extends State<AddSheet> with SheetFollow {
                   ),
                 ),
                 Positioned.fill(
-                  top: formHeight + 4,
+                  top: editor.formSize + 4,
                   child: IgnorePointer(
                     ignoring: !open,
                     child: Moved(
@@ -300,7 +300,7 @@ class _AddSheetState extends State<AddSheet> with SheetFollow {
         ),
         subtitle: Text(
           '${added ? 'In this workout · ' : ''}'
-          '${usual.sets} × ${usual.reps} · rest '
+          '${usual.sets} × ${countText(usual.goal, timed: usual.timed)} · rest '
           '${clockText(usual.restSeconds)}',
           style: look.note,
         ),
