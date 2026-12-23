@@ -788,6 +788,23 @@ canvas, https://claude.ai/artifact/A79zovcKbEohq7Ynp9KDSn) and OK'd it on Dec 23
 - **Proof:** domain, store and controller tests for each rule; widget tests through a hold; the scene
   walk clean in both looks and calm; the `rows` check; contact sheets.
 
+## No workout limit (Dec 23)
+
+The Library stopped at 12 workouts and its New workout cover went away without a word. Now there is
+no limit, and the user can always add one.
+
+- The New workout cover stays at the end of the shelf, and New workout is also in the Library's ⋯
+  menu. It turns the shelf to that cover and opens the editor, from anywhere on the shelf.
+- Only the covers near the front exist (within 6 places): they share a few motion nodes and a
+  cover's picture is taken before it shows, one a frame at most. The cost was the same in tests with
+  60 and 200 workouts.
+- Coming back to a workout far along the shelf (resume, Undo) goes there at once, not spinning past
+  everything between. A new workout takes a deleted one's saved slot, so deleted ones don't pile up;
+  Undo works until a new one is saved.
+- Known: on flicks of 6,000 px/s and up, a cover that has just come near can be up to 0.3 of a
+  place off while it blurs past. Up to 3,000 px/s the spacing is exact.
+- **As built:** `test/many_workouts_test.dart`. On the phone the hardest flick cost 15 ms of UI.
+
 ## Proof for every milestone
 
 - **Motion files:** each `lib/src/motion/<file>.dart` passes

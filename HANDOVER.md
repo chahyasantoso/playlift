@@ -2,11 +2,14 @@
 
 Read this first, then PLAN.md. Update this file at the end of every milestone.
 
-## Status (2026-12-21, Jakarta)
+## Status (2026-12-23, Jakarta)
 
-Summary: milestones 1 to 8 are done and on main, Moko is dormant (off by default), and the queue,
-past-session and Add panels are real bottom sheets. Reusable parts are in: the shared widgets and
-`TypedText`. CI runs analyze and test on every PR. The dated entries below are the log.
+Summary: milestones 1 to 8 are done and on main, and Moko is dormant (off by default). Since then:
+a workout keeps playing after you leave Now playing (a mini player, saved sessions, a buzz on a
+locked phone), you can add exercises of your own and exercises counted in time, the Library holds
+any number of workouts, and the motion runs on the newest gerak (`983c14e`) with eight open findings (A to H) in
+`docs/gerak-feedback.md`. The queue, past-session and Add panels are real bottom sheets. CI runs
+analyze and test on every PR. The dated entries below are the log.
 
 - Done: the private repo, PLAN.md, this file, the README. The user agreed the plan on Dec 17
   ("push the plan and start").
@@ -103,6 +106,48 @@ past-session and Add panels are real bottom sheets. Reusable parts are in: the s
   `GerakSwitcher`, and flutter_scene is 0.25.1 (Moko's camera and turn flipped for its
   right-handed world). `Moved` now draws through its own render objects, so a
   test can't find a `Transform` or `Opacity` widget under a plain `Moved`.
+- Workouts that keep playing (Dec 21 to 22, PLAN.md, "Workouts that keep playing"), from the UX
+  review in Claude Doc "Playlift user flows: UX review". Three PRs: #15 (the session and its
+  controller live at the app's level, a mini player on the Library, an in-progress question,
+  `playlift.session` saved every step, resume on launch), #16 (nothing lost to one tap or a locked
+  phone: undo, a rest that carries over, the lock-screen countdown and buzz, wakelock, an autoplay
+  switch) and #17 (fix a set, add one, keep what changed). A workout counts as in progress from
+  its first Play or Log, not from opening it. The mini player only shifts the covers, never
+  resizes the cover flow: resizing it retook about 100 cover pictures and stuttered.
+- Smooth flights (#18, #21, Dec 22 to 23): opening a workout stuttered because the first frame
+  builds the whole of Now playing and that time counted as flight. Now: the flight waits for its
+  page (`SteadyRoute`), one page fades at a time under a `PageVeil` instead of an opacity, the
+  Library keeps its size during a flight, the plate's face is one picture, and the click sounds
+  stop asking for their position (`positionUpdater = null`). The phone log of 6f2ef52 had no
+  graphics frame over 23 ms (129 ms before).
+- Your own exercises and timed exercises (#19, #20, Dec 23; PLAN.md, "Your own exercises" and
+  "Timed exercises"): an exercise of the user's own kept in a "Yours" list, and a Reps or Time kind
+  (Plank is 3 x 0:45). Saved as `seconds` beside `reps`. **A build from before these two PRs drops
+  the "Yours" list at its first save and turns timed exercises into 1 rep, so never install one
+  over a phone that has them.**
+- Buzz on a locked phone (#22): Xiaomi's HyperOS freezes an app about 5 s after it leaves the screen
+  and holds its alarms, so a scheduled buzz never came unless Battery saver was "No restrictions".
+  While a hold or rest runs and the app is away, `WorkoutService.kt` (a foreground service of type
+  `specialUse`, with a wake lock) counts it down and buzzes. Google Play will ask what it is for
+  before a store release.
+- No workout limit (#24, Dec 23): the Library stopped at 12 workouts and hid its add card. Now the
+  New workout cover stays at the end of the shelf and is also in the ⋯ menu. Only the covers
+  within 6 places of the front have a motion node and a picture (`LibraryStage.near`), so tests
+  with 60 and 200 workouts cost the same. gerak trap: a value set with `jump` and then without at
+  the same clock time loses the jump, so the stage waits a frame (`_landing`). Known: on flicks of
+  6,000 px/s or more a cover that has just come near can be up to 0.3 of a place off while it blurs.
+- The new gerak, step by step (Dec 22 to 23, PLAN.md, "The new gerak and its features"): #18 the
+  bump and frame-cost checks (`checkCost`, `smallTexts` in `test/support/player_tests.dart` names the
+  small pops allowed on purpose), #23 gerak's `MotionPolicy` for reduced motion (live) and spring
+  presets, #25 the Library's covers coast, stretch and tick (12 ms worst UI on the phone), #26
+  the editor on `GerakReorder` (edge scroll, move up or down for screen readers; 13 ms worst).
+  #27 the mini player grows into Now playing on gerak's `MorphBox` (`motion/grow_motion.dart`) and
+  shrinks back, also when turned round halfway; opened from a cover the cover still flies as before,
+  and when the workout ends the cover flies home. The page is only clipped and moved, never
+  resized. All four steps are on main; 289 tests pass on main 6ad0798.
+  With "Remove animations" on, gerak keeps the last value of a key a pose leaves out, so a calm pose
+  must set every key the full one does (`test/reduced_motion_test.dart` guards it). Flutter cuts
+  page transitions to 5% then, so pages appear at once; that is normal.
 - Known: in Gallery, Now playing's set dots and rest ring are lime on off-white (fills, faint).
 
 ## How the user works
@@ -168,7 +213,7 @@ dependency_overrides:
   widget first, with gerak moving what is inside and behind it.
 
 - What Playlift needs from gerak-flutter (bugs, gaps, workarounds kept here) is tracked in
-  `docs/gerak-feedback.md`. Nothing is open. Add to it whenever gerak gets in the way, and drop the
+  `docs/gerak-feedback.md`. Eight findings (A to H, Dec 23) are open in gerak and were sent to the gerak-flutter project; the rest is Done. Add to it whenever gerak gets in the way, and drop the
   workaround when a fix lands.
 
 - gerak-flutter is a git dependency pinned to `983c14e` (Dec 23), gerak-flutter main after
@@ -177,8 +222,19 @@ dependency_overrides:
   The examples there were trimmed on Dec 21 to `shop`, `jar` and `blocks`.
 - The look is modular (PLAN.md, "Looks"): screens read `Look.of(context)`, motion never does.
   The user asked for this on Dec 17 so they can keep exploring the look.
-- Tests run through the Very Good CLI test tool in this environment; a hook blocks
-  `flutter test` and `flutter create` in the shell.
+- Tests: the user OK'd plain `flutter test` in every cloud thread of this project (Dec 22), but the
+  Very Good plugin's hook still blocks it in the shell, also when the command sits after `&&` or
+  inside a heredoc. Write the command into a script file with the file tools and run that.
+- Measuring smoothness on the phone: build with `--dart-define=FLIGHTS=true` (no PERF) and read
+  `adb logcat -s flutter`: `FRAMES` lines (`FLIGHT` before #23) list the slow frames of each page
+  flight with what each part took. They cover flights, not swipes: use `PERF=true` for those.
+  Keep a flight's page from being resized or scaled, since a phone draws each letter again for every
+  size it is seen at; fade a page with `PageVeil`, keep unchanged covers' widgets cached with a
+  fixed text style.
+- Cloud Android build, extra (Dec 23): install `platforms;android-37.0`. Maven Central rate-limits
+  the cloud's address and answers 404 at random; a `~/.gradle/init.d` script that swaps
+  `repo.maven.apache.org` for `https://maven-central.storage-download.googleapis.com/maven2/` fixes it.
+- Install on the phone with `adb install -r`, never `flutter install` (it uninstalls and wipes the data).
 - The shop example (`examples/shop` on `main`) is the model for
   structure, test helpers (`test/support/shop_tests.dart`: the three phones, `checkScene` walks,
   `expectTripReel`) and the rolling digits (`ui/parts/rolling_price.dart`).
