@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:gerak_flutter/gerak_flutter.dart' show rubberBand;
 
 import '../domain/shelf.dart';
 import '../domain/workout.dart';
@@ -10,7 +11,8 @@ import '../motion/shelf_motion.dart';
 import 'workout_store.dart';
 
 /// Turns the Library's gestures into the shelf's changes and the stage's moves: a drag turns the
-/// drum under the finger and a fling carries it on; a tap on a cover beside the front brings it
+/// drum under the finger, a flick lets it coast to rest on a cover, and past the ends it gives like
+/// rubber; a tap on a cover beside the front brings it
 /// round, a tap on the front cover opens it; a long press lifts the front cover, and dragging then
 /// moves it along the shelf, the others gliding past, until it is put down. The shelf ends with
 /// the blank cover, which makes a new workout.
@@ -27,10 +29,18 @@ class LibraryController extends ChangeNotifier {
   /// Called with the held workout when its Edit was tapped.
   void Function(Workout workout)? onEdit;
 
+  /// Called as another cover comes to the front of a drum the user turns: for the phone to tick.
+  void Function()? onPass;
+
   Shelf _shelf;
 
-  /// Where the drum is turned, in places: the front's place, between places while dragging.
-  double _spin = 0;
+  /// Where a drag has pulled the drum, in places, before the ends hold it back; null when no finger
+  /// turns it.
+  double? _pulled;
+
+  /// Whether the drum turns by the user's hand, so each cover that comes to the front is felt.
+  bool _byHand = false;
+  late final void Function() _stopTicks;
 
   /// How far a held cover has been dragged since its last step along the shelf, in px.
   double _heldDrag = 0;
@@ -39,6 +49,9 @@ class LibraryController extends ChangeNotifier {
   LibraryController({required this.stage, required this.store})
     : _shelf = Shelf(order: store.order) {
     _placeAll(at: true);
+    _stopTicks = stage.onPlace((_) {
+      if (_byHand) onPass?.call();
+    });
   }
 
   Shelf get shelf => _shelf;
@@ -88,25 +101,40 @@ class LibraryController extends ChangeNotifier {
       _moveHeld(dx);
       return;
     }
-    final last = _shelf.sparePlace.toDouble();
-    _spin = (_spin - dx / stepPx).clamp(-0.35, last + 0.35);
-    _placeAll();
+    _byHand = true;
+    // A drag that catches the drum as it coasts goes on from where it is.
+    final pulled = (_pulled ?? _unbanded(stage.turn)) - dx / stepPx;
+    _pulled = pulled;
     stage
+      ..pull(_banded(pulled) - stage.turn)
       ..lean(dx * 0.9)
       ..look((dx / 14).clamp(-1, 1));
-    _focus(_spin.round());
+    _focus(stage.turn.round());
   }
 
-  /// A drag let go at [velocity] px a second: a fling carries the drum on to the place it would
-  /// coast to; a held cover is put down.
+  double get _last => _shelf.sparePlace.toDouble();
+
+  /// Where the drum stands when it is pulled to [pulled]: past either end it gives like rubber.
+  double _banded(double pulled) =>
+      rubberBand(pulled, min: 0, max: _last, give: drumGive);
+
+  /// How far it takes to pull the drum to stand at [turn]: [_banded] the other way round.
+  double _unbanded(double turn) {
+    final end = turn.clamp(0.0, _last);
+    final over = math.min((turn - end).abs() / drumGive, 0.95);
+    return end + (turn - end).sign * drumGive / 0.55 * (1 / (1 - over) - 1);
+  }
+
+  /// A drag let go at [velocity] px a second: a flick lets the drum coast to rest on the cover it
+  /// would reach; a held cover is put down.
   void release(double velocity) {
     if (holding) {
       drop();
       return;
     }
-    final coast = velocity / stepPx * 0.22;
-    _focus((_spin - coast).round());
-    _settle();
+    final speed = -velocity / stepPx;
+    _focus((stage.turn + speed * flickSeconds).round());
+    _settle(speed: speed);
   }
 
   /// A tap on the cover at shelf place [place]: the front one opens, another comes round to the
@@ -124,6 +152,7 @@ class LibraryController extends ChangeNotifier {
       }
       return;
     }
+    _byHand = true;
     _focus(place);
     _settle();
   }
@@ -163,6 +192,7 @@ class LibraryController extends ChangeNotifier {
   /// there.
   void create() {
     if (holding) drop();
+    _byHand = false;
     _focus(_shelf.sparePlace);
     _turnTo(_shelf.focus);
     onCreate?.call();
@@ -183,7 +213,7 @@ class LibraryController extends ChangeNotifier {
     _forget();
     stage.gone(coverOf(workout.id), false, now: true);
     _shelf = _shelf.add(workout.id);
-    _spin = _shelf.focus.toDouble();
+    _byHand = false;
     _placeAll(at: true);
     stage
       ..lean(0)
@@ -248,7 +278,7 @@ class LibraryController extends ChangeNotifier {
     _shelf = _shelf.restore(id, deleted.place);
     // Its cover takes its place at once, still faded out, and the others glide round to it.
     stage
-      ..put(coverOf(id), 0)
+      ..put(coverOf(id), deleted.place.toDouble(), front: true)
       ..gone(coverOf(id), false);
     _forget();
     _turnTo(_shelf.focus);
@@ -268,6 +298,7 @@ class LibraryController extends ChangeNotifier {
   @override
   void dispose() {
     _undoTimer?.cancel();
+    _stopTicks();
     super.dispose();
   }
 
@@ -298,7 +329,7 @@ class LibraryController extends ChangeNotifier {
       _shelf = moved;
       _heldMoved = true;
       _heldDrag -= by * stepPx;
-      _spin = _shelf.focus.toDouble();
+      _byHand = true;
       _placeAll();
       notifyListeners();
     }
@@ -308,6 +339,7 @@ class LibraryController extends ChangeNotifier {
   void bringToFront(String id) {
     final place = _shelf.order.indexOf(id);
     if (place < 0 || holding) return;
+    _byHand = false;
     _focus(place);
     _turnTo(place);
   }
@@ -315,10 +347,7 @@ class LibraryController extends ChangeNotifier {
   /// The drum turns to [place]; from too far off to see where it goes, it is there at once rather
   /// than whirling past every cover between.
   void _turnTo(int place) {
-    if ((place - _spin).abs() > drumReach) {
-      _spin = place.toDouble();
-      _placeAll(at: true);
-    }
+    if ((place - stage.turn).abs() > drumReach) _placeAll(at: true);
     _settle();
   }
 
@@ -329,24 +358,28 @@ class LibraryController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The drum turns to the front's place and stands still.
-  void _settle() {
-    _spin = _shelf.focus.toDouble();
-    _placeAll();
+  /// The drum turns to the front's place and stands still; with [speed], let go at that many places
+  /// a second.
+  void _settle({double? speed}) {
+    _placeAll(speed: speed);
     stage
       ..lean(0)
       ..look(0);
   }
 
-  /// Puts every cover at its place on the shelf less the spin, the blank cover last.
-  /// With [at], each is put there at once, unseen. A deleted workout's cover stays where it fell,
-  /// faded out.
-  void _placeAll({bool at = false}) {
-    final put = at ? stage.put : stage.place;
+  /// Every cover goes to its place on a drum turned to the shelf's focus, the blank cover last.
+  /// With [speed], the drum was let go at that many places a second. With [at], each is put there at
+  /// once, unseen. A deleted workout's cover stays where it fell, faded out.
+  void _placeAll({bool at = false, double? speed}) {
+    _pulled = null;
+    void go(int cover, int place) => at
+        ? stage.put(cover, place.toDouble())
+        : stage.place(cover, place.toDouble(), speed: speed);
+    stage.turnTo(_shelf.focus.toDouble(), speed: speed, now: at);
     for (final (place, id) in _shelf.order.indexed) {
-      put(coverOf(id), place - _spin);
+      go(coverOf(id), place);
     }
-    put(blankCover, _shelf.sparePlace - _spin);
+    go(blankCover, _shelf.sparePlace);
     stage.placed();
   }
 }
