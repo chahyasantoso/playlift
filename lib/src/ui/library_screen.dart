@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../look/look.dart';
 import '../motion/library_stage.dart';
+import '../domain/workout.dart';
 import '../state/library_controller.dart';
 import '../state/playing.dart';
 import '../features/moko/moko_feature.dart';
@@ -176,13 +177,16 @@ class _EditButtonState extends State<_EditButton> {
   @override
   Widget build(BuildContext context) {
     final look = Look.of(context);
-    final library = context.watch<LibraryController>();
-    final shown = library.holding;
+    final library = context.read<LibraryController>();
+    // Only the held cover matters here: the buttons are not built again as the covers slide by.
+    final held = context.select<LibraryController, Workout?>(
+      (library) => library.held,
+    );
+    final shown = held != null;
     if (!shown) _asking = false;
     // The workout in progress can't be deleted until it ends.
     final playing =
-        library.held != null &&
-        context.watch<Playing>().live?.session.workout.id == library.held!.id;
+        shown && context.watch<Playing>().live?.session.workout.id == held.id;
     final style = look.body.copyWith(fontWeight: FontWeight.w800);
     // The buttons rise and fade on their own node, as the stage moves it.
     return Moved(
@@ -249,10 +253,14 @@ class _UndoBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final library = context.watch<LibraryController>();
+    final library = context.read<LibraryController>();
+    // Not built again as the covers slide by, only as a workout is deleted or brought back.
+    final deleted = context.select<LibraryController, Workout?>(
+      (library) => library.deleted,
+    );
     return UndoBar(
       node: library.stage.node('undo bar'),
-      text: switch (library.deleted) {
+      text: switch (deleted) {
         final deleted? => 'Deleted ${deleted.title}',
         null => null,
       },

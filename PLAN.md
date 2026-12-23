@@ -679,7 +679,10 @@ and use what is new, and OK'd these steps on Dec 22. One PR and one phone check 
 
 1. **The update.** All three gerak entries on `9e7e57c`; nothing on screen should change. The scene
    checks also look at frame cost (`checkCost`), and a build with `--dart-define=PERF=true` shows
-   gerak's performance overlay.
+   gerak's performance overlay. The phone check (Dec 23) found the covers stuttering, 25 ms at worst
+   on a slow swipe and over 30 ms on a fast one: every cover's picture was taken again each time the
+   title changed. A picture is now taken again only when its own cover changes, and gerak's clock
+   steps evenly while a finger is down (gerak PR 31).
 2. **Reduced motion and springs from gerak.** The engine's `MotionPolicy` in place of flags passed
    by hand, following the phone's setting while the app runs; the soft fades stay. Everyday springs
    use `GerakMotion`'s fast, normal and slow; the plate's bump, the big button's press and Done's

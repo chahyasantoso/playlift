@@ -5,7 +5,7 @@ they can be fixed in gerak itself. Each entry says what happened, what Playlift 
 for now, and what would fix it in gerak. When a fix lands in gerak, bump the pin in
 `pubspec.yaml`, remove Playlift's workaround, and move the entry to **Done**.
 
-Pinned gerak-flutter: `9e7e57c` (Dec 22, 2026), main after PRs 29 and 30 merged.
+Pinned gerak-flutter: `150cdfb` (Dec 23, 2026), the head of PR 31 on top of main `9e7e57c`.
 
 ## Open
 
@@ -13,6 +13,8 @@ Pinned gerak-flutter: `9e7e57c` (Dec 22, 2026), main after PRs 29 and 30 merged.
 - **21. A disposed `Timeline` still counts as awake (rough edge, low)** `Timeline.dispose()` leaves its inner engine undisposed, so `checkCost` lists every rest ring and set clock a walk ever started under "awake at rest". Nothing runs, so it costs no frames. Playlift names them in `idle` (`runsOn`). Fix: dispose the inner engine with the timeline.
 
 ## Done
+
+- **26. A touch between frames made the time steps uneven (bug, medium)** `FrameClock` let a touch handled just after a vsync push that frame's time past it, by however late the UI thread was, so the covers stepped unevenly under a finger. Fixed in gerak PR 31: between frames that follow one another, `now()` stays at the last frame's time.
 
 In gerak-flutter `2ec2325` (PRs 24 to 28, Dec 21, 2026):
 

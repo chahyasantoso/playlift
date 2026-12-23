@@ -172,8 +172,8 @@ dependency_overrides:
   open. Add to it whenever gerak gets in the way, and drop the
   workaround when a fix lands.
 
-- gerak-flutter is a git dependency pinned to `9e7e57c` (Dec 22), gerak-flutter main after
-  PRs 29 and 30 merged. flutter_scene is 0.25.1, whose world is right-handed. Pub needs the
+- gerak-flutter is a git dependency pinned to `150cdfb` (Dec 23), the head of gerak PR 31 on top of
+  main `9e7e57c`; pin main again once that PR merges. flutter_scene is 0.25.1, whose world is right-handed. Pub needs the
   same commit on all three entries (gerak, gerak_flutter, gerak_scene), so change them together.
   The examples there were trimmed on Dec 21 to `shop`, `jar` and `blocks`.
 - The look is modular (PLAN.md, "Looks"): screens read `Look.of(context)`, motion never does.
