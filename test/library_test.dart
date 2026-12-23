@@ -27,6 +27,9 @@ void main() {
         libraryWalk,
         size: phone.size,
         padding: padding,
+        checkCost: true,
+        allowCostlyOpacity: pageFades,
+        idle: runsOn,
         allowOverlap: {
           ...libraryOverlap,
           ...playOverlap,

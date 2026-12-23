@@ -35,6 +35,9 @@ void main() {
         doneWalk,
         size: phone.size,
         padding: padding,
+        checkCost: true,
+        allowCostlyOpacity: pageFades,
+        idle: runsOn,
         allowOverlap: overlap,
         sheet: sheetPath('done_${look.name.toLowerCase()}_${phone.name}'),
       );

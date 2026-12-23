@@ -5,6 +5,7 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'src/app_version.dart';
 import 'src/domain/draft.dart';
 import 'src/domain/workout.dart';
 import 'src/look/look.dart';
@@ -229,7 +230,12 @@ class _PlayliftAppState extends State<PlayliftApp> {
                 Provider<TripStage>.value(value: trip),
                 Provider<MotionStage>.value(value: trip),
               ],
-              child: TripLayer(trip: trip, child: navigator!),
+              // Its frame times are the whole app's; its counts are the trip's engine alone.
+              child: GerakPerfOverlay(
+                engine: trip.engine,
+                enabled: perfOverlay,
+                child: TripLayer(trip: trip, child: navigator!),
+              ),
             );
           },
           onGenerateRoute: (_) => _libraryRoute(),

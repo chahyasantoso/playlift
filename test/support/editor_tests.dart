@@ -1,6 +1,7 @@
 import 'package:gerak_flutter/testing.dart';
 
 import 'library_tests.dart';
+import 'player_tests.dart';
 
 /// A walk through the editor: a fling turns the drum to its end, where the blank cover makes a new
 /// workout and flies into the editor. A name idea types itself in letter by letter, the cover
@@ -250,4 +251,15 @@ const editorOverlap = {
   'add list',
   'under form',
   'own undo bar',
+};
+
+/// Big fades the frame-cost check lets through in the editor, each short and played once: the
+/// blank track and what lies under its form coming in as Add's sheet rises, and the list giving
+/// way to the form as it opens.
+const editorFades = {
+  ...pageFades,
+  'add row in',
+  'add list',
+  'blank track',
+  'under form',
 };

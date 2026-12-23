@@ -21,6 +21,9 @@ void main() {
           playWalk,
           size: phone.size,
           padding: EdgeInsets.only(top: phone.top, bottom: phone.bottom),
+          checkCost: true,
+          allowCostlyOpacity: pageFades,
+          idle: runsOn,
           allowOverlap: playOverlap,
           sheet: sheetPath(
             'now_playing_${look.name.toLowerCase()}_${phone.name}',

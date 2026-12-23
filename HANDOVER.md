@@ -124,6 +124,7 @@ flutter pub get
 flutter run                     # Android phone, or -d windows for the 412x892 window
 # A phone build carries its commit, which the ⋯ menu's last line shows ("dev" without it):
 flutter build apk --release --dart-define=COMMIT=$(git rev-parse --short HEAD)
+# Add --dart-define=PERF=true for gerak's performance overlay, to look for stutter.
 adb install -r build/app/outputs/flutter-apk/app-release.apk   # never `flutter install`: it wipes the data
 flutter test                    # unit, widget, scene check and reel tests
 flutter analyze
@@ -167,12 +168,12 @@ dependency_overrides:
   widget first, with gerak moving what is inside and behind it.
 
 - What Playlift needs from gerak-flutter (bugs, gaps, workarounds kept here) is tracked in
-  `docs/gerak-feedback.md`. All nineteen entries are Done: the last five (5, 7, 8, 11, 19) came in
-  with gerak-flutter PRs 24 to 28. Add to it whenever gerak gets in the way, and drop the
+  `docs/gerak-feedback.md`. Entries 1 to 19 are Done; 20 and 21, about its frame-cost check, are
+  open. Add to it whenever gerak gets in the way, and drop the
   workaround when a fix lands.
 
-- gerak-flutter is a git dependency pinned to `2ec2325` (Dec 21), gerak-flutter main after
-  PRs 24 to 28 merged. flutter_scene is 0.25.1, whose world is right-handed. Pub needs the
+- gerak-flutter is a git dependency pinned to `f7c67e5` (Dec 23), gerak-flutter main after
+  PR 31 merged. flutter_scene is 0.25.1, whose world is right-handed. Pub needs the
   same commit on all three entries (gerak, gerak_flutter, gerak_scene), so change them together.
   The examples there were trimmed on Dec 21 to `shop`, `jar` and `blocks`.
 - The look is modular (PLAN.md, "Looks"): screens read `Look.of(context)`, motion never does.
