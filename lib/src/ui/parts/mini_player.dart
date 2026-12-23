@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../domain/session.dart';
 import '../../look/look.dart';
 import '../../motion/library_stage.dart';
+import '../../perf/flight_log.dart';
 import '../../state/library_controller.dart';
 import '../../state/player_controller.dart';
 import '../../state/playing.dart';
@@ -87,6 +88,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
   @override
   Widget build(BuildContext context) {
     final player = context.watch<Playing>().live;
+    FlightLog.mark('built the mini player');
     return Moved(
       node: _stage.node('mini bar'),
       // Its clock ticks on a layer of its own, so a second going by repaints only the bar.

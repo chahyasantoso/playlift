@@ -150,6 +150,9 @@ final class TripStage implements MotionStage {
   /// The route's animation is at [p]: 0 the Library, 1 Now playing.
   void routeTo(double p) => _route.set(p, jump: true);
 
+  /// Where the route's animation is now, as [routeTo] last set it.
+  double get p => _route.current;
+
   /// A trip starts, for [cover] and its [workout]: the flyers take the place of the cover and the
   /// plate, and of Moko on both screens. Nothing flies with reduced motion, nor when a trip is
   /// already on.

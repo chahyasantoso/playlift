@@ -9,6 +9,7 @@ import '../look/look.dart';
 import '../features/moko/motion/moko_motion.dart';
 import '../motion/trip_motion.dart';
 import '../motion/trip_stage.dart';
+import '../perf/flight_log.dart';
 import '../features/moko/ui/moko_view.dart';
 import 'parts/plate.dart';
 
@@ -144,6 +145,7 @@ class _PlateFace {
     final wanted = (look, workout, exercise, size, ratio);
     final kept = _image;
     if (kept != null && _taken == wanted) return kept;
+    FlightLog.mark('plate picture');
     kept?.dispose();
     final scale = _sharp * ratio;
     final recorder = ui.PictureRecorder();

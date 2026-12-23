@@ -16,6 +16,7 @@ import 'src/motion/motion_stage.dart';
 import 'src/motion/player_stage.dart';
 import 'src/motion/trip_stage.dart';
 import 'src/motion/trip_motion.dart';
+import 'src/perf/flight_log.dart';
 import 'src/state/feel.dart';
 import 'src/state/editor_controller.dart';
 import 'src/state/library_controller.dart';
@@ -225,6 +226,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
           theme: look.theme,
           builder: (context, navigator) {
             final trip = _tripFor(context);
+            FlightLog.follow(trip);
             return MultiProvider(
               providers: [
                 Provider<TripStage>.value(value: trip),
