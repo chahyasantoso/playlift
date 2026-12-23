@@ -59,7 +59,11 @@ void main() {
   late WorkoutStore store;
   late MemorySaver session;
 
+  // How long the phone has slept: the time of day goes on, and no other clock does.
+  late int slept;
+
   setUp(() {
+    slept = 0;
     phone = RecordedPhone();
     felt = RecordedFeel();
     history = HistoryStore(bests: const {'plank': Best(1, 40000)});
@@ -107,6 +111,7 @@ void main() {
         feel: Feel(out: felt, guided: true),
         phone: phone,
         session: session,
+        now: () => tester.binding.clock.now().millisecondsSinceEpoch + slept,
       ),
     );
     await frames(tester, 1600);
@@ -251,6 +256,101 @@ void main() {
     expect(p.session.progressOf('plank').logged, [45]);
     expect(p.restLeftMs, inInclusiveRange(10500, 12500));
     expect(felt.heard, isEmpty, reason: 'the notification buzzed');
+  });
+
+  group('The phone slept while it was locked', () {
+    Future<void> sleep(WidgetTester tester, int ms) async {
+      go(tester, away);
+      await tester.pump(const Duration(seconds: 1));
+      slept += ms - 1000;
+      felt.heard.clear();
+      go(tester, back);
+      await frames(tester, 200);
+    }
+
+    double held(WidgetTester tester) =>
+        player(tester).stage!.node('hold time').pose['ms']!;
+
+    testWidgets('through part of a hold: it goes on from where it is', (
+      tester,
+    ) async {
+      await open(tester);
+      final p = player(tester);
+      await tap(tester, 'play', after: 10000);
+      expect(held(tester), closeTo(5000, 200));
+      await sleep(tester, 20000);
+      expect(held(tester), closeTo(p.setMs!, 100));
+      expect(held(tester), closeTo(25200, 300));
+      await frames(tester, 21000);
+      expect(p.session.phase, Phase.resting);
+      expect(p.session.progressOf('plank').logged, [45]);
+    });
+
+    testWidgets('through the time to get in place: the hold runs', (
+      tester,
+    ) async {
+      await open(tester);
+      final p = player(tester);
+      await tap(tester, 'play', after: 1000);
+      await sleep(tester, 10000);
+      expect(p.gettingReady, isFalse);
+      expect(held(tester), closeTo(6200, 300));
+    });
+
+    testWidgets('past the end of a hold: it is logged, and its rest has run', (
+      tester,
+    ) async {
+      await open(tester);
+      final p = player(tester);
+      await tap(tester, 'play', after: 10000);
+      await sleep(tester, 50000);
+      expect(p.session.phase, Phase.resting);
+      expect(p.session.progressOf('plank').logged, [45]);
+      expect(p.restLeftMs, closeTo(9800, 300));
+      expect(p.stage!.restLeft! * 20000, closeTo(p.restLeftMs!, 100));
+      expect(felt.heard, isEmpty, reason: 'the notification buzzed');
+    });
+
+    testWidgets('through part of a rest, then past its end', (tester) async {
+      await open(tester);
+      final p = player(tester);
+      await tap(tester, 'play', after: 10000);
+      await tap(tester, 'done', after: 1000);
+      expect(p.session.phase, Phase.resting);
+      await sleep(tester, 9000);
+      expect(p.stage!.restLeft! * 20000, closeTo(p.restLeftMs!, 100));
+      expect(p.restLeftMs, closeTo(9800, 400));
+      await sleep(tester, 30000);
+      expect(p.session.phase, Phase.ready);
+      expect(felt.heard, isEmpty);
+    });
+
+    testWidgets('through a set counted in reps: its clock has run on', (
+      tester,
+    ) async {
+      await open(tester);
+      final p = player(tester)..send(const Picked('crunch'));
+      await frames(tester, 800);
+      await tap(tester, 'play', after: 5000);
+      await sleep(tester, 40000);
+      expect(p.setMs, closeTo(45200, 300));
+      expect(p.stage!.node('set time').pose['ms'], closeTo(p.setMs!, 100));
+    });
+
+    testWidgets('in the Library, past the end of a hold and its rest', (
+      tester,
+    ) async {
+      await open(tester);
+      final p = player(tester);
+      await tap(tester, 'play', after: 6000);
+      await tap(tester, 'back', after: 1500);
+      await sleep(tester, 50000);
+      expect(p.session.phase, Phase.resting);
+      expect(p.session.progressOf('plank').logged, [45]);
+      await sleep(tester, 30000);
+      expect(p.session.phase, Phase.ready);
+      expect(felt.heard, isEmpty);
+    });
   });
 
   testWidgets('found after the rest too, the next hold waits on Play', (

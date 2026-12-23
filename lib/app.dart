@@ -184,6 +184,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
   /// notifications stand in for the workout in progress.
   late final AppLifecycleListener _sight = AppLifecycleListener(
     onHide: () => _playing.current?.away(),
+    onShow: () => _playing.current?.seen(),
     onResume: () => widget.phone?.back(),
   );
 

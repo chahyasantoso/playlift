@@ -251,6 +251,13 @@ class PlayerController extends ChangeNotifier {
   /// is kept, and one in progress is left to the phone's notifications.
   void away() {
     keep();
+    _left = (
+      at: now(),
+      stage: switch (_stage) {
+        final stage? => stage.clock.now(),
+        null => 0,
+      },
+    );
     final playing = _session.playing;
     if (finished || discarded || !begun || playing == null) return;
     final exercise = _session.exercise(playing);
@@ -304,20 +311,43 @@ class PlayerController extends ChangeNotifier {
     );
   }
 
-  /// The app is back in sight: its notifications go.
-  void back() => phone?.back();
+  /// When the app was last left, by the time of day and by the stage's clock.
+  ({int at, double stage})? _left;
+
+  /// The app is coming back in sight. The stage's clock, and any timer, stand still while the phone
+  /// sleeps, so the set, hold or rest is put where the time of day says it is, and one that ended
+  /// meanwhile is over.
+  void seen() {
+    final left = _left;
+    _left = null;
+    if (left == null || _stopped) return;
+    final stage = _stage;
+    if (stage == null) return _watchClock();
+    final slept = (now() - left.at) - (stage.clock.now() - left.stage);
+    if (slept < 100) return;
+    if (_session.phase == Phase.resting) {
+      final rest = restLeftMs ?? 0;
+      if (rest == 0) return _restRanOut();
+      stage.restFrom(_restMs.toDouble(), (_restMs - rest).toDouble());
+    } else if (_session.phase == Phase.working) {
+      if (holdLeftMs == 0) return _holdRanOut();
+      stage.catchUp(_session, (setMs ?? 0).toDouble());
+    }
+    notifyListeners();
+  }
 
   /// The stage's ring ran out (or was dragged to its end) on screen. Found well after the rest's
   /// end, the phone was away meanwhile (locked, or the app hidden), so the next set waits on Play,
   /// and nothing buzzes again. It waits on Play too with autoplay switched off.
   void _restRanOut() {
-    final left = restLeftMs;
-    final late = left == null
-        ? false
-        : left == 0 && now() - (_restStartedAt! + _restMs) > lateMs;
+    final late = _restLate;
     final autoplay = feel?.autoplay ?? true;
     _send(RestOver(now(), autoplay: autoplay && !late), silent: late);
   }
+
+  /// Whether the rest was over a while ago already.
+  bool get _restLate =>
+      restLeftMs == 0 && now() - (_restStartedAt! + _restMs) > lateMs;
 
   /// How long after a rest's end, or a hold's, it counts as found late, in ms.
   static const lateMs = 1500;
@@ -340,7 +370,7 @@ class PlayerController extends ChangeNotifier {
 
   /// While no stage is attached, a timer ends the rest, or the hold, on time; after a rest it waits
   /// on Play. The hold that ends the workout only buzzes, and is logged as Now playing opens, for
-  /// Done to play there.
+  /// Done to play there. Found late, as the phone slept, nothing buzzes again.
   void _watchClock() {
     _timer?.cancel();
     _timer = null;
@@ -352,7 +382,7 @@ class PlayerController extends ChangeNotifier {
       _timer = Timer(Duration(milliseconds: math.max(0, left)), () {
         _timer = null;
         if (!last) return _holdRanOut();
-        feel?.cue(Cue.timeUp);
+        if (now() - ends <= lateMs) feel?.cue(Cue.timeUp);
         notifyListeners();
       });
       return;
@@ -361,7 +391,7 @@ class PlayerController extends ChangeNotifier {
     if (left == null) return;
     _timer = Timer(Duration(milliseconds: left), () {
       _timer = null;
-      send(RestOver(now(), autoplay: false));
+      _send(RestOver(now(), autoplay: false), silent: _restLate);
     });
   }
 

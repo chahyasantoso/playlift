@@ -408,6 +408,17 @@ final class PlayerStage with PastDetails implements MotionStage {
       ..play();
   }
 
+  /// The set [session] plays has run [ms] ms, more than shows here, as this clock stood still while
+  /// the phone slept: its clock, or its hold, goes on from there.
+  void catchUp(Session session, double ms) {
+    if (session.current?.timed ?? false) {
+      final held = (_hold?.time ?? 0) >= getReadyMs;
+      _startHold(session.goalFor(session.playing!) * 1000, ms);
+      if (!held && ms >= 0) _work();
+    }
+    _setClock(ms);
+  }
+
   /// A set plays: the plate turns, and Moko lifts.
   void _work() {
     _plate['work']!();

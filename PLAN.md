@@ -757,6 +757,13 @@ canvas, https://claude.ai/artifact/A79zovcKbEohq7Ynp9KDSn) and OK'd it on Dec 23
   one when the rest after it is over. Back in the app, the hold ended when it ended: its rest has run
   since. In the Library the mini player counts it down; the workout's very last hold waits there for
   Now playing to open, as its last Done does, so Done plays there.
+- **While the phone sleeps** the clocks that move the screen stand still, though the time of day goes
+  on. So as the app comes back in sight the set, hold or rest on screen is put where it really is, and
+  one that ended meanwhile is over, with no second buzz.
+- **Xiaomi phones** freeze an app about 5 seconds after it leaves the screen and hold back its alarms,
+  so nothing buzzes while locked, for a hold or a rest, until Playlift's Battery saver setting is "No
+  restrictions" (found and confirmed on the user's phone, Dec 23). A foreground service might do without
+  the setting; it isn't built, as the user hasn't asked for it.
 - **Numbers:** the best is the longest hold. Time held adds up on its own and is never counted as
   reps: under the title, on Done, in the queue, on the shelf and in the details, each showing only
   the kinds there are. A logged hold is put right 5 seconds at a time.
