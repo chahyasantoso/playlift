@@ -314,6 +314,9 @@ class PlayerController extends ChangeNotifier {
   /// When the app was last left, by the time of day and by the stage's clock.
   ({int at, double stage})? _left;
 
+  /// Whether the app is out of sight, where the phone's notifications do the buzzing.
+  bool get _away => _left != null;
+
   /// The app is coming back in sight. The stage's clock, and any timer, stand still while the phone
   /// sleeps, so the set, hold or rest is put where the time of day says it is, and one that ended
   /// meanwhile is over.
@@ -365,7 +368,11 @@ class PlayerController extends ChangeNotifier {
   void _holdRanOut() {
     final ends = _session.holdEnds;
     if (ends == null) return;
-    _send(SetLogged(ends), silent: now() - ends > lateMs, timeUp: true);
+    _send(
+      SetLogged(ends),
+      silent: _away || now() - ends > lateMs,
+      timeUp: true,
+    );
   }
 
   /// While no stage is attached, a timer ends the rest, or the hold, on time; after a rest it waits
@@ -382,7 +389,7 @@ class PlayerController extends ChangeNotifier {
       _timer = Timer(Duration(milliseconds: math.max(0, left)), () {
         _timer = null;
         if (!last) return _holdRanOut();
-        if (now() - ends <= lateMs) feel?.cue(Cue.timeUp);
+        if (!_away && now() - ends <= lateMs) feel?.cue(Cue.timeUp);
         notifyListeners();
       });
       return;
@@ -391,7 +398,7 @@ class PlayerController extends ChangeNotifier {
     if (left == null) return;
     _timer = Timer(Duration(milliseconds: left), () {
       _timer = null;
-      _send(RestOver(now(), autoplay: false), silent: _restLate);
+      _send(RestOver(now(), autoplay: false), silent: _away || _restLate);
     });
   }
 
