@@ -11,6 +11,7 @@ import '../../motion/library_stage.dart';
 import '../../motion/shelf_motion.dart';
 import '../../motion/trip_motion.dart';
 import '../../motion/trip_stage.dart';
+import '../../perf/flight_log.dart';
 import '../../state/library_controller.dart';
 import 'cover_face.dart';
 
@@ -68,6 +69,11 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
     super.initState();
     // The trip to Now playing takes its cover off this drum.
     _trip.covers = this;
+    if (flightLog) {
+      for (final (i, image) in _images.indexed) {
+        image.addListener(() => FlightLog.mark('cover $i pictured'));
+      }
+    }
   }
 
   @override
@@ -207,6 +213,7 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
   Widget build(BuildContext context) {
     // A workout made or changed in the editor shows on its cover.
     final workouts = context.watch<LibraryController>().workouts;
+    FlightLog.mark('built the covers');
     final faces = _facesOf(workouts);
     return LayoutBuilder(
       builder: (context, box) {
@@ -318,6 +325,7 @@ class _BentPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    FlightLog.mark('drew the covers');
     final gone = away();
     for (final cover in shown()) {
       if (cover.cover == gone) continue;

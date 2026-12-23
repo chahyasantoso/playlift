@@ -4,15 +4,18 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 import '../domain/workout.dart';
 import '../motion/trip_motion.dart';
 import '../motion/trip_stage.dart';
+import 'page_veil.dart';
+import 'steady_route.dart';
 
 /// Now playing's route, for [workout], whose cover on the Library's drum is [cover]. It draws no
 /// transition of its own: its animation is the value the [TripStage] moves everything by, the
-/// Library sinking back, the cover flying onto the plate, Moko hopping across and the page rising.
+/// Library fading, the cover flying onto the plate, Moko hopping across and the page rising.
 ///
 /// A finger drags it back by hand ([HandSwipe]): a swipe from the screen's left edge, or on a
 /// phone that keeps that edge for its own back gesture, as Android's gesture navigation does, that
 /// gesture ([BackGesture]). The trip plays back as far as the finger goes.
-class PlayRoute extends GerakPageRoute<void> with HandSwipe<void> {
+class PlayRoute extends GerakPageRoute<void>
+    with HandSwipe<void>, SteadyRoute<void> {
   /// The workout as the Library's cover shows it, which the trip flies.
   Workout workout;
   final int cover;
@@ -30,6 +33,10 @@ class PlayRoute extends GerakPageRoute<void> with HandSwipe<void> {
          settings: RouteSettings(name: '/play/${workout.id}'),
          opaque: true,
        );
+
+  // Reduced motion only cross-fades, as short as the phone asks for.
+  @override
+  bool get steady => !trip.reduced;
 
   @override
   Duration get transitionDuration =>
@@ -76,5 +83,5 @@ class PlayRoute extends GerakPageRoute<void> with HandSwipe<void> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) => Moved(node: trip.node('player page'), child: child);
+  ) => PageVeil(node: trip.node('player page'), child: child);
 }

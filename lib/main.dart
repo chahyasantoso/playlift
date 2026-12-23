@@ -6,13 +6,16 @@ import 'src/features/moko/moko_feature.dart';
 import 'src/features/moko/state/moko_growth.dart';
 import 'src/features/moko/ui/moko_3d.dart';
 import 'src/features/moko/ui/moko_art.dart';
+import 'src/perf/flight_log.dart';
 import 'src/state/feel.dart';
 import 'src/state/history_store.dart';
 import 'src/state/phone.dart';
 import 'src/state/workout_store.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  flightLog
+      ? FlightBinding.ensureInitialized()
+      : WidgetsFlutterBinding.ensureInitialized();
   // Playlift is made for a portrait phone.
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
