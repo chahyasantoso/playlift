@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gerak_flutter/gerak_flutter.dart';
+import 'package:gerak_flutter/testing.dart';
 import 'package:playlift/app.dart';
 import 'package:playlift/src/motion/library_stage.dart';
 import 'package:playlift/src/motion/moves.dart';
@@ -15,6 +16,8 @@ import 'package:playlift/src/state/library_controller.dart';
 import 'package:playlift/src/ui/parts/cover_flow.dart';
 import 'package:provider/provider.dart';
 
+import 'support/history_tests.dart';
+import 'support/library_tests.dart';
 import 'support/player_tests.dart';
 
 void main() {
@@ -52,6 +55,52 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(library.reduced, isFalse);
     expect(turn(), isNot(0));
+  });
+
+  // The second switch falls between two ticks of the set's clock: a digit already rolling when
+  // the setting is switched on still rolls to its end (docs/gerak-feedback.md).
+  testWidgets('a walk with animations removed and back on the way is clean', (
+    tester,
+  ) async {
+    await loadAppFonts(tester);
+    final phone = phones[1];
+    final report = await checkScene(
+      tester,
+      () => PlayliftApp(history: seededHistory()),
+      SceneScript.parse('''{"steps": [
+        {"wait": 1500},
+        {"calm": true},
+        {"drag": {"key": "cover flow"}, "by": [-190, 0], "ms": 420},
+        {"wait": 1200},
+        {"tap": {"key": "cover flow"}},
+        {"wait": 1200},
+        {"calm": false},
+        {"wait": 400},
+        {"tap": {"key": "play"}},
+        {"wait": 1700},
+        {"calm": true},
+        {"wait": 400},
+        {"tap": {"key": "back"}},
+        {"wait": 1200},
+        {"calm": false},
+        {"wait": 400},
+        {"tap": {"key": "mini status"}},
+        {"wait": 1600},
+        {"tap": {"key": "back"}},
+        {"wait": 1600}
+      ]}'''),
+      size: phone.size,
+      padding: EdgeInsets.only(top: phone.top, bottom: phone.bottom),
+      idle: runsOn,
+      allowOverlap: {
+        ...libraryOverlap,
+        ...playOverlap,
+        ...tripOverlap,
+        ...recentOverlap,
+      },
+    );
+    expect(report.errors, isEmpty, reason: '$report');
+    expect(report.clean, isTrue, reason: '$report');
   });
 
   // gerak keeps a key that a pose leaves out at its last number, so a calm pose that leaves one out

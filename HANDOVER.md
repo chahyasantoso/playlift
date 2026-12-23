@@ -7,7 +7,7 @@ Read this first, then PLAN.md. Update this file at the end of every milestone.
 Summary: milestones 1 to 8 are done and on main, and Moko is dormant (off by default). Since then:
 a workout keeps playing after you leave Now playing (a mini player, saved sessions, a buzz on a
 locked phone), you can add exercises of your own and exercises counted in time, the Library holds
-any number of workouts, and the motion runs on the newest gerak (`983c14e`) with eight open findings (A to H) in
+any number of workouts, and the motion runs on the newest gerak (`1571b24`) with one small open finding (36) in
 `docs/gerak-feedback.md`. The queue, past-session and Add panels are real bottom sheets. CI runs
 analyze and test on every PR. The dated entries below are the log.
 
@@ -213,11 +213,12 @@ dependency_overrides:
   widget first, with gerak moving what is inside and behind it.
 
 - What Playlift needs from gerak-flutter (bugs, gaps, workarounds kept here) is tracked in
-  `docs/gerak-feedback.md`. Eight findings (A to H, Dec 23) are open in gerak and were sent to the gerak-flutter project; the rest is Done. Add to it whenever gerak gets in the way, and drop the
+  `docs/gerak-feedback.md`. One small finding (36, Dec 23) is open; the rest is Done. Add to it whenever gerak gets in the way, and drop the
   workaround when a fix lands.
 
-- gerak-flutter is a git dependency pinned to `983c14e` (Dec 23), gerak-flutter main after
-  PR 35 merged. flutter_scene is 0.25.1, whose world is right-handed. Pub needs the
+- gerak-flutter is a git dependency pinned to `1571b24` (Dec 23), gerak-flutter main after
+  PR 39 merged. `dart run gerak_flutter:skills` puts gerak's own skills (gerak, gerak-check,
+  gerak-smooth) in `.claude/skills`: run it again after each move of the pin. flutter_scene is 0.25.1, whose world is right-handed. Pub needs the
   same commit on all three entries (gerak, gerak_flutter, gerak_scene), so change them together.
   The examples there were trimmed on Dec 21 to `shop`, `jar` and `blocks`.
 - The look is modular (PLAN.md, "Looks"): screens read `Look.of(context)`, motion never does.
@@ -227,7 +228,7 @@ dependency_overrides:
   inside a heredoc. Write the command into a script file with the file tools and run that.
 - Measuring smoothness on the phone: build with `--dart-define=FLIGHTS=true` (no PERF) and read
   `adb logcat -s flutter`: `FRAMES` lines (`FLIGHT` before #23) list the slow frames of each page
-  flight with what each part took. They cover flights, not swipes: use `PERF=true` for those.
+  flight with what each part took, and a line for the middle of each flight, the one to judge by. They cover flights, not swipes: use `PERF=true` for those.
   Keep a flight's page from being resized or scaled, since a phone draws each letter again for every
   size it is seen at; fade a page with `PageVeil`, keep unchanged covers' widgets cached with a
   fixed text style.

@@ -310,8 +310,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/gerak"
-      ref: "983c14e82ae3af5fffe8a221ce1e973489054f71"
-      resolved-ref: "983c14e82ae3af5fffe8a221ce1e973489054f71"
+      ref: "1571b240a00585231b6e194d02d3042cc2c6f2f4"
+      resolved-ref: "1571b240a00585231b6e194d02d3042cc2c6f2f4"
       url: "https://github.com/chahyasantoso/gerak-flutter.git"
     source: git
     version: "1.0.0"
@@ -319,8 +319,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/gerak_flutter"
-      ref: "983c14e82ae3af5fffe8a221ce1e973489054f71"
-      resolved-ref: "983c14e82ae3af5fffe8a221ce1e973489054f71"
+      ref: "1571b240a00585231b6e194d02d3042cc2c6f2f4"
+      resolved-ref: "1571b240a00585231b6e194d02d3042cc2c6f2f4"
       url: "https://github.com/chahyasantoso/gerak-flutter.git"
     source: git
     version: "0.1.0"
@@ -328,8 +328,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/gerak_scene"
-      ref: "983c14e82ae3af5fffe8a221ce1e973489054f71"
-      resolved-ref: "983c14e82ae3af5fffe8a221ce1e973489054f71"
+      ref: "1571b240a00585231b6e194d02d3042cc2c6f2f4"
+      resolved-ref: "1571b240a00585231b6e194d02d3042cc2c6f2f4"
       url: "https://github.com/chahyasantoso/gerak-flutter.git"
     source: git
     version: "0.1.0"

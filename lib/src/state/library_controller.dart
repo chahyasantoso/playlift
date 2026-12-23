@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:gerak_flutter/gerak_flutter.dart' show rubberBand;
+import 'package:gerak_flutter/gerak_flutter.dart' show rubberBand, unband;
 
 import '../domain/shelf.dart';
 import '../domain/workout.dart';
@@ -122,11 +122,8 @@ class LibraryController extends ChangeNotifier {
       rubberBand(pulled, min: 0, max: _last, give: drumGive);
 
   /// How far it takes to pull the drum to stand at [turn]: [_banded] the other way round.
-  double _unbanded(double turn) {
-    final end = turn.clamp(0.0, _last);
-    final over = math.min((turn - end).abs() / drumGive, 0.95);
-    return end + (turn - end).sign * drumGive / 0.55 * (1 / (1 - over) - 1);
-  }
+  double _unbanded(double turn) =>
+      unband(turn, min: 0, max: _last, give: drumGive);
 
   /// A drag let go at [velocity] px a second: a flick lets the drum coast to rest on the cover it
   /// would reach; a held cover is put down.
