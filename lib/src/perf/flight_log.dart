@@ -75,7 +75,7 @@ abstract final class FlightLog {
   static String _what = '';
   static int _count = 0;
   static int _now = 0;
-  static double _landed = -1e9;
+  static double _landed = 0;
   static double _lastVsync = 0;
   static Finalizer<Object>? _swept;
 
@@ -122,7 +122,7 @@ abstract final class FlightLog {
     mark('set off');
     _what =
         '$_count ${trip.p < 0.5 ? 'open' : 'back from'} ${on.kind.name} "${on.workout.title}", '
-        '${((_ms - _landed) / 1000).toStringAsFixed(1)} s after the last';
+        '${_count == 1 ? 'the first' : '${((_ms - _landed) / 1000).toStringAsFixed(1)} s after the last'}';
     _names[_count] = _what;
   }
 

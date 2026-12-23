@@ -33,27 +33,7 @@ class _TripLayerState extends State<TripLayer> {
   TripStage get trip => widget.trip;
 
   @override
-  void initState() {
-    super.initState();
-    trip.trip.addListener(_tripChanged);
-  }
-
-  // The plate's picture is only for the trip that is on.
-  void _tripChanged() {
-    if (trip.trip.value == null) _face.dispose();
-  }
-
-  @override
-  void didUpdateWidget(TripLayer old) {
-    super.didUpdateWidget(old);
-    if (old.trip == trip) return;
-    old.trip.trip.removeListener(_tripChanged);
-    trip.trip.addListener(_tripChanged);
-  }
-
-  @override
   void dispose() {
-    trip.trip.removeListener(_tripChanged);
     _face.dispose();
     super.dispose();
   }
@@ -126,7 +106,8 @@ class _TripLayerState extends State<TripLayer> {
 
 /// The plate's face over a cover in flight, as one picture taken when the trip starts: on the way
 /// it only fades in, so its words, grooves and shine are not drawn again on every frame, each time
-/// at another size.
+/// at another size. It is kept after the trip: the way back mostly shows the same face, and taking
+/// it again would hold up the frame the cover sets off in.
 class _PlateFace {
   /// Pixels to each of the screen's own, at the flyer's [flyerBase]: enough for the largest plate.
   static const _sharp = 3.6;
