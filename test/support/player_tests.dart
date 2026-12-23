@@ -219,16 +219,20 @@ const runsOn = {'plate spin', 'set time', 'hold time', 'rest ring'};
 
 /// The few letters that may change size as they move, on purpose: a held track lifting, the big
 /// button giving under the finger, and a past session's card coming in. Never a page of text.
-const smallTexts = {'row', 'done button', 'recent card 4'};
+const smallTexts = {'row slide', 'done button', 'recent card 4'};
 
-/// Checks a walk with reduced motion: clean, but for a sheet's rows, which take their new places in
+/// Checks a walk with reduced motion: clean, but for a list's rows, which take their new places in
 /// one step when the list changes, as nothing glides.
 void expectCalm(SceneReport report) {
   expect(report.errors, isEmpty, reason: '$report');
   expect(report.findings, isEmpty, reason: '$report');
   expect(
     report.jumps,
-    everyElement(anyOf(startsWith('add row'), startsWith('queue row'))),
+    everyElement(
+      anyOf([
+        for (final row in ['add row', 'queue row', 'row slot']) startsWith(row),
+      ]),
+    ),
     reason: '$report',
   );
 }

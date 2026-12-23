@@ -546,7 +546,7 @@ void main() {
         allowResizedText: smallTexts,
         allowCostlyOpacity: editorFades,
         idle: runsOn,
-        allowOverlap: const {
+        allowOverlap: {
           ...libraryOverlap,
           ...tripOverlap,
           ...editorOverlap,

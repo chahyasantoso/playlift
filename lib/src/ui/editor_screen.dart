@@ -8,6 +8,7 @@ import '../domain/workout.dart';
 import '../look/look.dart';
 import '../motion/editor_motion.dart';
 import '../motion/editor_stage.dart';
+import '../motion/moves.dart';
 import '../motion/trip_stage.dart';
 import '../state/editor_controller.dart';
 import 'add_sheet.dart';
@@ -35,7 +36,6 @@ class _EditorScreenState extends State<EditorScreen>
   late final EditorController _editor = context.read<EditorController>();
   final ScrollController _scroll = ScrollController();
   var _added = 0;
-  var _dragged = 0.0;
 
   /// Add's sheet's way up (0 shut, 1 open), finger included, while it is open or closing; and
   /// the sheets opened before, kept until they are done with.
@@ -74,7 +74,6 @@ class _EditorScreenState extends State<EditorScreen>
   /// tracks shows above it, to watch each pick drop in. The name field lets go first, so the
   /// keyboard goes down and doesn't come back when the sheet closes.
   void _openAdd() {
-    _editor.putDown();
     FocusManager.instance.primaryFocus?.unfocus();
     final media = MediaQuery.of(context);
     final inset = media.padding.bottom;
@@ -103,28 +102,47 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   /// Each track's row as last built, and what it was built from.
-  final Map<String, ({Exercise exercise, int number, String? held, _Row row})>
+  final Map<String, ({Exercise exercise, int number, bool lifted, _Row row})>
   _built = {};
 
   /// Track [exercise]'s row at [number]: the very same widget as before while nothing it shows
-  /// has changed, so a row dragged past others rebuilds only the rows whose numbers change, not
-  /// every row on the list.
-  _Row _rowFor(EditorController editor, Exercise exercise, int number) {
+  /// has changed. The list builds its rows again on every move of a held one, and this way only
+  /// the rows whose numbers change are built with it.
+  _Row _rowFor(Exercise exercise, int number, {required bool lifted}) {
     final had = _built[exercise.id];
+    final name = _editor.rowName(exercise.id);
     if (had != null &&
         identical(had.exercise, exercise) &&
         had.number == number &&
-        had.held == editor.held) {
+        had.lifted == lifted &&
+        had.row.name == name) {
       return had.row;
     }
-    final row = _Row(editor, exercise, number);
+    final row = _Row(_editor, name, exercise, number, lifted: lifted);
     _built[exercise.id] = (
       exercise: exercise,
       number: number,
-      held: editor.held,
+      lifted: lifted,
       row: row,
     );
     return row;
+  }
+
+  /// The place row [index] has as the list shows it now: a held row counts where it would be put
+  /// down, and the rows it has passed one place along.
+  static int _shownAt(int index, ReorderState moving) {
+    final (from, to) = switch (moving) {
+      DraggingReorder(:final fromIndex, :final targetIndex) => (
+        fromIndex,
+        targetIndex,
+      ),
+      // Once put down, the list has it in its new place already.
+      IdleReorder() || LiftedReorder() || DroppingReorder() => (index, index),
+    };
+    if (index == from) return to;
+    if (from < index && index <= to) return index - 1;
+    if (to <= index && index < from) return index + 1;
+    return index;
   }
 
   @override
@@ -178,9 +196,7 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   void _save() {
-    _editor
-      ..putDown()
-      ..save();
+    _editor.save();
     Navigator.of(context).pop();
   }
 
@@ -274,64 +290,70 @@ class _EditorScreenState extends State<EditorScreen>
     );
   }
 
-  /// The tracks: each row at its place, the held one over the others, and rows swiped away on
-  /// their way out.
+  /// The tracks. Held, a row lifts and moves with the finger, the others gliding aside, and the
+  /// list scrolls as it nears the top or bottom edge; screen readers move a row up or down.
   Widget _list(BuildContext context) {
     final look = Look.of(context);
-    final editor = context.watch<EditorController>();
-    final rows = editor.draft.exercises;
-    final leaving = editor.leaving;
-    final held = editor.held;
-    return rows.isEmpty && leaving.isEmpty
-        ? Center(
+    final stage = context.read<EditorStage>();
+    final rows = context.select<EditorController, List<Exercise>>(
+      (editor) => editor.draft.exercises,
+    );
+    return Stack(
+      children: [
+        if (rows.isEmpty)
+          Center(
             child: Text(
               'No exercises yet. Tap Add to pick some.',
               style: look.body.copyWith(color: look.dim),
             ),
-          )
-        : GestureDetector(
-            // While a row is lifted, a drag anywhere on the list moves it.
-            onVerticalDragStart: held == null ? null : (_) => _dragged = 0,
-            onVerticalDragUpdate: held == null
-                ? null
-                : (d) => editor.dragHeld(_dragged += d.delta.dy),
-            onVerticalDragEnd: held == null ? null : (_) => editor.putDown(),
-            onTap: held == null ? null : editor.putDown,
-            // While Add's sheet is up, the list keeps room under its last row as tall
-            // as the sheet, following the sheet's way up: pulled down, a list
-            // scrolled to its end slides down with it, as the room shrinks.
-            child: ListenableBuilder(
-              listenable: _sheet ?? const AlwaysStoppedAnimation(0.0),
-              builder: (context, child) => SingleChildScrollView(
-                key: const ValueKey<String>('tracks'),
-                controller: _scroll,
-                physics: held == null
-                    ? const ClampingScrollPhysics()
-                    : const NeverScrollableScrollPhysics(),
-                padding: EdgeInsets.only(
-                  bottom: math.max(
-                    24.0,
-                    _sheetRoom * (_sheet?.value ?? 0) + 12,
-                  ),
-                ),
-                child: child,
-              ),
-              child: SizedBox(
-                height: rows.length * rowHeight,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    for (final row in leaving)
-                      _Row.leaving(row.name, row.exercise, row.number),
-                    for (final (i, exercise) in rows.indexed)
-                      if (exercise.id != held) _rowFor(editor, exercise, i + 1),
-                    for (final (i, exercise) in rows.indexed)
-                      if (exercise.id == held) _rowFor(editor, exercise, i + 1),
-                  ],
-                ),
-              ),
+          ),
+        // While Add's sheet is up, the list keeps room under its last row as tall as the sheet,
+        // following the sheet's way up: pulled down, a list scrolled to its end slides down with
+        // it, as the room shrinks.
+        ListenableBuilder(
+          listenable: _sheet ?? const AlwaysStoppedAnimation(0.0),
+          builder: (context, child) => SingleChildScrollView(
+            key: const ValueKey<String>('tracks'),
+            controller: _scroll,
+            physics: const ClampingScrollPhysics(),
+            padding: EdgeInsets.only(
+              bottom: math.max(24.0, _sheetRoom * (_sheet?.value ?? 0) + 12),
             ),
-          );
+            child: child,
+          ),
+          child: GerakReorder<Exercise>(
+            engine: stage.engine,
+            name: 'row',
+            items: rows,
+            itemKey: (exercise) => exercise.id,
+            itemLabel: (exercise) => exercise.name,
+            onReorder: _editor.move,
+            liftSpring: springs.spatial.fast,
+            dropSpring: springs.spatial.normal,
+            siblingSpring: springs.spatial.normal,
+            // The row draws its own shadow, to its own shape.
+            liftShadows: const [],
+            // A new row drops in, and a removed one slides out, on the row's own slide.
+            enterRest: (_) => const {'opacity': 1},
+            enter: (_, _) {},
+            exit: (row, _) => row.removeWith(rowGone, rowOutMs),
+            builder: (context, exercise, _, row) {
+              // A row on its way out is drawn as it last was.
+              final had = _built[exercise.id];
+              if (had != null && !rows.any((e) => e.id == exercise.id)) {
+                return had.row;
+              }
+              _editor.moving = row.state;
+              return _rowFor(
+                exercise,
+                _shownAt(row.index, row.state) + 1,
+                lifted: row.isLifted,
+              );
+            },
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -496,65 +518,42 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// One track row, moved by its own nodes: it glides to its place, lifts when held, and follows a
-/// swipe sideways.
+/// One track row, inside the list's own motion: it follows a swipe sideways, and drops in when it
+/// is new.
 class _Row extends StatelessWidget {
-  final EditorController? editor;
+  final EditorController editor;
   final String name;
   final Exercise exercise;
   final int number;
+  final bool lifted;
 
-  _Row(EditorController this.editor, this.exercise, this.number)
-    : name = editor.rowName(exercise.id),
-      super(key: ValueKey<String>('row ${editor.rowName(exercise.id)}'));
-
-  /// A row being swiped away keeps its key, so it stays the same row on its way out.
-  _Row.leaving(this.name, this.exercise, this.number)
-    : editor = null,
-      super(key: ValueKey<String>('row $name'));
+  const _Row(
+    this.editor,
+    this.name,
+    this.exercise,
+    this.number, {
+    required this.lifted,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final stage = context.read<EditorStage>();
-    final editor = this.editor;
     final id = exercise.id;
-    final row = TrackRow(
-      number: number,
-      exercise: exercise,
-      lifted: editor?.held == id,
-      onChange: editor == null
-          ? null
-          : (setting, step) => editor.change(id, setting, step),
-    );
-    return Positioned(
-      left: 16,
-      right: 16,
-      top: 0,
+    return SizedBox(
+      width: double.infinity,
       height: rowHeight,
-      child: Moved(
-        node: stage.node(name),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Moved(
-          node: stage.node('$name slide'),
-          // The same widgets live or leaving, so a row swiped away keeps its digits as they are.
-          child: IgnorePointer(
-            ignoring: editor == null,
-            child: SwipeAside(
-              onMove: editor == null ? null : (by) => editor.swipeBy(id, by),
-              onLetGo: editor == null
-                  ? null
-                  : (speed) => editor.swipeEnd(id, speed),
-              child: GestureDetector(
-                key: ValueKey<String>('track $id'),
-                onLongPressStart: editor == null
-                    ? null
-                    : (_) => editor.hold(id),
-                onLongPressMoveUpdate: editor == null
-                    ? null
-                    : (d) => editor.dragHeld(d.offsetFromOrigin.dy),
-                onLongPressEnd: editor == null ? null : (_) => editor.letGo(),
-                onTap: editor?.held == null ? null : editor!.putDown,
-                child: row,
-              ),
+          node: context.read<EditorStage>().node(name),
+          child: SwipeAside(
+            onMove: (by) => editor.swipeBy(id, by),
+            onLetGo: (speed) => editor.swipeEnd(id, speed),
+            child: TrackRow(
+              key: ValueKey<String>('track $id'),
+              number: number,
+              exercise: exercise,
+              lifted: lifted,
+              onChange: (setting, step) => editor.change(id, setting, step),
             ),
           ),
         ),

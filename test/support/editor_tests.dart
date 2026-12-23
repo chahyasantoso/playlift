@@ -50,10 +50,7 @@ final editorWalk = SceneScript.parse('''{"steps": [
   {"tap": {"key": "pullup reps +"}},
   {"wait": 700},
   {"frame": "more reps"},
-  {"drag": {"key": "track facepull"}, "by": [0, 0], "ms": 700},
-  {"wait": 500},
-  {"frame": "lifted"},
-  {"drag": {"key": "tracks"}, "by": [0, -220], "ms": 700},
+  {"hold": {"key": "track facepull"}, "ms": 900, "by": [0, -220], "moveMs": 700},
   {"wait": 900},
   {"frame": "moved to the top"},
   {"drag": {"key": "track seatedrow"}, "by": [-220, 0], "ms": 260},
@@ -223,9 +220,7 @@ final editorReel = SceneScript.parse('''{"steps": [
   {"wait": 350},
   {"tap": {"key": "facepull rest +"}},
   {"wait": 900},
-  {"drag": {"key": "track facepull"}, "by": [0, 0], "ms": 700},
-  {"wait": 500},
-  {"drag": {"key": "tracks"}, "by": [0, -220], "ms": 900},
+  {"hold": {"key": "track facepull"}, "ms": 900, "by": [0, -220], "moveMs": 900},
   {"wait": 1100},
   {"drag": {"key": "track seatedrow"}, "by": [-220, 0], "ms": 300},
   {"wait": 1200},
@@ -234,14 +229,17 @@ final editorReel = SceneScript.parse('''{"steps": [
 ]}''');
 
 /// What may rest over the editor's text: the Library and its Moko stay behind it.
-const editorOverlap = {
+final editorOverlap = {
   'editor page',
   'add row',
   'add row in',
   // The editor page is opaque over the Library, and the rows live in a list that clips them
   // under its header; the check sees through both.
   'editor cover',
-  'row',
+  for (final id in ['pullup', 'seatedrow', 'facepull', 'bench']) ...[
+    'row slot $id',
+    'row $id',
+  ],
   'row slide',
   'roll in',
   'name ideas',
