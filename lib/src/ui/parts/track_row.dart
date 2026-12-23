@@ -75,38 +75,72 @@ class TrackRow extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 2),
-          Row(
-            children: [
-              Expanded(
-                child: _Stepper(
-                  id: '$id sets',
-                  label: 'Sets',
-                  onChange: _on(Setting.sets),
-                  value: _Count(exercise.sets),
-                ),
-              ),
-              Expanded(
-                child: _Stepper(
-                  id: '$id reps',
-                  label: 'Reps',
-                  onChange: _on(Setting.reps),
-                  value: _Count(exercise.reps),
-                ),
-              ),
-              Expanded(
-                child: _Stepper(
-                  id: '$id rest',
-                  label: 'Rest',
-                  onChange: _on(Setting.rest),
-                  value: _Rest(exercise.restSeconds),
-                ),
-              ),
-            ],
+          TrackSettings(
+            id: id,
+            sets: exercise.sets,
+            reps: exercise.reps,
+            restSeconds: exercise.restSeconds,
+            onChange: onChange,
           ),
         ],
       ),
     );
   }
+}
+
+/// Sets, reps and rest side by side, each between a minus and a plus: a track's in the editor, and
+/// the ones an exercise of the user's own starts with. [id] begins the buttons' keys, as in
+/// `curl reps +`.
+class TrackSettings extends StatelessWidget {
+  final String id;
+  final int sets;
+  final int reps;
+  final int restSeconds;
+
+  /// How big the buttons are, and the values between them.
+  final double button;
+  final double fontSize;
+
+  /// How wide the rest is, with sets and reps 4 each: more, and a rest keeps its size between big
+  /// buttons.
+  final int restFlex;
+
+  /// Called with a setting and a step, +1 or -1; null when nothing can be changed.
+  final void Function(Setting setting, int step)? onChange;
+
+  const TrackSettings({
+    super.key,
+    required this.id,
+    required this.sets,
+    required this.reps,
+    required this.restSeconds,
+    required this.onChange,
+    this.button = 34,
+    this.fontSize = 18,
+    this.restFlex = 4,
+  });
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      for (final (key, label, setting, value) in [
+        ('sets', 'Sets', Setting.sets, _Count(sets)),
+        ('reps', 'Reps', Setting.reps, _Count(reps)),
+        ('rest', 'Rest', Setting.rest, _Rest(restSeconds)),
+      ])
+        Expanded(
+          flex: setting == Setting.rest ? restFlex : 4,
+          child: _Stepper(
+            id: '$id $key',
+            label: label,
+            onChange: _on(setting),
+            value: value,
+            size: button,
+            fontSize: fontSize,
+          ),
+        ),
+    ],
+  );
 
   void Function(int step)? _on(Setting setting) => switch (onChange) {
     final change? => (step) => change(setting, step),
@@ -120,19 +154,23 @@ class _Stepper extends StatelessWidget {
   final String label;
   final Widget value;
   final void Function(int step)? onChange;
+  final double size;
+  final double fontSize;
 
   const _Stepper({
     required this.id,
     required this.label,
     required this.value,
     required this.onChange,
+    required this.size,
+    required this.fontSize,
   });
 
   @override
   Widget build(BuildContext context) {
     final look = Look.of(context);
     Widget button(String sign, int step, IconData icon) => SizedBox.square(
-      dimension: 34,
+      dimension: size,
       child: IconButton(
         key: ValueKey<String>('$id $sign'),
         tooltip: '${step > 0 ? 'More' : 'Fewer'} ${label.toLowerCase()}',
@@ -158,7 +196,10 @@ class _Stepper extends StatelessWidget {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: DefaultTextStyle.merge(
-                  style: look.display.copyWith(color: look.ink, fontSize: 18),
+                  style: look.display.copyWith(
+                    color: look.ink,
+                    fontSize: fontSize,
+                  ),
                   child: value,
                 ),
               ),

@@ -8,6 +8,8 @@
     [{"call": "flip", "args": [2]}, {"call": "flip", "args": [3], "after": 150}],
     [{"call": "sheet", "args": [0.5]}, {"call": "sheet", "args": [0.9], "after": 120}, {"call": "sheet", "args": [1], "after": 80}],
     [{"call": "picked"}],
+    [{"call": "form", "args": [1]}],
+    [{"call": "form", "args": [0]}, {"call": "form", "args": [1], "after": 120}, {"call": "form", "args": [0], "after": 90}],
     [{"call": "sheet", "args": [0.85]}, {"call": "sheet", "args": [0.7], "after": 60}, {"call": "sheet", "args": [0.9], "after": 80}, {"call": "sheet", "args": [1], "after": 80}],
     [{"call": "sheet", "args": [0.6]}, {"call": "sheet", "args": [0], "after": 120}]
   ],

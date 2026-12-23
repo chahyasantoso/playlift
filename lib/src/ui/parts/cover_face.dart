@@ -210,7 +210,7 @@ class BlankFace extends StatelessWidget {
     return SizedBox.square(
       dimension: size,
       child: CustomPaint(
-        painter: _Sleeve(look.dim, look.surface, look.radius),
+        painter: SleevePainter(look.dim, look.surface, look.radius),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -246,13 +246,15 @@ class BlankFace extends StatelessWidget {
   }
 }
 
-/// An empty sleeve: the cover's box filled faintly, with a dashed edge.
-class _Sleeve extends CustomPainter {
+/// An empty sleeve: a box filled faintly, with a dashed edge, or a solid one once it is no longer
+/// empty ([dashed] false). The Library's blank album and Add's blank track are both this.
+class SleevePainter extends CustomPainter {
   final Color edge;
   final Color fill;
   final double radius;
+  final bool dashed;
 
-  const _Sleeve(this.edge, this.fill, this.radius);
+  const SleevePainter(this.edge, this.fill, this.radius, {this.dashed = true});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -265,6 +267,10 @@ class _Sleeve extends CustomPainter {
       ..color = edge
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
+    if (!dashed) {
+      canvas.drawRRect(box, dash);
+      return;
+    }
     for (final metric in (Path()..addRRect(box)).computeMetrics()) {
       for (var d = 0.0; d < metric.length; d += 14) {
         canvas.drawPath(metric.extractPath(d, d + 8), dash);
@@ -273,6 +279,9 @@ class _Sleeve extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Sleeve old) =>
-      old.edge != edge || old.fill != fill || old.radius != radius;
+  bool shouldRepaint(SleevePainter old) =>
+      old.edge != edge ||
+      old.fill != fill ||
+      old.radius != radius ||
+      old.dashed != dashed;
 }

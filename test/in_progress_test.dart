@@ -97,6 +97,22 @@ void main() {
     expect(find.byKey(const ValueKey<String>('done')), findsOneWidget);
   });
 
+  testWidgets('an exercise with a new name has it in the workout running', (
+    tester,
+  ) async {
+    final saver = MemorySaver();
+    await open(tester, session: saver);
+    await tap(tester, 'play', after: 3000);
+    await tap(tester, 'back', after: 1500);
+    playing(tester).live!.rename('curl', 'Slow curl');
+    await frames(tester, 500);
+
+    expect(find.textContaining(_text('Slow curl')), findsWidgets);
+    expect(playing(tester).live!.session.phase, Phase.working);
+    expect(saver.written, contains('Slow curl'));
+    expect(saver.written, isNot(contains('Bicep curl')));
+  });
+
   testWidgets('one only opened, not begun, leaves nothing in progress', (
     tester,
   ) async {

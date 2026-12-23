@@ -293,6 +293,16 @@ class PlayerController extends ChangeNotifier {
   /// Exercise [id]'s best set before this workout, or null when it has none.
   Best? bestOf(String id) => history?.bestOf(id);
 
+  /// The user's own exercise [id] is called [name] now; the workout goes on as it was.
+  void rename(String id, String name) {
+    if (!_session.workout.exercises.any((e) => e.id == id)) return;
+    _session = _session.renamed(id, name);
+    _beforeEnd = _beforeEnd?.renamed(id, name);
+    _beforeSwitch = _beforeSwitch?.renamed(id, name);
+    onChanged?.call(this);
+    notifyListeners();
+  }
+
   /// Hands [event] to the session's rules, and the stage (if any) plays what changed.
   void send(SessionEvent event) => _send(event);
 

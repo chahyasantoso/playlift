@@ -74,6 +74,12 @@ final class Exercise {
   int get hashCode => Object.hash(id, name, sets, reps, restSeconds);
 }
 
+/// Whether [a] and [b] name the same exercise: capitals and spare spaces don't matter.
+bool sameName(String a, String b) => _plain(a) == _plain(b);
+
+String _plain(String name) =>
+    name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
 /// A workout: an album whose tracks are its exercises, in the order it was written.
 final class Workout {
   final String id;
@@ -102,6 +108,19 @@ final class Workout {
       for (final e in exercises) e.id == id ? e.copyWith(sets: sets) : e,
     ],
   );
+
+  /// This workout with exercise [id] called [name]; itself when it has no such exercise.
+  Workout renamed(String id, String name) =>
+      !exercises.any((e) => e.id == id && e.name != name)
+      ? this
+      : Workout(
+          id: this.id,
+          title: title,
+          cover: cover,
+          exercises: [
+            for (final e in exercises) e.id == id ? e.copyWith(name: name) : e,
+          ],
+        );
 
   /// The track number of [id] on the album, from 1.
   int track(String id) => exercises.indexWhere((e) => e.id == id) + 1;
@@ -145,20 +164,31 @@ const coverColors = <int>[
   0xFF19C6B4,
 ];
 
-/// The exercises the editor offers to add, each with its usual sets, reps and rest: made up for
-/// the prototype, like the library.
+/// The exercises the editor offers to add, each with its usual sets, reps and rest: every one the
+/// starting [library] uses among them, so one taken off a workout can be added back.
 const catalog = <Exercise>[
   Exercise(id: 'bench', name: 'Bench press', sets: 3, reps: 8, restSeconds: 90),
   Exercise(id: 'incline', name: 'Incline press', sets: 3, reps: 10),
   Exercise(id: 'pushup', name: 'Push-up', sets: 3, reps: 15, restSeconds: 45),
+  Exercise(id: 'fly', name: 'Cable fly', sets: 3, reps: 12),
+  Exercise(id: 'dips', name: 'Dips', sets: 3, reps: 8),
   Exercise(id: 'pullup', name: 'Pull-up', sets: 3, reps: 8, restSeconds: 90),
+  Exercise(id: 'pulldown', name: 'Lat pulldown', sets: 3, reps: 10),
   Exercise(id: 'seatedrow', name: 'Seated row', sets: 3, reps: 10),
+  Exercise(id: 'row', name: 'Barbell row', sets: 3, reps: 8, restSeconds: 90),
   Exercise(
     id: 'facepull',
     name: 'Face pull',
     sets: 3,
     reps: 15,
     restSeconds: 45,
+  ),
+  Exercise(
+    id: 'deadlift',
+    name: 'Deadlift',
+    sets: 3,
+    reps: 5,
+    restSeconds: 150,
   ),
   Exercise(id: 'squat', name: 'Back squat', sets: 4, reps: 6, restSeconds: 120),
   Exercise(
@@ -168,13 +198,31 @@ const catalog = <Exercise>[
     reps: 10,
     restSeconds: 90,
   ),
+  Exercise(id: 'press', name: 'Leg press', sets: 3, reps: 10, restSeconds: 90),
   Exercise(id: 'lunge', name: 'Walking lunge', sets: 3, reps: 12),
   Exercise(id: 'legcurl', name: 'Leg curl', sets: 3, reps: 12, restSeconds: 45),
+  Exercise(id: 'calf', name: 'Calf raise', sets: 3, reps: 15, restSeconds: 45),
   Exercise(id: 'shoulder', name: 'Shoulder press', sets: 3, reps: 10),
+  Exercise(
+    id: 'ohp',
+    name: 'Overhead press',
+    sets: 3,
+    reps: 8,
+    restSeconds: 90,
+  ),
   Exercise(id: 'lateral', name: 'Lateral raise', sets: 3, reps: 15),
   Exercise(id: 'curl', name: 'Bicep curl', sets: 3, reps: 12),
+  Exercise(id: 'hammer', name: 'Hammer curl', sets: 3, reps: 12),
   Exercise(id: 'pushdown', name: 'Cable pushdown', sets: 3, reps: 12),
   Exercise(id: 'plank', name: 'Plank hold', sets: 3, reps: 1, restSeconds: 45),
+  Exercise(
+    id: 'crunch',
+    name: 'Cable crunch',
+    sets: 3,
+    reps: 15,
+    restSeconds: 45,
+  ),
+  Exercise(id: 'raise', name: 'Hanging leg raise', sets: 3, reps: 10),
 ];
 
 /// The made-up library the prototype starts with.

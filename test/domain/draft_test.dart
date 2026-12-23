@@ -6,6 +6,7 @@ void main() {
   final blank = Draft.blank(5);
   final curl = catalog.firstWhere((e) => e.id == 'curl');
   final bench = catalog.firstWhere((e) => e.id == 'bench');
+  final plank = catalog.firstWhere((e) => e.id == 'plank');
 
   test('a blank draft has no name, no exercises and cannot be saved', () {
     expect(blank.title, '');
@@ -46,7 +47,7 @@ void main() {
   });
 
   test('moving and removing tracks', () {
-    final draft = blank.add(bench).add(curl).add(catalog.last);
+    final draft = blank.add(bench).add(curl).add(plank);
     expect(draft.move('plank', 0).exercises.map((e) => e.id), [
       'plank',
       'bench',

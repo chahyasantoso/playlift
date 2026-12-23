@@ -232,6 +232,10 @@ final class Session {
   Session _upNext(String id) =>
       _copy(playing: () => id, phase: Phase.ready, startedAt: () => null);
 
+  /// This session with exercise [id] called [name], everything else as it is.
+  Session renamed(String id, String name) =>
+      _copy(workout: workout.renamed(id, name), restOf: restOf);
+
   Exercise exercise(String id) => workout.exercise(id);
 
   Progress progressOf(String id) => progress[id] ?? const Progress();
