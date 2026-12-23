@@ -419,7 +419,10 @@ class PlayerController extends ChangeNotifier {
       final last = event is SetLogged && growth == null && _stage != null;
       _finish(at, before: last ? before : null);
     }
-    if (_stage != null && effects.any((e) => e is Rested)) _askToNotify();
+    if (_stage != null &&
+        (_session.holdEnds != null || effects.any((e) => e is Rested))) {
+      _askToNotify();
+    }
     _changed();
   }
 
@@ -430,7 +433,7 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// At the first rest, the phone is asked once whether it may buzz when one ends.
+  /// At the first rest or hold, the phone is asked once whether it may buzz when one ends.
   void _askToNotify() {
     final feel = this.feel;
     final phone = this.phone;

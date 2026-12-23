@@ -95,7 +95,7 @@ final class RealPhone implements PhoneOut {
           await _plugin.initialize(
             settings: const InitializationSettings(
               android: AndroidInitializationSettings(_icon),
-              // Asked for at the first rest instead ([askToNotify]).
+              // Asked for at the first rest or hold instead ([askToNotify]).
               iOS: DarwinInitializationSettings(
                 requestAlertPermission: false,
                 requestBadgePermission: false,

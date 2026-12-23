@@ -626,7 +626,8 @@ each shown before the next.
     (`USE_EXACT_ALARM`, given without asking), as the phone sleeps through anything else. Google
     Play only allows that for alarm and timer apps, so it is to be looked at again before a store
     release.
-  - The phone's permission is asked for once, at the first rest.
+  - The phone's permission is asked for once, at the first rest (or the first hold, if that comes
+    sooner).
 - **A rest's end is felt in the app too:** a tick at 3, 2 and 1 seconds left on Now playing, and a
   double buzz when the rest ends without the next set playing by itself.
 - **Undo for 5 seconds** on the Done panel after the last set: the set plays on from its start.

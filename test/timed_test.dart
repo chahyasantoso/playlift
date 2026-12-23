@@ -218,6 +218,17 @@ void main() {
     expect(history.bestOf('plank'), const Best.held(15));
   });
 
+  testWidgets('the first hold asks for leave to buzz, once', (tester) async {
+    await open(tester);
+    expect(phone.asked, 0);
+    await tap(tester, 'play');
+    expect(phone.asked, 1, reason: 'the phone may be locked before any rest');
+    await tap(tester, 'start', after: 2000);
+    await tap(tester, 'done', after: 1500);
+    expect(player(tester).session.phase, Phase.resting);
+    expect(phone.asked, 1);
+  });
+
   testWidgets('the locked phone counts it down, and the rest has run since', (
     tester,
   ) async {
