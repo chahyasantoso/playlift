@@ -382,6 +382,26 @@ void main() {
     expect(p.session.progressOf('plank').logged, [45]);
   });
 
+  testWidgets(
+    'away, a phone that keeps it running leaves the buzz to the notice',
+    (tester) async {
+      await open(tester);
+      final p = player(tester);
+      await tap(tester, 'play', after: 6000);
+      await tap(tester, 'back', after: 1500);
+      felt.heard.clear();
+      go(tester, away);
+      await tester.pump(const Duration(seconds: 45));
+      expect(p.session.phase, Phase.resting);
+      expect(p.session.progressOf('plank').logged, [45]);
+      await tester.pump(const Duration(seconds: 30));
+      expect(p.session.phase, Phase.ready);
+      go(tester, back);
+    await frames(tester, 400);
+    expect(felt.heard, isEmpty);
+    },
+  );
+
   testWidgets('the hold that ends the workout waits for Now playing', (
     tester,
   ) async {
