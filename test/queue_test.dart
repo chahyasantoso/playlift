@@ -17,6 +17,9 @@ void main() {
         queueWalk,
         size: phone.size,
         padding: EdgeInsets.only(top: phone.top, bottom: phone.bottom),
+        checkCost: true,
+        allowCostlyOpacity: pageFades,
+        idle: runsOn,
         allowOverlap: playOverlap,
         sheet: sheetPath('queue_${look.name.toLowerCase()}'),
       );

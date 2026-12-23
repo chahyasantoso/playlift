@@ -672,6 +672,31 @@ each shown before the next.
 - **Proof:** domain tests for the fixed set, the extra set and the bests; widget tests for each item;
   the scene checks stay clean with the new parts in them.
 
+## The new gerak and its features (Dec 22)
+
+gerak-flutter built its motion roadmap (PRs 29 and 30). The user asked for Playlift to move to it
+and use what is new, and OK'd these steps on Dec 22. One PR and one phone check each.
+
+1. **The update.** All three gerak entries on `9e7e57c`; nothing on screen should change. The scene
+   checks also look at frame cost (`checkCost`), and a build with `--dart-define=PERF=true` shows
+   gerak's performance overlay. The phone check (Dec 23) found the covers stuttering, 25 ms at worst
+   on a slow swipe and over 30 ms on a fast one: every cover's picture was taken again each time the
+   title changed. A picture is now taken again only when its own cover changes, and gerak's clock
+   steps evenly while a finger is down (gerak PR 31).
+2. **Reduced motion and springs from gerak.** The engine's `MotionPolicy` in place of flags passed
+   by hand, following the phone's setting while the app runs; the soft fades stay. Everyday springs
+   use `GerakMotion`'s fast, normal and slow; the plate's bump, the big button's press and Done's
+   pop keep their own bounce, written as `SpringOptions.feel`.
+3. **The Library's covers** coast after a flick and settle on one, stretch at the ends like rubber,
+   and the phone ticks lightly as each cover comes to the front.
+4. **The editor's reorder** on `GerakReorder`: the list scrolls when a held row nears its edge, and
+   screen readers can move a row up or down. Holding a row, letting go and then dragging it goes.
+5. **The mini player grows into Now playing** when tapped, and shrinks back on the way out, on
+   gerak's container transform. Last, as the likeliest to stutter.
+
+Kept as they are: the covers' own flights onto the plate and into the editor (gerak's ready-made
+flight has no spin, disc or flip), the routes, and Playlift's buzzes and clicks.
+
 ## Proof for every milestone
 
 - **Motion files:** each `lib/src/motion/<file>.dart` passes

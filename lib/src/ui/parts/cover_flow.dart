@@ -42,6 +42,12 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
     for (var i = 0; i < _stage.covers; i++) SnapshotImage(),
   ];
   late final TripStage _trip = context.read<TripStage>();
+
+  /// The live covers as last built, by workout: an unchanged one is given back as it was, so
+  /// Flutter neither builds nor paints it again and its [Snapshot] keeps the picture it has.
+  /// Taking every picture again as the front changes costs a dropped frame in every swipe.
+  final Map<Workout, Widget> _faces = {};
+  late Widget _blank = _blankOf(widget.size);
   late BentMesh _mesh = _meshOf(widget.size);
   final _layerKey = GlobalKey(debugLabel: 'cover flow layer');
   double _pressDx = 0;
@@ -104,8 +110,47 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
   @override
   void didUpdateWidget(CoverFlow old) {
     super.didUpdateWidget(old);
-    if (old.size != widget.size) _mesh = _meshOf(widget.size);
+    if (old.size == widget.size) return;
+    _mesh = _meshOf(widget.size);
+    _faces.clear();
+    _blank = _blankOf(widget.size);
   }
+
+  /// Every workout's live cover, building only those that are new or changed.
+  List<Widget> _facesOf(List<Workout> workouts) {
+    final faces = [
+      for (final (i, workout) in workouts.indexed)
+        _faces[workout] ?? _faceOf(i, workout),
+    ];
+    _faces
+      ..clear()
+      ..addAll({
+        for (final (i, workout) in workouts.indexed) workout: faces[i],
+      });
+    return faces;
+  }
+
+  // The live covers are only pictures to draw; they sit far off screen (placed there, not moved),
+  // so their text never lies under the title or another screen's letters.
+  Widget _faceOf(int cover, Workout workout) => Positioned(
+    key: ValueKey<String>('cover ${workout.id}'),
+    left: -4000,
+    child: Snapshot(
+      image: _images[cover],
+      bleed: _bleed,
+      child: CoverFace(workout: workout, size: widget.size),
+    ),
+  );
+
+  Widget _blankOf(double size) => Positioned(
+    key: const ValueKey<String>('cover blank'),
+    left: -4000,
+    child: Snapshot(
+      image: _images[blankCover],
+      bleed: _bleed,
+      child: BlankFace(size: size),
+    ),
+  );
 
   @override
   void dispose() {
@@ -162,6 +207,7 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
   Widget build(BuildContext context) {
     // A workout made or changed in the editor shows on its cover.
     final workouts = context.watch<LibraryController>().workouts;
+    final faces = _facesOf(workouts);
     return LayoutBuilder(
       builder: (context, box) {
         final layer = box.biggest;
@@ -198,27 +244,8 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
               alignment: Alignment.center,
               clipBehavior: Clip.none,
               children: [
-                for (final (i, workout) in workouts.indexed)
-                  // The live covers are only pictures to draw; they sit far off screen (placed there, not moved), so their text
-                  // never lies under the title or another screen's letters.
-                  Positioned(
-                    left: -4000,
-                    child: Snapshot(
-                      key: ValueKey<String>('cover ${workout.id}'),
-                      image: _images[i],
-                      bleed: _bleed,
-                      child: CoverFace(workout: workout, size: widget.size),
-                    ),
-                  ),
-                Positioned(
-                  left: -4000,
-                  child: Snapshot(
-                    key: const ValueKey<String>('cover blank'),
-                    image: _images[blankCover],
-                    bleed: _bleed,
-                    child: BlankFace(size: widget.size),
-                  ),
-                ),
+                ...faces,
+                _blank,
                 Positioned.fill(
                   child: CustomPaint(
                     painter: _BentPainter(
