@@ -37,6 +37,7 @@ class Plate extends StatelessWidget {
         player.faces[side.clamp(0, player.faces.length - 1)],
       );
     };
+    trip.plateTurn = () => stage.node('plate spin').pose['rotate'] ?? 0;
     return TripHidden(
       trip: trip,
       boxKey: trip.playerPlate,

@@ -8,10 +8,12 @@ import 'package:provider/provider.dart';
 import '../../domain/session.dart';
 import '../../look/look.dart';
 import '../../motion/library_stage.dart';
+import '../../motion/trip_stage.dart';
 import '../../perf/flight_log.dart';
 import '../../state/library_controller.dart';
 import '../../state/player_controller.dart';
 import '../../state/playing.dart';
+import '../trip_layer.dart';
 import 'rolling_number.dart';
 
 /// The workout in progress, along the bottom of the Library, as a music app's mini player: a disc
@@ -150,13 +152,14 @@ class _BarState extends State<_Bar> {
 
   void _open() {
     final library = context.read<LibraryController>();
-    library.onOpen?.call(widget.player.session.workout);
+    library.onResume?.call(widget.player.session.workout);
   }
 
   @override
   Widget build(BuildContext context) {
     _ticking();
     final look = Look.of(context);
+    final trip = context.read<TripStage>()..miniRadius = look.radius;
     final player = widget.player;
     final session = player.session;
     final exercise = session.current;
@@ -208,71 +211,91 @@ class _BarState extends State<_Bar> {
         key: const ValueKey<String>('mini player'),
         behavior: HitTestBehavior.opaque,
         onTap: _open,
-        child: Container(
-          height: miniBarHeight,
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, miniBarGap),
-          padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-          decoration: BoxDecoration(
-            color: look.surface,
-            borderRadius: BorderRadius.circular(look.radius),
-          ),
-          child: Row(
-            children: [
-              _Disc(color: Color(session.workout.cover), look: look),
-              const SizedBox(width: 12),
-              Expanded(
-                // The room the Library makes is fixed, so the text only grows as far as it fits.
-                child: MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: 1.25,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        look.loud(
-                          '${session.workout.title} · ${exercise.name}',
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: look.body.copyWith(
-                          color: look.ink,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        look.loud(status),
-                        key: const ValueKey<String>('mini status'),
-                        maxLines: 1,
-                        style: look.note,
-                      ),
-                    ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, miniBarGap),
+          child: Container(
+            key: trip.miniBar,
+            height: miniBarHeight,
+            padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+            decoration: BoxDecoration(
+              color: look.surface,
+              borderRadius: BorderRadius.circular(look.radius),
+            ),
+            // The words and the button go under a veil in the bar's colour before it grows.
+            child: PageVeil(
+              node: trip.node('mini words'),
+              color: look.surface,
+              child: Row(
+                children: [
+                  // Now playing grows out of the bar, and its disc goes onto the plate.
+                  TripHidden(
+                    trip: trip,
+                    boxKey: trip.miniDisc,
+                    only: TripKind.grow,
+                    child: _Disc(
+                      color: Color(session.workout.cover),
+                      look: look,
+                    ),
                   ),
-                ),
-              ),
-              SizedBox.square(
-                dimension: 48,
-                child: action == null
-                    ? Icon(Icons.timer_outlined, color: look.dim, size: 22)
-                    : IconButton(
-                        key: ValueKey<String>(action.key),
-                        tooltip: action.tip,
-                        onPressed: action.tap,
-                        style: IconButton.styleFrom(
-                          backgroundColor: look.accent,
-                          foregroundColor: look.onAccent,
-                        ),
-                        icon: Icon(action.icon, size: 26),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    // The room the Library makes is fixed, so the text only grows as far as it fits.
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.25,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            look.loud(
+                              '${session.workout.title} · ${exercise.name}',
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: look.body.copyWith(
+                              color: look.ink,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            look.loud(status),
+                            key: const ValueKey<String>('mini status'),
+                            maxLines: 1,
+                            style: look.note,
+                          ),
+                        ],
                       ),
+                    ),
+                  ),
+                  SizedBox.square(
+                    dimension: 48,
+                    child: action == null
+                        ? Icon(Icons.timer_outlined, color: look.dim, size: 22)
+                        : IconButton(
+                            key: ValueKey<String>(action.key),
+                            tooltip: action.tip,
+                            onPressed: action.tap,
+                            style: IconButton.styleFrom(
+                              backgroundColor: look.accent,
+                              foregroundColor: look.onAccent,
+                            ),
+                            icon: Icon(action.icon, size: 26),
+                          ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 }
+
+/// How wide the small disc's hole is, as a share of the disc.
+const miniDiscHole = 0.25;
 
 /// A small disc in the workout's cover colour, with the plate's hole.
 class _Disc extends StatelessWidget {
@@ -288,8 +311,8 @@ class _Disc extends StatelessWidget {
     decoration: BoxDecoration(shape: BoxShape.circle, color: color),
     alignment: Alignment.center,
     child: Container(
-      width: 10,
-      height: 10,
+      width: 40 * miniDiscHole,
+      height: 40 * miniDiscHole,
       decoration: BoxDecoration(shape: BoxShape.circle, color: look.surface),
     ),
   );

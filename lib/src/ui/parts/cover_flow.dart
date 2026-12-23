@@ -330,7 +330,10 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
                       painter: _BentPainter(
                         shown: () => _shown(layer),
                         // The cover on its way to or from Now playing is drawn by the trip.
-                        away: () => _trip.trip.value?.cover,
+                        away: () => switch (_trip.trip.value) {
+                          final on? when on.takesCover => on.cover,
+                          _ => null,
+                        },
                         repaint: Listenable.merge([
                           _trip.trip,
                           for (final cover in _stage.near.value)

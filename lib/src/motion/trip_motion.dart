@@ -50,7 +50,7 @@ const _pagesMeet = 0.2;
 
 /// How far into the trip the page it opens is drawn too faintly to see. The page is not drawn at
 /// all in the very first frame, which only lays it out, so this reaches over the next one or two.
-const _firstLook = 0.02;
+const firstLook = 0.02;
 
 /// The Library page as the trip goes, from 0 (the Library) to 1 (Now playing): it goes under its
 /// `veil`, the pages' own colour drawn over it, and is not drawn at all once it is wholly under.
@@ -74,14 +74,14 @@ Pose libraryPageAt(double p, {bool calm = false}) {
 /// place in the first half, while the cover is still on its way. Calm, it only fades.
 ///
 /// It is there from the start, too faint to see, for as long as the cover has hardly set off
-/// ([_firstLook]): that is the moment for the phone to draw the page for the first time, and not
+/// ([firstLook]): that is the moment for the phone to draw the page for the first time, and not
 /// halfway through the flight.
 Pose playerPageAt(double p, {bool calm = false}) {
   if (calm) return {'y': 0, 'opacity': p.clamp(0.0, 1.0), 'veil': 0};
   final f = _step(0.08, 0.5, p);
   return {
     'y': 36 * (1 - f),
-    'opacity': p < _firstLook
+    'opacity': p < firstLook
         ? 0.004
         : p < _pagesMeet
         ? 0

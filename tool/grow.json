@@ -1,0 +1,9 @@
+{
+  "bursts": [
+    [{"call": "go", "args": [1]}],
+    [{"call": "go", "args": [0]}],
+    [{"call": "go", "args": [1]}, {"call": "go", "args": [0.4], "after": 500}, {"call": "go", "args": [1], "after": 300}],
+    [{"call": "go", "args": [0.6]}, {"call": "go", "args": [0], "after": 200}]
+  ],
+  "settle": 2500
+}

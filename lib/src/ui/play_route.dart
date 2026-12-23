@@ -3,6 +3,7 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 
 import '../domain/workout.dart';
 import '../look/look.dart';
+import '../motion/grow_motion.dart';
 import '../motion/trip_motion.dart';
 import '../motion/trip_stage.dart';
 
@@ -19,6 +20,10 @@ class PlayRoute extends GerakPageRoute<void> with HandSwipe<void> {
   final int cover;
   final TripStage trip;
 
+  /// Whether the page grows out of the mini player, or now shrinks back into it, in place of the
+  /// cover flying: it was opened from there, and the workout is still in progress.
+  final bool Function() fromMini;
+
   /// Builds the page itself, Now playing with what it needs.
   final WidgetBuilder builder;
 
@@ -26,11 +31,22 @@ class PlayRoute extends GerakPageRoute<void> with HandSwipe<void> {
     required this.workout,
     required this.cover,
     required this.trip,
+    this.fromMini = _never,
     required this.builder,
   }) : super(
          settings: RouteSettings(name: '/play/${workout.id}'),
          opaque: true,
        );
+
+  static bool _never() => false;
+
+  /// The trip starts, there or back: growing from the mini player, or the cover's flight.
+  void setOff() {
+    if (fromMini() && trip.beginGrow(cover, workout)) return;
+    trip.begin(cover, workout);
+  }
+
+  bool get _grows => !trip.reduced && fromMini();
 
   // Reduced motion only cross-fades, as short as the phone asks for.
   @override
@@ -38,19 +54,27 @@ class PlayRoute extends GerakPageRoute<void> with HandSwipe<void> {
 
   @override
   Duration get transitionDuration =>
-      Duration(milliseconds: (trip.reduced ? tripCalmMs : tripOpenMs).round());
+      Duration(milliseconds: _ms(growOpenMs, tripOpenMs));
 
   @override
   Duration get reverseTransitionDuration =>
-      Duration(milliseconds: (trip.reduced ? tripCalmMs : tripCloseMs).round());
+      Duration(milliseconds: _ms(growCloseMs, tripCloseMs));
+
+  int _ms(double grow, double fly) =>
+      (trip.reduced
+              ? tripCalmMs
+              : _grows
+              ? grow
+              : fly)
+          .round();
 
   // The navigator never calls this while it lays the page out offstage: the trip keeps the last
   // real value.
   @override
   void onRoute(double t) {
-    trip.routeTo(t);
     // A drag back by hand, or a close, starts the trip back from the plate.
-    if (t < 1 && t > 0) trip.begin(cover, workout);
+    if (t < 1 && t > 0) setOff();
+    trip.routeTo(t);
   }
 
   // The page has landed (opened, or sprung back from a short drag): the flyers go.
@@ -81,9 +105,31 @@ class PlayRoute extends GerakPageRoute<void> with HandSwipe<void> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) => PageVeil(
-    node: trip.node('player page'),
-    color: Look.of(context).page,
-    child: child,
-  );
+  ) {
+    final Size(:width, :height) = MediaQuery.sizeOf(context);
+    trip.screen = (width: width, height: height);
+    final look = Look.of(context);
+    return Moved(
+      node: trip.node('player page'),
+      // The clip and the veil's colour are all that differ between the two ways: the page under
+      // them stays the same, and keeps its state.
+      child: ValueListenableBuilder<Trip?>(
+        valueListenable: trip.trip,
+        child: child,
+        builder: (context, on, child) {
+          final growing = on?.kind == TripKind.grow;
+          return MorphBox(
+            node: trip.node('player box'),
+            alignment: Alignment.topCenter,
+            clipBehavior: growing ? Clip.antiAlias : Clip.none,
+            child: PageVeil(
+              node: trip.node('player veil'),
+              color: growing ? look.surface : look.page,
+              child: child!,
+            ),
+          );
+        },
+      ),
+    );
+  }
 }

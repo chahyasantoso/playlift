@@ -699,7 +699,11 @@ and use what is new, and OK'd these steps on Dec 22. One PR and one phone check 
 4. **The editor's reorder** on `GerakReorder`: the list scrolls when a held row nears its edge, and
    screen readers can move a row up or down. Holding a row, letting go and then dragging it goes.
 5. **The mini player grows into Now playing** when tapped, and shrinks back on the way out, on
-   gerak's container transform. Last, as the likeliest to stutter.
+   gerak's `MorphBox`. The bar's words go first, then the bar opens up into the whole screen while
+   the Library dims behind it, and its small disc grows onto the plate, turning with it. The page
+   is only clipped and moved, never resized, so a phone has no letters to draw again. Opened from
+   the shelf, the cover flies as before; with the workout over, it flies home rather than to a bar
+   that has gone. Reduced motion keeps its cross-fade. Last, as the likeliest to stutter.
 
 Kept as they are: the covers' own flights onto the plate and into the editor (gerak's ready-made
 flight has no spin, disc or flip), the routes, and Playlift's buzzes and clicks.
