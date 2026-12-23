@@ -9,7 +9,7 @@ import 'steady_route.dart';
 
 /// Now playing's route, for [workout], whose cover on the Library's drum is [cover]. It draws no
 /// transition of its own: its animation is the value the [TripStage] moves everything by, the
-/// Library sinking back, the cover flying onto the plate, Moko hopping across and the page rising.
+/// Library fading, the cover flying onto the plate, Moko hopping across and the page rising.
 ///
 /// A finger drags it back by hand ([HandSwipe]): a swipe from the screen's left edge, or on a
 /// phone that keeps that edge for its own back gesture, as Android's gesture navigation does, that

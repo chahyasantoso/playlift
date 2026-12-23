@@ -8,7 +8,7 @@ import 'page_veil.dart';
 import 'steady_route.dart';
 
 /// The editor's route. Like Now playing's, it draws no transition of its own: its animation moves
-/// the [TripStage], the Library sinking back and the cover flying from the drum onto the editor's
+/// the [TripStage], the Library fading and the cover flying from the drum onto the editor's
 /// cover, flipping over on the way.
 ///
 /// [cover] and [workout] are the drum's cover the flight leaves from and the workout it shows. A

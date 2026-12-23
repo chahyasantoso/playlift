@@ -46,16 +46,22 @@ void main() {
     expect(frames * 0.1, lessThan(1.45));
   });
 
-  test('only one of the two pages is seen at a time', () {
-    for (var i = 1; i < 100; i++) {
+  test('only one of the two pages is drawn at a time', () {
+    for (var i = 0; i < 100; i++) {
       final library = libraryPageAt(i / 100), player = playerPageAt(i / 100);
-      expect(library['opacity'], 1);
-      expect(player['opacity'], anyOf(0, 1), reason: 'at $i');
-      // Now playing is drawn only once the Library is wholly under its veil.
-      if (player['opacity'] == 1) expect(library['veil'], 1);
+      final seen = [
+        library,
+        player,
+      ].where((page) => page['opacity']! > 0.01).length;
+      expect(seen, 1, reason: 'at $i');
+      // Letters are drawn anew for every size they are seen at: the page keeps its own.
+      expect(library['scale'] ?? 1, 1);
     }
     expect(libraryPageAt(0)['veil'], 0);
     expect(playerPageAt(1)['veil'], 0);
+    // Each is drawn, unseen, while nothing moves yet, there and back.
+    expect(playerPageAt(0.01)['opacity'], greaterThan(0));
+    expect(libraryPageAt(1)['opacity'], 1);
   });
 
   testWidgets('the cover stands still while the page is built', (tester) async {
@@ -85,7 +91,7 @@ void main() {
     final at = cover.pose['x']!;
     // The page took 50 ms, so the next frame comes late: the cover has gone one short step.
     await tester.pump(const Duration(milliseconds: 50));
-    expect(trip.node('player page').opacity, 0);
+    expect(trip.node('player page').opacity, lessThan(0.01));
     expect(cover.pose['x'], closeTo(at, 0.01));
     expect(cover.pose['rotate'], lessThan(0.01));
     await frames(70);
