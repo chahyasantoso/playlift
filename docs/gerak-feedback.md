@@ -5,7 +5,7 @@ they can be fixed in gerak itself. Each entry says what happened, what Playlift 
 for now, and what would fix it in gerak. When a fix lands in gerak, bump the pin in
 `pubspec.yaml`, remove Playlift's workaround, and move the entry to **Done**.
 
-Pinned gerak-flutter: `150cdfb` (Dec 23, 2026), the head of PR 31 on top of main `9e7e57c`.
+Pinned gerak-flutter: `f7c67e5` (Dec 23, 2026), main after PR 31 merged.
 
 ## Open
 
