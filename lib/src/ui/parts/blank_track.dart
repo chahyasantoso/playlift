@@ -189,7 +189,6 @@ class _FormState extends State<_Form> {
                       text: form.name,
                       onChanged: editor.nameExercise,
                       engine: stage.engine,
-                      reduced: stage.reduced,
                       letterName: 'exercise letter',
                       fieldKey: const ValueKey<String>('exercise name'),
                       maxLength: maxExerciseName,

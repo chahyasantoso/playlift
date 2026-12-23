@@ -32,6 +32,7 @@ void main() {
         checkCost: true,
         allowCostlyOpacity: editorFades,
         idle: runsOn,
+        maxTextSizes: anyTextSizes,
         allowOverlap: overlap,
         sheet: sheetPath('editor_${look.name.toLowerCase()}_${phone.name}'),
       );
@@ -68,11 +69,13 @@ void main() {
         size: phone.size,
         padding: padding,
         checkCost: !calm,
+        maxTextSizes: anyTextSizes,
         allowCostlyOpacity: editorFades,
         idle: runsOn,
         allowOverlap: overlap,
         sheet: sheetPath('own_$name'),
       );
+      if (calm) return expectCalm(report);
       expect(report.errors, isEmpty, reason: '$report');
       expect(report.clean, isTrue, reason: '$report');
     });

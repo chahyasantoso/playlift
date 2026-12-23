@@ -40,7 +40,7 @@ class NowPlayingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    FlightLog.mark('built Now playing');
+    flights.note('built Now playing');
     final look = Look.of(context);
     final finished = context.select<PlayerController, bool>(
       (player) => player.session.phase == Phase.finished,
@@ -682,7 +682,6 @@ class _SoFar extends StatelessWidget {
       ms: 260,
       enter: const {'opacity': 0},
       out: const {'opacity': 0},
-      reduced: stage.reduced,
       name: 'so far',
       child: Row(
         key: ValueKey<Object>((showReps, showHeld)),

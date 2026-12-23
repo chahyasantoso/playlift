@@ -127,7 +127,7 @@ class _PlateFace {
     final wanted = (look, workout, exercise, size, ratio);
     final kept = _image;
     if (kept != null && _taken == wanted) return kept;
-    FlightLog.mark('plate picture');
+    flights.note('plate picture');
     kept?.dispose();
     final scale = _sharp * ratio;
     final recorder = ui.PictureRecorder();

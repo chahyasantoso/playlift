@@ -31,7 +31,6 @@ import 'src/ui/edit_route.dart';
 import 'src/ui/editor_screen.dart';
 import 'src/ui/library_screen.dart';
 import 'src/ui/now_playing_screen.dart';
-import 'src/ui/page_veil.dart';
 import 'src/ui/parts/look_dialog.dart';
 import 'src/ui/play_route.dart';
 import 'src/ui/trip_layer.dart';
@@ -235,7 +234,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
           theme: look.theme,
           builder: (context, navigator) {
             final trip = _tripFor(context);
-            FlightLog.follow(trip);
+            followFlights(trip);
             return MultiProvider(
               providers: [
                 Provider<MotionPolicy>.value(value: _policyFor(context)),
@@ -319,6 +318,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
             };
             return PageVeil(
               node: context.read<TripStage>().node('library page'),
+              color: Look.of(context).page,
               child: const _FollowsPolicy(child: _Bars(child: LibraryScreen())),
             );
           },

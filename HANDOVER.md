@@ -168,12 +168,11 @@ dependency_overrides:
   widget first, with gerak moving what is inside and behind it.
 
 - What Playlift needs from gerak-flutter (bugs, gaps, workarounds kept here) is tracked in
-  `docs/gerak-feedback.md`. Entries 1 to 19 are Done. Open: 20 and 21, about its frame-cost
-  check, and 22 and 23, about reduced motion (22 is why rows move through `parts/glide.dart`). Add to it whenever gerak gets in the way, and drop the
-  workaround when a fix lands.
+  `docs/gerak-feedback.md`. Open: 35, a crash in its check for text that changes size. Add to it
+  whenever gerak gets in the way, and drop the workaround when a fix lands.
 
-- gerak-flutter is a git dependency pinned to `f7c67e5` (Dec 23), gerak-flutter main after
-  PR 31 merged. flutter_scene is 0.25.1, whose world is right-handed. Pub needs the
+- gerak-flutter is a git dependency pinned to `e1459d2` (Dec 23), gerak-flutter main after
+  PR 33 merged. flutter_scene is 0.25.1, whose world is right-handed. Pub needs the
   same commit on all three entries (gerak, gerak_flutter, gerak_scene), so change them together.
   The examples there were trimmed on Dec 21 to `shop`, `jar` and `blocks`.
 - The look is modular (PLAN.md, "Looks"): screens read `Look.of(context)`, motion never does.

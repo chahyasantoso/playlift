@@ -4,9 +4,12 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:gerak_flutter/gerak_flutter.dart';
+import 'package:material_ui/material_ui.dart'
+    show MaterialLocalizations, ThemeData;
 import 'package:provider/provider.dart';
 
 import '../../domain/workout.dart';
+import '../../look/look.dart';
 import '../../motion/library_stage.dart';
 import '../../motion/shelf_motion.dart';
 import '../../motion/trip_motion.dart';
@@ -51,6 +54,11 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
   late Widget _blank = _blankOf(widget.size);
   late BentMesh _mesh;
   bool? _calm;
+  Look? _look;
+
+  /// The covers' text style, from the look itself. Material's own fades from one look to the next,
+  /// and would take every cover's picture again on each frame of it.
+  late TextStyle _words;
   final _layerKey = GlobalKey(debugLabel: 'cover flow layer');
   double _pressDx = 0;
 
@@ -72,7 +80,7 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
     _trip.covers = this;
     if (flightLog) {
       for (final (i, image) in _images.indexed) {
-        image.addListener(() => FlightLog.mark('cover $i pictured'));
+        image.addListener(() => flights.note('cover $i pictured'));
       }
     }
   }
@@ -80,6 +88,17 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final look = Look.of(context);
+    if (look != _look) {
+      _look = look;
+      // With the line heights for the language, as Theme.of gives it once the fade is over.
+      final theme = look.theme;
+      final script = MaterialLocalizations.of(context).scriptCategory;
+      _words = ThemeData.localize(
+        theme,
+        theme.typography.geometryThemeFor(script),
+      ).textTheme.bodyMedium!;
+    }
     final calm = context.watch<MotionPolicy>().isReduced;
     if (calm == _calm) return;
     _calm = calm;
@@ -223,7 +242,7 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
   Widget build(BuildContext context) {
     // A workout made or changed in the editor shows on its cover.
     final workouts = context.watch<LibraryController>().workouts;
-    FlightLog.mark('built the covers');
+    flights.note('built the covers');
     final faces = _facesOf(workouts);
     return LayoutBuilder(
       builder: (context, box) {
@@ -257,35 +276,39 @@ class _CoverFlowState extends State<CoverFlow> implements CoverSource {
           child: SizedBox.fromSize(
             key: _layerKey,
             size: layer,
-            child: Stack(
-              alignment: Alignment.center,
-              clipBehavior: Clip.none,
-              children: [
-                ...faces,
-                _blank,
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: _BentPainter(
-                      shown: () => _shown(layer),
-                      // The cover on its way to or from Now playing is drawn by the trip.
-                      away: () => _trip.trip.value?.cover,
-                      repaint: Listenable.merge([
-                        _trip.trip,
-                        for (var i = 0; i < _stage.covers; i++) _stage.cover(i),
-                        ..._images,
-                      ]),
-                      label: (cover) => cover < workouts.length
-                          ? _label(workouts[cover])
-                          : 'New workout',
-                      onTap: (cover) {
-                        final place = _controller.placeOfCover(cover);
-                        if (place != null) _controller.tap(place);
-                      },
-                      direction: Directionality.of(context),
+            child: DefaultTextStyle(
+              style: _words,
+              child: Stack(
+                alignment: Alignment.center,
+                clipBehavior: Clip.none,
+                children: [
+                  ...faces,
+                  _blank,
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: _BentPainter(
+                        shown: () => _shown(layer),
+                        // The cover on its way to or from Now playing is drawn by the trip.
+                        away: () => _trip.trip.value?.cover,
+                        repaint: Listenable.merge([
+                          _trip.trip,
+                          for (var i = 0; i < _stage.covers; i++)
+                            _stage.cover(i),
+                          ..._images,
+                        ]),
+                        label: (cover) => cover < workouts.length
+                            ? _label(workouts[cover])
+                            : 'New workout',
+                        onTap: (cover) {
+                          final place = _controller.placeOfCover(cover);
+                          if (place != null) _controller.tap(place);
+                        },
+                        direction: Directionality.of(context),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );
@@ -335,7 +358,7 @@ class _BentPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    FlightLog.mark('drew the covers');
+    flights.note('drew the covers');
     final gone = away();
     for (final cover in shown()) {
       if (cover.cover == gone) continue;

@@ -30,6 +30,7 @@ void main() {
         checkCost: true,
         allowCostlyOpacity: pageFades,
         idle: runsOn,
+        maxTextSizes: anyTextSizes,
         allowOverlap: {
           ...libraryOverlap,
           ...playOverlap,

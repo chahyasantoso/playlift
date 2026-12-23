@@ -24,6 +24,7 @@ void main() {
           checkCost: true,
           allowCostlyOpacity: pageFades,
           idle: runsOn,
+          maxTextSizes: anyTextSizes,
           allowOverlap: playOverlap,
           sheet: sheetPath(
             'now_playing_${look.name.toLowerCase()}_${phone.name}',

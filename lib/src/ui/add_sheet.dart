@@ -116,14 +116,7 @@ class _AddSheetState extends State<AddSheet> with SheetFollow {
     final rows = _stage.addRows;
     final before = _order();
     final staying = [for (final row in before) rows.hold(row)];
-    if (_stage.reduced) {
-      for (final row in staying) {
-        row.cut();
-      }
-      change();
-    } else {
-      relayout(staying, change);
-    }
+    relayout(staying, change);
     final after = _order();
     rows.follow(sheet, after);
     _stage.rowsIn([

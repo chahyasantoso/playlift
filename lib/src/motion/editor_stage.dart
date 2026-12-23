@@ -43,7 +43,6 @@ final class EditorStage implements MotionStage {
     (name) =>
         node(name, label: name.endsWith(' in') ? 'add row in' : 'add row'),
     'add row',
-    calm: reduced,
     layout: true,
   );
   final Map<String, int> _addRows = {};
@@ -52,7 +51,7 @@ final class EditorStage implements MotionStage {
   /// blank track and the headings): the same each time, and made the first time it is asked for.
   int addRow(String key) => _addRows.putIfAbsent(key, () => _addRows.length);
 
-  late final _form = blankWith(engine, node, calm: reduced);
+  late final _form = blankWith(engine, node);
   late final _undo = engine.value(0);
   late final _ideas = engine.value(1);
 
@@ -76,16 +75,17 @@ final class EditorStage implements MotionStage {
     engine
         .element(node('own undo bar'), undoBarShown(0))
         .run(
-          onValue,
-          (double t) => undoBarShown(t, calm: reduced),
-          time: engine.smooth(_undo, stiffness: 260, damping: 24),
+          posed,
+          undoBarShown,
+          time: engine.smooth(_undo, spring: springs.spatial.normal),
         );
     _form;
   }
 
-  /// Add's blank track opens into the form of an exercise, or shuts again; [now] at once.
+  /// Add's blank track opens into the form of an exercise, or shuts again; at once if [now] or with
+  /// reduced motion.
   void formOpen(bool open, {bool now = false}) =>
-      _form.set(open ? 1 : 0, jump: now);
+      _form.set(open ? 1 : 0, jump: now || reduced);
 
   /// The bar with Undo, after an exercise of the user's own is removed, rises or goes.
   void undoShown(bool shown) => _undo.set(shown ? 1 : 0);

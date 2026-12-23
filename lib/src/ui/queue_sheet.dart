@@ -10,7 +10,6 @@ import '../motion/motion_stage.dart';
 import '../motion/player_stage.dart';
 import '../state/player_controller.dart';
 import 'look_sheet.dart';
-import 'parts/glide.dart';
 import 'parts/plate.dart';
 
 /// Opens the queue in Flutter's own bottom sheet over Now playing: it drags down to close, and
@@ -80,13 +79,13 @@ class _QueueSheetState extends State<QueueSheet> with SheetFollow {
     _swipe = 0;
     _stage.queue.drag(card, 0);
     if (!sent) return;
-    glide(_stage, _stage.queue.rows, () => _player.send(SentToEnd(id)));
+    relayout(_stage.queue.rows, () => _player.send(SentToEnd(id)));
     _follow();
   }
 
   // One more set, or that one taken back: the rows glide to where that puts them.
   void _resize(SessionEvent event) {
-    glide(_stage, _stage.queue.rows, () => _player.send(event));
+    relayout(_stage.queue.rows, () => _player.send(event));
     _follow();
   }
 

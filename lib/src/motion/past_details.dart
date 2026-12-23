@@ -22,7 +22,6 @@ mixin PastDetails implements MotionStage {
     engine,
     node,
     'recent row',
-    calm: reduced,
   );
 
   /// The page stands still under no sheet: called as the stage is made.

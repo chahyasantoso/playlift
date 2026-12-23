@@ -88,16 +88,10 @@ Pose listBehind(double t) => {'opacity': 1 - _over(t, 0, 0.6), 'y': 24 * t};
 Pose underForm(double t) => {'opacity': _over(t, 0.3, 1), 'y': 16 * (1 - t)};
 
 /// Ties the blank track, the list and what is under the form to one number, 0 the list and 1 the
-/// form; calm, they change over at once.
-Value blankWith<N>(
-  Engine<N> engine,
-  N Function(String name) node, {
-  bool calm = false,
-}) {
+/// form.
+Value blankWith<N>(Engine<N> engine, N Function(String name) node) {
   final open = engine.value(0);
-  final Signal time = calm
-      ? open
-      : engine.smooth(open, stiffness: 260, damping: 30);
+  final time = engine.smooth(open, spring: springs.spatial.normal);
   for (final (name, pose) in [
     ('blank track', blankOpened),
     ('add list', listBehind),
