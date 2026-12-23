@@ -5,6 +5,12 @@
     <uses-permission
         android:name="android.permission.SCHEDULE_EXACT_ALARM"
         android:maxSdkVersion="32" />
+    <!-- WorkoutService runs while a hold or a rest does and the app is away, so phones that freeze
+         apps still buzz on time. Google Play asks what a "special use" is for, before a store
+         release. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <application
         android:label="Playlift"
         android:name="${applicationName}"
@@ -36,7 +42,16 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <!-- Shows the scheduled "Rest over" (flutter_local_notifications). -->
+        <service
+            android:name=".WorkoutService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Counts down the hold or rest of the workout in progress and buzzes as it ends, while the app is away." />
+        </service>
+        <!-- Shows the scheduled "Rest over" (flutter_local_notifications), where the service above
+             can't run. -->
         <receiver
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
             android:exported="false" />
