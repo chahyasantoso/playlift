@@ -80,8 +80,12 @@ class Plate extends StatelessWidget {
   }
 }
 
-/// A plate's face: its rim, its face in the workout's colour, the grooves, the hub, and the
-/// workout's name and the exercise's sets and reps round the hub.
+/// A weight plate, seen flat: a rim that carries the workout's name and the exercise's sets and
+/// reps, three grips to carry it by, and a pale collar round the hole for the bar. The grips and
+/// the hole are cut right through, so what is behind the plate shows in them.
+///
+/// It is drawn flat on purpose. A lit spot and a shaded side make a ball of a round shape, and a
+/// ball with a dark middle is an eye.
 class PlatePainter extends CustomPainter {
   final Look look;
   final Workout workout;
@@ -97,62 +101,67 @@ class PlatePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
     final r = size.shortestSide / 2;
-    canvas.drawCircle(c, r, Paint()..color = look.plateRim);
-    canvas.drawCircle(
-      c,
-      r * 0.9,
-      Paint()..color = plateFaceOf(look, workout.cover),
-    );
-    final grooves = Paint()
-      ..color = look.plateGrooves
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(1, r * 0.012);
-    for (final share in [0.82, 0.76, 0.42, 0.37]) {
-      canvas.drawCircle(c, r * share, grooves);
-    }
-    // The hub: a raised collar round the hole the bar goes through.
-    canvas.drawCircle(c, r * 0.24, Paint()..color = look.plateRim);
-    canvas.drawCircle(c, r * 0.1, Paint()..color = look.page);
-
-    final ink = look.plateTinted ? look.onAccent : look.plateLabel;
-    _label(
-      canvas,
-      look.loud(workout.title),
-      c.translate(0, -r * 0.59),
-      r * 0.15,
-      ink,
-    );
-    _label(
+    final face = plateFaceOf(look, workout.cover);
+    canvas
+      ..save()
+      ..translate(c.dx, c.dy);
+    paintPlateBody(canvas, r, face);
+    final ink = plateInkOn(face);
+    _onRim(canvas, look.loud(workout.title), r, r * 0.17, ink, top: true);
+    _onRim(
       canvas,
       '${exercise.sets} × ${countText(exercise.goal, timed: exercise.timed)}',
-      c.translate(0, r * 0.59),
-      r * 0.13,
+      r,
+      r * 0.17,
       ink,
+      top: false,
     );
-    // A notch at the top, so the turn can be seen even on a plain face.
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: c.translate(0, -r * 0.95),
-          width: r * 0.05,
-          height: r * 0.08,
-        ),
-        Radius.circular(r * 0.02),
-      ),
-      Paint()..color = look.accent,
-    );
+    canvas.restore();
   }
 
-  void _label(Canvas canvas, String text, Offset at, double size, Color ink) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: look.display.copyWith(fontSize: size, color: ink),
-      ),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-    )..layout();
-    painter.paint(canvas, at - Offset(painter.width / 2, painter.height / 2));
+  /// Sets [text] along the middle of the rim, over the top or, still the right way up, under the
+  /// bottom.
+  void _onRim(
+    Canvas canvas,
+    String text,
+    double r,
+    double size,
+    Color ink, {
+    required bool top,
+  }) {
+    final style = look.display.copyWith(
+      fontSize: size,
+      color: ink,
+      letterSpacing: 0,
+    );
+    final letters = [
+      for (final letter in text.characters)
+        TextPainter(
+          text: TextSpan(text: letter, style: style),
+          textDirection: TextDirection.ltr,
+        )..layout(),
+    ];
+    final along = r * (1 + _rimInner) / 2;
+    final gap = size * 0.07;
+    final length = letters.fold(
+      -gap,
+      (sum, letter) => sum + letter.width + gap,
+    );
+    // A long name closes up rather than run round to the other one.
+    final squeeze = math.min(1.0, along * _longest / length);
+    var at = -length / 2;
+    for (final letter in letters) {
+      final angle = (at + letter.width / 2) * squeeze / along;
+      canvas
+        ..save()
+        ..rotate(top ? angle : -angle)
+        ..translate(0, top ? -along : along)
+        ..scale(squeeze, 1);
+      letter.paint(canvas, Offset(-letter.width / 2, -letter.height / 2));
+      canvas.restore();
+      at += letter.width + gap;
+      letter.dispose();
+    }
   }
 
   @override
@@ -160,12 +169,79 @@ class PlatePainter extends CustomPainter {
       old.look != look || old.workout != workout || old.exercise != exercise;
 }
 
+/// Where the rim ends, the grips run and the collar and the hole are, in shares of the radius.
+const _rimInner = 0.7;
+const _gripRadius = 0.485;
+const _gripWide = 0.17;
+const _collar = 0.25;
+const _hole = 0.115;
+
+/// How far round the rim one text may run, in radians.
+const _longest = 2.5;
+
+/// Draws a plate of radius [r] in [face], without its lettering, round the canvas's origin.
+void paintPlateBody(Canvas canvas, double r, Color face) {
+  final fill = Paint()..isAntiAlias = true;
+  void ring(double share, Path cuts, Color color) => canvas.drawPath(
+    Path()
+      // What lies inside two outlines is left out: the cuts.
+      ..fillType = PathFillType.evenOdd
+      ..addOval(Rect.fromCircle(center: Offset.zero, radius: r * share))
+      ..addPath(cuts, Offset.zero),
+    fill..color = color,
+  );
+  Path hole(double share) =>
+      Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: r * share));
+  final shade = plateShadeOf(face);
+  ring(1, hole(_rimInner), shade);
+  ring(0.965, hole(_rimInner), face);
+  // A hair wider than its place, so no gap shows at the seams.
+  ring(_rimInner + 0.005, _grips(r)..addPath(hole(_hole), Offset.zero), shade);
+  ring(_collar, hole(_hole), _collarColor);
+}
+
+/// The three grips.
+Path _grips(double r) {
+  const half = 0.5;
+  final arc = Rect.fromCircle(center: Offset.zero, radius: r * _gripRadius);
+  final outer = arc.inflate(r * _gripWide / 2);
+  final inner = arc.deflate(r * _gripWide / 2);
+  final end = Radius.circular(r * _gripWide / 2);
+  Offset on(Rect ring, double angle) =>
+      Offset(math.cos(angle), math.sin(angle)) * (ring.width / 2);
+  final grips = Path();
+  for (var i = 0; i < 3; i++) {
+    final from = math.pi / 2 + i * 2 * math.pi / 3 - half;
+    final to = from + half * 2;
+    final start = on(outer, from);
+    grips
+      ..moveTo(start.dx, start.dy)
+      ..arcTo(outer, from, half * 2, false)
+      ..arcToPoint(on(inner, to), radius: end)
+      ..arcTo(inner, to, -half * 2, false)
+      ..arcToPoint(start, radius: end)
+      ..close();
+  }
+  return grips;
+}
+
+const _collarColor = Color(0xFFFFF4DF);
+
+/// The darker tone of a plate in [face]: its edge, and the web inside its rim.
+Color plateShadeOf(Color face) =>
+    Color.lerp(face, const Color(0xFF3A0A29), 0.34)!;
+
+/// The lettering on a plate in [face].
+Color plateInkOn(Color face) => face.computeLuminance() > 0.22
+    ? const Color(0xFF2B0A1F)
+    : const Color(0xFFFFF4DF);
+
 /// The colour of a plate's face in [look], for a workout whose cover is [cover].
 Color plateFaceOf(Look look, int cover) =>
     look.plateTinted ? Color(cover) : look.plateFace;
 
-/// The plate in small, [size] across, as the queue shows it beside the exercise playing: the
-/// rim, the face, the hub, and a mark near the edge so its turn shows. It mirrors [spin], the big
+/// The plate in small, [size] across, as the queue shows it beside the exercise playing: the same
+/// plate without its lettering. It mirrors [spin], the big
 /// plate's face, so it turns just as that one does without a node of its own.
 class MiniPlate extends StatelessWidget {
   final Look look;
@@ -200,17 +276,11 @@ class _MiniPlatePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
-    final r = size.shortestSide / 2;
-    // The rim, a tenth of the plate wide, round the face.
-    final rim = r * 0.2;
-    canvas.drawCircle(c, r, Paint()..color = look.plateRim);
-    canvas.drawCircle(c, r - rim, Paint()..color = face);
-    canvas.drawCircle(c, r * 0.25, Paint()..color = look.plateRim);
-    canvas.drawCircle(
-      c.translate(0, -(r - rim - r * 0.1) * 0.72),
-      r * 0.1,
-      Paint()..color = look.accent,
-    );
+    canvas
+      ..save()
+      ..translate(c.dx, c.dy);
+    paintPlateBody(canvas, size.shortestSide / 2, face);
+    canvas.restore();
   }
 
   @override

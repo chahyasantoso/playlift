@@ -3,10 +3,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import 'package:gerak_flutter/gerak_flutter.dart';
-import 'package:provider/provider.dart';
 
 import '../domain/workout.dart';
-import '../features/artwork/ui/grain.dart';
 import '../look/look.dart';
 import '../features/moko/motion/moko_motion.dart';
 import '../motion/trip_motion.dart';
@@ -31,7 +29,7 @@ class TripLayer extends StatefulWidget {
 }
 
 class _TripLayerState extends State<TripLayer> {
-  late final _PlateFace _face = _PlateFace(context.read<Grain>());
+  final _PlateFace _face = _PlateFace();
 
   TripStage get trip => widget.trip;
 
@@ -116,11 +114,6 @@ class _TripLayerState extends State<TripLayer> {
 /// at another size. It is kept after the trip: the way back mostly shows the same face, and taking
 /// it again would hold up the frame the cover sets off in.
 class _PlateFace {
-  /// The printed light on it, as on the plate it lands on.
-  final Grain grain;
-
-  _PlateFace(this.grain);
-
   /// Pixels to each of the screen's own, at the flyer's [flyerBase]: enough for the largest plate.
   static const _sharp = 3.6;
 
@@ -148,7 +141,6 @@ class _PlateFace {
       workout: workout,
       exercise: exercise,
     ).paint(canvas, size);
-    grain.lightPlate(canvas, Offset.zero & size, Color(workout.cover));
     final picture = recorder.endRecording();
     final image = picture.toImageSync(
       (size.width * scale).ceil(),

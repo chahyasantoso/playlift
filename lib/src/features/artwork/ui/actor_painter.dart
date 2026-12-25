@@ -25,6 +25,10 @@ final class ActorPainter {
 
   _PlateFace? _face;
 
+  /// Where the plate was drawn last, and the colour of the ground there, which shows in its grips.
+  Offset _plateAt = Offset.zero;
+  Color? _behindPlate;
+
   /// Whether the plate is drawn: not while the workout's cover flies in its place.
   bool showsPlate = true;
 
@@ -66,6 +70,7 @@ final class ActorPainter {
       case RippleActor(:final index, :final ground):
         _fill.color = rippleFill(index, _lookOf(ground));
         canvas.drawCircle(Offset.zero, _size(pose, 'r'), _fill);
+        _spreads(pose, _fill.color);
       case NumberActor():
         _number(canvas, actor, pose);
     }
@@ -78,6 +83,13 @@ final class ActorPainter {
     canvas.drawCircle(Offset.zero, radius + _size(pose, 'rim'), _fill);
     _fill.color = look.base;
     canvas.drawCircle(Offset.zero, radius, _fill);
+    _spreads(pose, look.base);
+  }
+
+  /// Notes that a disc of [color] at [pose] lies behind the plate, when it reaches it.
+  void _spreads(Pose pose, Color color) {
+    final at = Offset(pose['x'] ?? 0, pose['y'] ?? 0);
+    if ((at - _plateAt).distance < _size(pose, 'r')) _behindPlate = color;
   }
 
   /// Squashes the canvas along `lean`, keeping the area.
@@ -105,20 +117,24 @@ final class ActorPainter {
   }
 
   void _plate(Canvas canvas, Pose pose) {
+    _plateAt = Offset(pose['x'] ?? 0, pose['y'] ?? 0);
     final face = _face;
     if (face == null) return;
     final radius = _size(pose, 'r');
     final turn = (pose['rotate'] ?? 0) * math.pi / 180;
-    // The face turns; the light on it, and the way it is squashed, do not.
+    // The face turns; the way it is squashed does not.
     canvas.rotate(-turn);
     _squash(canvas, pose);
     canvas.save();
     canvas.rotate(turn);
     canvas.scale(radius / _PlateFace.radius);
+    // Only the ground shows in the grips: the bands and the echoes under them would clutter it.
+    if (_behindPlate case final behind?) {
+      _fill.color = behind;
+      canvas.drawCircle(Offset.zero, _PlateFace.radius * .8, _fill);
+    }
     canvas.drawPicture(face.picture);
     canvas.restore();
-    final box = Rect.fromCircle(center: Offset.zero, radius: radius);
-    _grain.lightPlate(canvas, box, face.color);
   }
 
   void _floor(Canvas canvas, Pose pose, Tone tone) {
