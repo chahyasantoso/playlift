@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import '../../app_version.dart';
 import '../../look/look.dart';
@@ -61,7 +60,7 @@ class MoreMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = Look.of(context);
-    final looks = context.read<LookChoice>();
+    final looks = LookChoice.ofApp(context);
     return PopupMenuButton<String>(
       key: const ValueKey<String>('menu'),
       tooltip: 'More',

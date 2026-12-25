@@ -152,6 +152,11 @@ class LookChoice extends ChangeNotifier {
 
   Look get look => _look;
 
+  /// The app's own choice, for what stands over a page rather than on it: Now playing's page wears
+  /// the look in the colours of its artwork.
+  static LookChoice ofApp(BuildContext context) =>
+      Navigator.of(context).context.read<LookChoice>();
+
   /// Shows [look] from the next frame on.
   void choose(Look look) {
     if (identical(look, _look)) return;

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../domain/workout.dart';
+import '../../features/artwork/ui/poster.dart';
 import '../../look/look.dart';
 
 /// A workout's album cover: its colour, the big title at the bottom, how many exercises and sets
@@ -41,14 +42,7 @@ class CoverFace extends StatelessWidget {
           borderRadius: BorderRadius.circular(look.radius),
           child: Stack(
             children: [
-              Positioned(
-                right: -size * 0.32,
-                top: -size * 0.32,
-                child: CustomPaint(
-                  size: Size.square(size * 0.95),
-                  painter: _Grooves(ink.withValues(alpha: 0.13)),
-                ),
-              ),
+              Positioned.fill(child: ArtworkPoster(workout: workout)),
               Padding(
                 padding: EdgeInsets.all(pad),
                 child: Column(
@@ -164,37 +158,6 @@ class _Title extends StatelessWidget {
     all.dispose();
     return fits;
   }
-}
-
-/// A plate's grooves: rings round its middle.
-class _Grooves extends CustomPainter {
-  final Color color;
-
-  const _Grooves(this.color);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4;
-    final middle = size.center(Offset.zero);
-    for (
-      var r = size.width * 0.12;
-      r < size.width / 2;
-      r += size.width * 0.05
-    ) {
-      canvas.drawCircle(middle, r, paint);
-    }
-    canvas.drawCircle(
-      middle,
-      size.width * 0.07,
-      paint..style = PaintingStyle.fill,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_Grooves old) => old.color != color;
 }
 
 /// The blank album at the end of the drum: an empty sleeve with a big plus, which makes a new

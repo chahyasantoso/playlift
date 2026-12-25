@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'src/app_version.dart';
 import 'src/domain/draft.dart';
 import 'src/domain/workout.dart';
+import 'src/features/artwork/ui/grain.dart';
 import 'src/look/look.dart';
 import 'src/look/looks.dart';
 import 'src/motion/editor_stage.dart';
@@ -84,8 +85,12 @@ class PlayliftApp extends StatefulWidget {
   /// time while a scene check or reel runs).
   final int Function()? now;
 
+  /// The printed dots of the artwork.
+  final Grain grain;
+
   const PlayliftApp({
     super.key,
+    required this.grain,
     this.clock,
     this.reduced,
     this.look,
@@ -216,6 +221,7 @@ class _PlayliftAppState extends State<PlayliftApp> {
       ChangeNotifierProvider<LookChoice>(
         create: (_) => LookChoice(looks, initial: widget.look),
       ),
+      Provider<Grain>.value(value: widget.grain),
       Provider<MokoFeature>.value(value: MokoFeature(widget.moko)),
       if (_growth case final growth?)
         ChangeNotifierProvider<MokoGrowth>.value(value: growth),

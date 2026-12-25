@@ -118,6 +118,11 @@ final class TripStage implements MotionStage {
   double miniRadius = 0;
   ScreenSize screen = (width: 0, height: 0);
 
+  /// The plate's box on screen, while Now playing's artwork draws it.
+  Box? Function()? plateBox;
+
+  Box? _plateNow() => plateBox?.call() ?? _boxOf(playerPlate);
+
   /// How far round the plate is turned now, while Now playing is up.
   double Function()? plateTurn;
 
@@ -207,7 +212,7 @@ final class TripStage implements MotionStage {
     final next = Trip._(TripKind.play, cover, workout);
     final ends = TripEnds(
       cover: () => covers?.rectOf(cover),
-      plate: () => _boxOf(playerPlate),
+      plate: _plateNow,
       mokoFrom: () => _boxOf(libraryMoko),
       mokoTo: () => _boxOf(playerMoko),
     );
@@ -233,7 +238,7 @@ final class TripStage implements MotionStage {
     final next = Trip._(TripKind.grow, cover, workout);
     final discAt = growDiscFollow(
       () => _boxOf(miniDisc),
-      () => _boxOf(playerPlate),
+      _plateNow,
       tilt: plateTilt,
       turn: () => plateTurn?.call() ?? 0,
     );

@@ -475,7 +475,8 @@ class _BigButton extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          if (resting || holding)
+          // The rest's ring is the artwork's line.
+          if (holding)
             Positioned.fill(
               child: Moved(
                 node: stage.ring,

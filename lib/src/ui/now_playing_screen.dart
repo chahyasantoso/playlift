@@ -4,31 +4,26 @@ import 'package:gerak_flutter/gerak_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../features/artwork/ui/artwork_backdrop.dart';
 import '../features/moko/domain/moko_stage.dart';
 import '../domain/session.dart';
 import '../domain/workout.dart';
 import '../look/look.dart';
-import '../features/moko/motion/moko_motion.dart';
 import '../motion/player_stage.dart';
 import '../state/feel.dart';
-import '../features/moko/moko_feature.dart';
 import '../features/moko/state/moko_growth.dart';
-import '../features/moko/ui/moko_level.dart';
 import '../state/player_controller.dart';
-import '../motion/trip_stage.dart';
 import '../perf/flight_log.dart';
 import 'done_panel.dart';
 import 'guide_layer.dart';
 import '../features/moko/ui/moko_evolve.dart';
 import 'parts/fix_sets.dart';
 import 'parts/look_dialog.dart';
-import 'parts/plate.dart';
 import 'parts/rolling_number.dart';
 import 'parts/set_controls.dart';
 import '../motion/motion_stage.dart';
 import 'parts/title_bar.dart';
 import 'parts/undo_bar.dart';
-import 'trip_layer.dart';
 import 'queue_sheet.dart';
 
 /// Now playing: the workout's plate (with Moko lifting in front of it, when Moko is on), the playing exercise with
@@ -49,50 +44,52 @@ class NowPlayingScreen extends StatelessWidget {
     // Material gives the text its look's default style (and no debug underline).
     return Material(
       color: look.page,
-      child: Stack(
-        children: [
-          // Steps back while the queue's sheet is up.
-          Moved(
-            node: context.read<PlayerStage>().node('queue behind'),
-            // And while the finished workout's details are.
-            child: Moved(
-              node: context.read<PlayerStage>().node('recent behind'),
-              child: SafeArea(
-                child: Column(
-                  children: [
-                    const _TopBar(),
-                    Expanded(
-                      child: _SwipeLater(
-                        child: Column(
-                          children: [
-                            Expanded(
-                              child: LayoutBuilder(
-                                builder: (context, box) =>
-                                    _Stage(size: box.biggest),
+      child: ArtworkBackdrop(
+        child: Stack(
+          children: [
+            // Steps back while the queue's sheet is up.
+            Moved(
+              node: context.read<PlayerStage>().node('queue behind'),
+              // And while the finished workout's details are.
+              child: Moved(
+                node: context.read<PlayerStage>().node('recent behind'),
+                child: SafeArea(
+                  child: Column(
+                    children: [
+                      const _TopBar(),
+                      Expanded(
+                        child: _SwipeLater(
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: LayoutBuilder(
+                                  builder: (context, box) =>
+                                      const ArtworkRoom(),
+                                ),
                               ),
-                            ),
-                            const _Exercise(),
-                          ],
+                              const _Exercise(),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    _Bottom(finished: finished),
-                  ],
+                      const SizedBox(height: 8),
+                      _Bottom(finished: finished),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          const _StillOn(),
-          const Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: SafeArea(top: false, child: _SwitchedBar()),
-          ),
-          if (finished && !calm) const Positioned.fill(child: Confetti()),
-          const Positioned.fill(child: GuideLayer()),
-        ],
+            const _StillOn(),
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: SafeArea(top: false, child: _SwitchedBar()),
+            ),
+            if (finished && !calm) const Positioned.fill(child: Confetti()),
+            const Positioned.fill(child: GuideLayer()),
+          ],
+        ),
       ),
     );
   }
@@ -428,63 +425,6 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-/// The plate, with Moko (when on) standing in front of its lower edge, breaking out of it.
-class _Stage extends StatelessWidget {
-  final Size size;
-
-  const _Stage({required this.size});
-
-  @override
-  Widget build(BuildContext context) {
-    final moko = MokoFeature.of(context);
-    final mokoScale = (size.height / 330).clamp(0.72, 1.0);
-    final plate = math.min(
-      size.width - 72,
-      moko ? size.height - mokoHeight * mokoScale * 0.5 : size.height - 12,
-    );
-    if (!moko) {
-      return Stack(
-        alignment: Alignment.topCenter,
-        children: [Positioned(top: 6, child: Plate(size: plate))],
-      );
-    }
-    final finished = context.select<PlayerController, bool>(
-      (player) => player.session.phase == Phase.finished,
-    );
-    // A workout that takes Moko to a new form plays its evolution on Done.
-    final gain = finished ? context.read<PlayerController>().gain : null;
-    final evolves = gain != null && gain.evolves;
-    return Stack(
-      alignment: Alignment.topCenter,
-      children: [
-        Positioned(top: 6, child: Plate(size: plate)),
-        if (finished)
-          Positioned(
-            bottom: -40 * mokoScale,
-            child: MokoGlow(size: 240 * mokoScale),
-          ),
-        Positioned(
-          bottom: 0,
-          child: Transform.scale(
-            scale: mokoScale,
-            alignment: Alignment.bottomCenter,
-            child: TripHidden(
-              trip: context.read<TripStage>(),
-              boxKey: context.read<TripStage>().playerMoko,
-              child: evolves
-                  ? EvolvingMoko(
-                      from: MokoStage.at(gain.fromLevel),
-                      to: MokoStage.at(gain.toLevel),
-                    )
-                  : const EvolvingMoko(),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _Exercise extends StatelessWidget {
   const _Exercise();
 
@@ -501,11 +441,19 @@ class _Exercise extends StatelessWidget {
         children: [
           SizedBox(
             height: 46,
-            child: SwapText(
-              look.loud(finished ? 'Workout done' : exercise.name),
-              engine: context.read<MotionStage>().engine,
-              name: 'title letter',
-              style: look.display.copyWith(fontSize: 40, color: look.ink),
+            // Its colour goes over it: the letters swap for a new style, and only a new exercise
+            // should do that, not the ground changing under the same one.
+            child: ColorFiltered(
+              colorFilter: ColorFilter.mode(look.ink, BlendMode.srcIn),
+              child: SwapText(
+                look.loud(finished ? 'Workout done' : exercise.name),
+                engine: context.read<MotionStage>().engine,
+                name: 'title letter',
+                style: look.display.copyWith(
+                  fontSize: 40,
+                  color: const Color(0xFFFFFFFF),
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 6),

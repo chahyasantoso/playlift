@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'app.dart';
+import 'src/features/artwork/ui/grain.dart';
 import 'src/features/moko/moko_feature.dart';
 import 'src/features/moko/state/moko_growth.dart';
 import 'src/features/moko/ui/moko_3d.dart';
@@ -39,6 +40,7 @@ Future<void> main() async {
   }
   runApp(
     PlayliftApp(
+      grain: await Grain.make(),
       store: store,
       growth: growth,
       history: history,

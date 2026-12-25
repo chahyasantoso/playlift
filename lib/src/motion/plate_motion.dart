@@ -5,7 +5,7 @@ import 'package:gerak/tools.dart' show MotionInputs, MotionScene;
 import 'moves.dart';
 
 /// How far the plate leans back, in degrees, so it reads as a disc in depth.
-const plateTilt = 16.0;
+const plateTilt = 0.0;
 
 /// How fast the plate turns while you work, in degrees a second.
 const workRate = 54.0;

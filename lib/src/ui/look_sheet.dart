@@ -23,8 +23,9 @@ Future<T?> showLookSheet<T>(
   double? height,
   AnimationController? animation,
 }) {
-  // Read, not watched: this runs from a tap.
-  final look = context.read<LookChoice>().look;
+  // Read, not watched: this runs from a tap. The app's look, as the sheet is over the page and does
+  // not stand on the page's artwork.
+  final look = LookChoice.ofApp(context).look;
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,

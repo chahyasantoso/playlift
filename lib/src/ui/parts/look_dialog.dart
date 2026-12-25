@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import '../../look/look.dart';
 
@@ -16,7 +15,7 @@ Future<T?> askInLook<T>(
   required List<Answer<T>> answers,
 }) {
   // Read, not watched: this runs from a tap.
-  final look = context.read<LookChoice>().look;
+  final look = LookChoice.ofApp(context).look;
   return showDialog<T>(
     context: context,
     builder: (context) => AlertDialog(
